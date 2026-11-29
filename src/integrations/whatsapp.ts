@@ -1,3 +1,4 @@
+import { usarPonte, enviarPelaPonte, mp3ParaOggOpus } from './whatsappOficial'; // v3.202.0: avisos para terceiros pelo número oficial (ponte do CRM)
 import axios from 'axios';
 import type { RowDataPacket } from 'mysql2';
 import pool from '../database/connection';
@@ -159,9 +160,15 @@ export function parseZapiWebhook(body: unknown): WaMessage[] {
 }
 
 // ── Outbound: envia texto via ZAPI direto ────────────────────────────────────
-export async function sendReply(to: string, message: string): Promise<{ messageId?: string; phone: string }> {
+export async function sendReply(to: string, message: string, opts: { referencia?: string } = {}): Promise<{ messageId?: string; phone: string }> {
   const phone = normalizarTelefone(to);
   if (!message?.trim()) throw new Error('WhatsApp: mensagem vazia.');
+  // v3.202.0: terceiros pelo número oficial (ponte do CRM); erro NÃO cai para a Z-API (evita envio duplicado)
+  if (usarPonte(phone)) {
+    const r = await enviarPelaPonte({ telefone: phone, tipo: 'texto', texto: message, referencia: opts.referencia });
+    void logOutbound(phone, message, r.waId).catch(() => {});
+    return { messageId: r.waId, phone };
+  }
 
   const url = `${zapiBase()}/send-text`;
   console.log(`[ZAPI sendReply] ▶ POST send-text (phone=${phone}, msgLen=${message.length})`);
@@ -260,6 +267,17 @@ export async function sendImage(to: string, imageUrl: string, caption?: string):
   if (!isBase64 && !isUrl) {
     throw new Error('imageUrl deve ser URL pública (https://) ou data URI base64 (data:image/...)');
   }
+  if (usarPonte(phone)) { // v3.202.0
+    let mime = 'image/jpeg', b64: string;
+    if (isBase64) { const m = /^data:([^;]+);base64,(.*)$/s.exec(imageUrl); mime = m?.[1] ?? mime; b64 = m?.[2] ?? ''; }
+    else {
+      const resp = await axios.get<ArrayBuffer>(imageUrl, { responseType: 'arraybuffer', timeout: 30000 });
+      mime = String(resp.headers['content-type'] ?? mime).split(';')[0]; b64 = Buffer.from(resp.data).toString('base64');
+    }
+    const r = await enviarPelaPonte({ telefone: phone, tipo: 'imagem', arquivoBase64: b64, mime, legenda: caption || undefined });
+    void logOutbound(phone, `[IMAGEM]${caption ? ' ' + caption : ''}`, r.waId).catch(() => {});
+    return { messageId: r.waId, phone };
+  }
 
   const url = `${zapiBase()}/send-image`;
   try {
@@ -287,6 +305,17 @@ export async function sendAudio(to: string, audioBase64: string, asPtt = true): 
   const audio = audioBase64.startsWith('data:audio/')
     ? audioBase64
     : `data:audio/mp3;base64,${audioBase64}`;
+  if (usarPonte(phone)) { // v3.202.0: OGG/Opus mono vira mensagem de voz; sem ffmpeg vai o MP3 (chega como arquivo)
+    const m = /^data:([^;]+);base64,(.*)$/s.exec(audio);
+    let mime = m?.[1] ?? 'audio/mpeg', b64 = m?.[2] ?? '';
+    if (/mp3|mpeg/i.test(mime)) {
+      const ogg = await mp3ParaOggOpus(Buffer.from(b64, 'base64'));
+      if (ogg) { mime = 'audio/ogg'; b64 = ogg.toString('base64'); } else mime = 'audio/mpeg';
+    }
+    const r = await enviarPelaPonte({ telefone: phone, tipo: 'audio', arquivoBase64: b64, mime });
+    void logOutbound(phone, '[ÁUDIO]', r.waId).catch(() => {});
+    return { messageId: r.waId, phone };
+  }
 
   const url = `${zapiBase()}/send-audio`;
   console.log(`[ZAPI sendAudio] ▶ POST ${url.replace(/token\/[^/]+/, 'token/***')} (phone=${phone}, audioSize=${(audio.length/1024).toFixed(1)}KB)`);
@@ -358,6 +387,12 @@ export async function sendDocument(to: string, docBase64: string, fileName: stri
     kml:  'application/vnd.google-earth.kml+xml',
   };
   const mime = mimeMap[ext] || 'application/octet-stream';
+  if (usarPonte(phone)) { // v3.202.0
+    const b64 = docBase64.startsWith('data:') ? docBase64.replace(/^data:[^;]+;base64,/, '') : docBase64;
+    const r = await enviarPelaPonte({ telefone: phone, tipo: 'documento', arquivoBase64: b64, mime, nomeArquivo: fileName });
+    void logOutbound(phone, `[DOC] ${fileName}`, r.waId).catch(() => {});
+    return { messageId: r.waId, phone };
+  }
   const document = docBase64.startsWith('data:')
     ? docBase64
     : `data:${mime};base64,${docBase64}`;
@@ -399,6 +434,10 @@ export async function sendButtonActions(
   if (!buttons.length || buttons.length > 3) {
     throw new Error('Z-API send-button-actions aceita 1-3 botões.');
   }
+  if (usarPonte(phone)) { // v3.202.0: a ponte não tem botões → opções numeradas em texto
+    const linhas = buttons.map((b, i) => `${i + 1}. ${b.label}${b.type === 'URL' && b.url ? ` — ${b.url}` : b.type === 'CALL' && b.phone ? ` — ${b.phone}` : ''}`);
+    return sendReply(phone, `${message}\n\n${linhas.join('\n')}`);
+  }
   const buttonActions = buttons.map(b => {
     const base: Record<string, string> = { id: b.id, type: b.type, label: b.label.slice(0, 25) };
     if (b.type === 'URL'  && b.url)   base.url   = b.url;
@@ -428,6 +467,9 @@ export async function sendLocation(to: string, latitude: number, longitude: numb
   const phone = normalizarTelefone(to);
   if (typeof latitude !== 'number' || typeof longitude !== 'number') {
     throw new Error('latitude e longitude obrigatórios (números, ex: -4.946 / -47.501)');
+  }
+  if (usarPonte(phone)) { // v3.202.0: a ponte não tem localização → link do Google Maps
+    return sendReply(phone, `📍 ${title ?? 'Localização'}${address ? ` — ${address}` : ''}\nhttps://maps.google.com/?q=${latitude},${longitude}`);
   }
 
   const url = `${zapiBase()}/send-location`;

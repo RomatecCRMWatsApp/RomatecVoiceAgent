@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>WhatsApp oficial — mensagens da ZAYRA</title>
+<!-- v3.202.0: histórico dos avisos que a ZAYRA enviou pelo número oficial (ponte do CRM) e das respostas -->
+<style>
+  :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--bg:#F4F1E8;--line:#E3DCC6;--muted:#6A6656;--red:#B3261E;--in:#fff;--out:#DCF2E3}
+  *{box-sizing:border-box}html,body{margin:0;height:100%}body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#1C1C18;display:flex;flex-direction:column}
+  header{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;padding:10px 14px;border-bottom:3px solid var(--gold);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;flex:1 1 auto}header small{display:block;color:#E8D9A8;font-size:11px;letter-spacing:1.2px;text-transform:uppercase}
+  .btn{border:1px solid var(--gold);background:#fff;color:var(--green);border-radius:8px;padding:7px 11px;font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .btn.gold{background:var(--gold);color:var(--green);border-color:var(--gold)}
+  .filtros{display:flex;gap:8px;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line);align-items:end}
+  .filtros label{font-size:11px;color:var(--muted);display:block;font-weight:700;text-transform:uppercase}
+  .filtros input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px}
+  #aviso{display:none;margin:8px 14px;padding:9px 12px;border-radius:8px;background:#FFF4E5;color:#8A4B00;border:1px solid #F2C94C;font-size:13px}
+  main{flex:1 1 auto;display:flex;min-height:0}
+  #lista{width:340px;max-width:100%;border-right:1px solid var(--line);overflow:auto;background:#fff}
+  .conv{padding:10px 14px;border-bottom:1px solid #F0EBDD;cursor:pointer}.conv:hover,.conv.on{background:#F7F3E6}
+  .conv b{display:block;font-size:14px;color:var(--green)}.conv .ult{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .conv .hora{float:right;font-size:11px;color:var(--muted)}.conv .err{color:var(--red);font-weight:700;font-size:11px}
+  #chat{flex:1 1 auto;display:flex;flex-direction:column;min-width:0}
+  #chatTopo{padding:9px 14px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+  #chatTopo b{flex:1 1 auto;color:var(--green)}#voltar{display:none}
+  #msgs{flex:1 1 auto;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:78%;padding:8px 11px;border-radius:10px;font-size:14px;line-height:1.35;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px 1px #0001}
+  .msg.in{align-self:flex-start;background:var(--in)}.msg.out{align-self:flex-end;background:var(--out)}
+  .meta{display:block;margin-top:4px;font-size:11px;color:var(--muted)}.meta .ref{background:#F1EBD6;border-radius:4px;padding:0 4px;margin-left:4px}
+  .st-ok{color:#1E7A3A;font-weight:700}.st-err{color:var(--red);font-weight:700}
+  .vazio{color:var(--muted);text-align:center;padding:30px 14px;font-size:14px}
+  @media (max-width:760px){#lista{width:100%;border-right:0}#chat{display:none}body.chat-aberto #lista{display:none}body.chat-aberto #chat{display:flex}#voltar{display:inline-block}}
+</style>
+</head>
+<body>
+<header>
+  <div style="flex:1 1 auto"><small>Romatec · ZAYRA</small><h1>WhatsApp oficial — mensagens da ZAYRA</h1></div>
+  <a class="btn gold" href="https://romateccrm.com/caixa-entrada" target="_blank" rel="noopener">💬 Responder no CRM</a>
+</header>
+<div class="filtros">
+  <div><label for="fTel">Telefone</label><input id="fTel" inputmode="tel" placeholder="DDD + número"></div>
+  <div><label for="fDesde">Desde</label><input id="fDesde" type="date"></div>
+  <button class="btn" id="fOk">Filtrar</button>
+  <span id="atual" style="font-size:12px;color:var(--muted)"></span>
+</div>
+<div id="aviso"></div>
+<main>
+  <section id="lista"><div class="vazio">Carregando…</div></section>
+  <section id="chat"><div id="chatTopo"><button class="btn" id="voltar">← Conversas</button><b id="chatNome">Escolha uma conversa</b></div><div id="msgs"></div></section>
+</main>
+<script>
+(function(){
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const fone = (t) => { const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : t; };
+  const ST = { sent: 'enviada', enviada: 'enviada', delivered: 'entregue', entregue: 'entregue', read: 'lida', lida: 'lida', failed: 'não chegou', falhou: 'não chegou', erro: 'não chegou', pending: 'pendente', pendente: 'pendente' };
+  const stTxt = (m) => { const s = String(m.status || '').toLowerCase(); const t = ST[s] || (m.erro ? 'não chegou' : s || 'enviada'); return `<span class="${t === 'não chegou' ? 'st-err' : t === 'lida' || t === 'entregue' ? 'st-ok' : ''}">${esc(t)}${m.erro ? ' — ' + esc(m.erro) : ''}</span>`; };
+  let dados = [], aberto = null;
+  $('#fDesde').value = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+
+  async function carregar(){
+    const q = new URLSearchParams({ desde: $('#fDesde').value || '' });
+    const t = $('#fTel').value.replace(/\D/g, ''); if (t) q.set('telefone', t);
+    let r;
+    try { r = await fetch('/api/admin/whatsapp-oficial?' + q, { credentials: 'include' }); }
+    catch (e) { aviso('Sem conexão com o servidor.'); return; }
+    if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { aviso((j.erro || 'Falha ao buscar as mensagens') + (j.ativa === false ? ' · A ponte está desligada (WHATSAPP_VIA_PONTE=1 + ROMATEC_CRM_PONTE_SECRET no Railway).' : '')); if (!dados.length) $('#lista').innerHTML = '<div class="vazio">Sem mensagens.</div>'; return; }
+    aviso(j.ativa ? '' : 'A ponte está desligada: os avisos ainda saem pela Z-API. Para ligar: WHATSAPP_VIA_PONTE=1 e ROMATEC_CRM_PONTE_SECRET no Railway.');
+    dados = j.mensagens || [];
+    $('#atual').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + dados.length + ' mensagem(ns)';
+    desenharLista(); if (aberto) desenharChat(aberto);
+  }
+  function aviso(t){ const a = $('#aviso'); a.style.display = t ? 'block' : 'none'; a.textContent = t; }
+  function grupos(){
+    const g = new Map();
+    for (const m of dados) { const k = String(m.telefone || ''); if (!g.has(k)) g.set(k, []); g.get(k).push(m); }
+    return [...g.entries()].map(([tel, ms]) => { ms.sort((a, b) => String(a.em).localeCompare(String(b.em))); return { tel, ms, nome: (ms.find((x) => x.nome) || {}).nome || null, ult: ms[ms.length - 1] }; })
+      .sort((a, b) => String(b.ult.em).localeCompare(String(a.ult.em)));
+  }
+  function desenharLista(){
+    const gs = grupos();
+    $('#lista').innerHTML = gs.length ? gs.map((c) => `<div class="conv${aberto === c.tel ? ' on' : ''}" data-tel="${esc(c.tel)}"><span class="hora">${esc(hora(c.ult.em))}</span><b>${esc(c.nome || fone(c.tel))}</b>
+      <div class="ult">${c.ult.direcao === 'in' ? '↩︎ ' : ''}${esc(String(c.ult.texto || '').slice(0, 90))}</div>${c.ms.some((m) => m.erro) ? '<div class="err">⚠️ envio que não chegou</div>' : ''}</div>`).join('')
+      : '<div class="vazio">Nenhuma mensagem da ZAYRA pelo número oficial neste período.</div>';
+    document.querySelectorAll('.conv').forEach((el) => el.onclick = () => { aberto = el.dataset.tel; document.body.classList.add('chat-aberto'); desenharLista(); desenharChat(aberto); });
+  }
+  function desenharChat(tel){
+    const c = grupos().find((x) => x.tel === tel); if (!c) return;
+    $('#chatNome').textContent = (c.nome ? c.nome + ' · ' : '') + fone(c.tel);
+    const box = $('#msgs'); const noFim = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    box.innerHTML = c.ms.map((m) => `<div class="msg ${m.direcao === 'in' ? 'in' : 'out'}">${esc(m.texto)}<span class="meta">${esc(hora(m.em))}${m.direcao === 'out' ? ' · ' + stTxt(m) : ''}${m.referencia ? `<span class="ref">${esc(m.referencia)}</span>` : ''}</span></div>`).join('');
+    if (noFim) box.scrollTop = box.scrollHeight;
+  }
+  $('#voltar').onclick = () => { document.body.classList.remove('chat-aberto'); aberto = null; desenharLista(); };
+  $('#fOk').onclick = carregar;
+  carregar(); setInterval(carregar, 10000);
+})();
+</script>
+</body>
+</html>

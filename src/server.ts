@@ -178,6 +178,10 @@ app.use('/api/admin', adminAcessosRoutes);
 import adminUsersRoutes from './routes/adminUsers';
 app.use('/api/admin', adminUsersRoutes);
 
+// v3.202.0: histórico do WhatsApp oficial (ponte do CRM)
+import adminWhatsappOficialRoutes from './routes/adminWhatsappOficial';
+app.use('/api/admin', adminWhatsappOficialRoutes);
+
 // v3.24.0: tela /login (HTML mobile-first dark theme). Cache no-store pra
 // nao servir versao antiga apos deploy. /login.html tambem funciona via static.
 app.get('/login', (_req: Request, res: Response) => {
