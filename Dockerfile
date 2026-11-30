@@ -19,6 +19,9 @@ RUN apk add --no-cache build-base g++ cairo-dev pango-dev jpeg-dev giflib-dev li
 # usamos o pacote `chromium` do Alpine e pulamos o download do puppeteer.
 # ttf-freefont + font-noto cobrem o fallback das fontes Google nos PDFs.
 RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont font-noto
+# v3.202.1 — ffmpeg: converte o MP3 da voz (Edge TTS) para OGG/Opus mono, formato que o WhatsApp toca
+# como mensagem de voz (ponte do número oficial e skills de vídeo/áudio).
+RUN apk add --no-cache ffmpeg
 ENV PUPPETEER_SKIP_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
