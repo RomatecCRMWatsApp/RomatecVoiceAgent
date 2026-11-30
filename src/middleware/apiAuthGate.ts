@@ -85,6 +85,11 @@ export function apiAuthGate(req: Request, res: Response, next: NextFunction): vo
   requireAuth(req, res, () => { void restricaoEquipePa(req, res, next); });
 }
 
+/** v3.202.3: rotas fora do /pa que o perfil ADMIN da Equipe do PA pode usar. */
+export function rotaLiberadaAdminPa(caminho: string): boolean {
+  return /^\/admin\/whatsapp-oficial\/?$/.test(caminho.split('?')[0]);
+}
+
 /**
  * v3.169.0: quem foi cadastrado pela Equipe do PA (role viewer + linha em
  * pa_usuarios_perfil) só usa o módulo PA. Sem isso, o funcionário de campo
@@ -96,7 +101,9 @@ async function restricaoEquipePa(req: Request, res: Response, next: NextFunction
     if (u?.role === 'viewer' && u.sub) {
       const { acessoPa, apiPermitidaCampo } = await import('../services/pa/paEquipe');
       const a = await acessoPa(String(u.sub));
-      if (a.perfil && !apiPermitidaCampo(req.path)) { res.status(403).json({ error: 'Seu acesso é só ao módulo Gestão de PA.' }); return; }
+      // v3.202.3: ADMIN do PA também abre o histórico do WhatsApp oficial (só leitura)
+      const liberadoAdminPa = a.perfil === 'ADMIN' && rotaLiberadaAdminPa(req.path);
+      if (a.perfil && !liberadoAdminPa && !apiPermitidaCampo(req.path)) { res.status(403).json({ error: 'Seu acesso é só ao módulo Gestão de PA.' }); return; }
     }
     next();
   } catch (err) { next(err); }

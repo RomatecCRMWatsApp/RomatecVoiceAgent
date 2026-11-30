@@ -1,11 +1,24 @@
 // v3.202.0 — Histórico do WhatsApp OFICIAL (mensagens que a ZAYRA enviou pela ponte do CRM + respostas).
 // GET /api/admin/whatsapp-oficial?desde=ISO&telefone=&limite= — só admin/owner. Responder é no CRM.
-import { Router, type Request, type Response } from 'express';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import { requireAuth } from '../middleware/auth';
 import { mensagensDaPonte, ponteAtiva } from '../integrations/whatsappOficial';
 
 const router = Router();
-router.use(requireAuth, requireRole('admin', 'owner'));
+// v3.202.3: admin/owner do ZAYRA OU perfil ADMIN da Equipe do PA (login do módulo PA)
+export async function podeVerWhatsappOficial(user: { sub?: string; role?: string } | undefined): Promise<boolean> {
+  if (!user) return false;
+  if (user.role === 'admin' || user.role === 'owner') return true;
+  if (!user.sub) return false;
+  const { acessoPa } = await import('../services/pa/paEquipe');
+  return (await acessoPa(String(user.sub))).perfil === 'ADMIN';
+}
+router.use(requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (await podeVerWhatsappOficial((req as Request & { user?: { sub?: string; role?: string } }).user)) { next(); return; }
+    res.status(403).json({ ok: false, erro: 'Só administrador (ZAYRA ou ADMIN da Equipe do PA) vê o WhatsApp oficial.' });
+  } catch (e) { next(e); }
+});
 
 router.get('/whatsapp-oficial', async (req: Request, res: Response) => {
   try {
