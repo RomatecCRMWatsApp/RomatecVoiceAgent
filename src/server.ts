@@ -269,6 +269,28 @@ app.use('/pa/pix', paPixPublicoRouter); // v3.161.0 — Pix copia e cola do bole
 app.use('/pa/mapa', paMapaPublicoRouter); // v3.182.0 — mapa dos lotes para os associados (sem área/financeiro)
 app.use('/pa/protocolo', paProtocoloPublicoRouter); // v3.198.0 — protocolo de entrega das vias físicas (confirmação do associado)
 app.use('/pa/via', paViaAssinadaPublicaRouter); // v3.203.1 — download do dossiê assinado (token HMAC, 60 dias)
+// v3.204.0 — Proposta Segura: link temporário de visualização (sem download/impressão/cópia), marca d'água
+// nominal e registro de acessos. Painel: /propostas-seguras.html · cliente: /p/<token>.
+{
+  const { createPropostaSeguraRouter, propostaEventos } = require('./modules/proposta-segura') as typeof import('./modules/proposta-segura');
+  const { baseUrlPublica } = require('./services/pa/paBoletoPdf') as typeof import('./services/pa/paBoletoPdf');
+  const pool = require('./database/connection').default as import('mysql2/promise').Pool;
+  const ps = createPropostaSeguraRouter({
+    pool, baseUrl: baseUrlPublica, protegerApi: [requireAuth, requireRole('admin', 'owner')],
+    enviarWhatsApp: (tel, texto) => sendReply(tel, texto, { referencia: 'proposta-segura' }),
+  });
+  app.use('/api/propostas-seguras', ps.api);
+  app.use('/p', ps.publico);
+  propostaEventos.on('primeira-abertura', (link: { cliente_nome: string; codigo: string }, acesso: { em: Date }) => {
+    const ceo = process.env.CEO_WHATSAPP_PHONE;
+    if (!ceo) return;
+    sendReply(ceo, `👀 ${link.cliente_nome} abriu a proposta ${link.codigo} (${acesso.em.toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })}).`)
+      .catch((e: Error) => console.warn('[proposta-segura] aviso de abertura:', e.message));
+  });
+  const limpar = () => { ps.service.limparVencidos(30).then((n) => { if (n) console.log(`[proposta-segura] páginas apagadas de ${n} link(s) vencido(s)`); }).catch((e: Error) => console.warn('[proposta-segura] limpeza:', e.message)); };
+  setTimeout(limpar, 5 * 60_000).unref();
+  setInterval(limpar, 24 * 3_600_000).unref();
+}
 app.use('/pa/pesquisa', paPesquisaPublicaRouter); // v3.181.0 — pesquisa de satisfação (Instagram + nota 0–10)
 // v3.128.1 FIX: a rota GET /api/obras/:obraId/diarios-obra saiu DAQUI. Usá-la no
 // topo, com requireAuth, causava TDZ no boot ("Cannot access 'auth_3' before
@@ -296,6 +318,10 @@ void (async () => {
 })();
 // v3.92.1: Pagamento a Mão de Obra Avulsa — a migration roda ENCADEADA após a
 // signing (que faz MODIFY do enum recibos.tipo). Ver bloco runSigningMigrations.
+(async () => {
+  try { const m = await import('./database/migrations-proposta-segura'); await m.runMigrationsPropostaSegura(); } // v3.204.0
+  catch (err) { console.error('[proposta-segura-migrations] FALHA:', err); }
+})();
 (async () => {
   try { const m = await import('./database/migrations-wifi-leads'); await m.runMigrationsWifiLeads(); }
   catch (err) { console.error('[wifi-leads-migrations] FALHA fatal:', err); }

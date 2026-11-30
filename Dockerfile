@@ -22,6 +22,8 @@ RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefo
 # v3.202.1 — ffmpeg: converte o MP3 da voz (Edge TTS) para OGG/Opus mono, formato que o WhatsApp toca
 # como mensagem de voz (ponte do número oficial e skills de vídeo/áudio).
 RUN apk add --no-cache ffmpeg
+# v3.204.0 — poppler-utils (pdftoppm) renderiza o PDF da Proposta Segura em PNG; DejaVu para a marca d'água.
+RUN apk add --no-cache poppler-utils font-dejavu
 ENV PUPPETEER_SKIP_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
