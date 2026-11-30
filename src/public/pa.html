@@ -1261,7 +1261,7 @@ function abrirEnvioVia(d){
     if (n && (n.length < 10 || n.length > 13)) return toast('Número inválido — use DDD + número', true);
     if (!confirm(`Enviar o dossiê assinado do LT-${d.lote} para ${n ? fmt(n.length <= 11 ? '55' + n : n) : fmt(d.whatsapp_cadastro)}?`)) return;
     q('#vaEnv').disabled = true; toast('Enviando o PDF assinado… (fila anti-bloqueio, até ~30 s)');
-    try { const r = await api(`${base}/enviar`, { json: { numero: n || null, salvar: !!(n && q('#vaSalvar').checked) } }); toast(`Via assinada do LT-${d.lote} enviada ✅ (final ${r.final})`); m.remove(); rDossies(); }
+    try { const r = await api(`${base}/enviar`, { json: { numero: n || null, salvar: !!(n && q('#vaSalvar').checked) } }); toast(r.modo === 'link' ? `PDF grande demais para o WhatsApp oficial — enviado o LINK de download do LT-${d.lote} ✅ (final ${r.final})` : `Via assinada do LT-${d.lote} enviada ✅ (final ${r.final})`); m.remove(); rDossies(); }
     catch (e){ toast(e.message, true); q('#vaEnv').disabled = false; }
   };
 }

@@ -4,6 +4,7 @@
 //   3) o técnico posiciona as assinaturas (página + posição) e assina com o certificado A1 (PFX + senha) —
 //      assinatura digital PAdES (ICP-Brasil) + selo visível em cada posição;
 //   4) PDF assinado para baixar/imprimir; depois de impresso → arquivar e marcar como entregue.
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { SignPdf } from '@signpdf/signpdf';
 import { SUBFILTER_ETSI_CADES_DETACHED } from '@signpdf/utils';
@@ -223,9 +224,31 @@ export async function viasAssinadas(projetoId: number, lote: string): Promise<{ 
   return { pdf: f.conteudo, nome: f.nome_original || `VIAS-LT-${lote}-ASSINADO.pdf` };
 }
 // v3.203.0: manda o PDF assinado (A1) no WhatsApp do associado — cadastro ou outro número (opcional gravar)
-export function textoViaAssinada(nome: string, lote: string): string {
+// v3.203.1: a ponte do WhatsApp oficial recusa arquivo grande (HTTP 413) — o texto leva SEMPRE um link seguro
+// de download (/pa/via/<token>, HMAC, 60 dias) e, se o PDF não passar, vai só o texto com o link.
+const segredoVia = () => process.env.JWT_SECRET || process.env.PA_PESQUISA_SEGREDO || 'romatec-via-assinada';
+export function tokenViaAssinada(projetoId: number, lote: string, agoraMs = Date.now(), dias = 60): string {
+  const exp = Math.floor(agoraMs / 1000) + dias * 86400;
+  const base = `${projetoId}.${lote}.${exp}`;
+  const sig = createHmac('sha256', segredoVia()).update(`via|${base}`).digest('base64url').slice(0, 22);
+  return `${base}.${sig}`;
+}
+export function lerTokenViaAssinada(token: string, agoraMs = Date.now()): { projetoId: number; lote: string } {
+  const m = /^(\d{1,9})\.([\w-]{1,10})\.(\d{9,11})\.([\w-]{22})$/.exec(String(token ?? ''));
+  if (!m) throw new PaErro('LINK_INVALIDO', 'Link inválido', 404);
+  const base = `${m[1]}.${m[2]}.${m[3]}`;
+  const esperado = createHmac('sha256', segredoVia()).update(`via|${base}`).digest('base64url').slice(0, 22);
+  if (esperado.length !== m[4].length || !timingSafeEqual(Buffer.from(esperado), Buffer.from(m[4]))) throw new PaErro('LINK_INVALIDO', 'Link inválido', 404);
+  if (Number(m[3]) * 1000 < agoraMs) throw new PaErro('LINK_EXPIRADO', 'Este link expirou — peça um novo à Romatec: (99) 99181-1246', 410);
+  return { projetoId: Number(m[1]), lote: m[2] };
+}
+export async function linkViaAssinada(projetoId: number, lote: string): Promise<string> {
+  const { baseUrlPublica } = await import('./paBoletoPdf');
+  return `${baseUrlPublica()}/pa/via/${tokenViaAssinada(projetoId, lote)}`;
+}
+export function textoViaAssinada(nome: string, lote: string, link?: string): string {
   const primeiro = String(nome || '').trim().split(/\s+/)[0] || '';
-  return `Olá${primeiro ? ', ' + primeiro : ''}! Aqui é a Romatec Consultoria Total.\n\nSegue o *dossiê técnico do LT-${lote}* com a *assinatura digital* do responsável técnico (certificado ICP-Brasil). Guarde este arquivo: ele tem validade jurídica e pode ser conferido em qualquer validador de assinatura (ex.: validar.iti.gov.br).\n\nDúvidas: (99) 99181-1246.`;
+  return `Olá${primeiro ? ', ' + primeiro : ''}! Aqui é a Romatec Consultoria Total.\n\nSegue o *dossiê técnico do LT-${lote}* com a *assinatura digital* do responsável técnico (certificado ICP-Brasil). Guarde este arquivo: ele tem validade jurídica e pode ser conferido em qualquer validador de assinatura (ex.: validar.iti.gov.br).${link ? `\n\n📄 Baixar o PDF assinado (link válido por 60 dias):\n${link}` : ''}\n\nDúvidas: (99) 99181-1246.`;
 }
 export async function enviarViaAssinada(projetoId: number, lote: string, usuario: string | null, outroNumero?: unknown, salvarNoCadastro = false) {
   const d = (await listarDossies(projetoId)).find((x) => x.lote === lote);
@@ -237,14 +260,25 @@ export async function enviarViaAssinada(projetoId: number, lote: string, usuario
   if (temOutro && !outro) throw new PaErro('CAMPO_INVALIDO', 'Número de WhatsApp inválido — use DDD + número (ex.: 99 99999-9999)', 400);
   if (!outro && (!d.whatsapp_valido || !d.whatsapp_cadastro)) throw new PaErro('SEM_WHATSAPP', `${d.nome} está sem WhatsApp no cadastro — informe o número para enviar`, 409);
   const destino = outro ?? String(d.whatsapp_cadastro);
-  await wa.enviarDocumentoNumero(destino, v.pdf, v.nome, textoViaAssinada(d.nome, lote));
+  const link = await linkViaAssinada(projetoId, lote);
+  const texto = textoViaAssinada(d.nome, lote, link);
+  let modo: 'pdf' | 'link' = 'pdf';
+  try {
+    await wa.enviarDocumentoNumero(destino, v.pdf, v.nome, texto);
+  } catch (e) {
+    // arquivo grande demais para a ponte/Z-API → manda só o texto (o link baixa o PDF assinado)
+    if (!/\b413\b|too large|grande demais|payload/i.test((e as Error).message)) throw e;
+    console.warn(`[via-assinada] LT-${lote}: PDF de ${(v.pdf.length / 1048576).toFixed(1)} MB recusado (413) — enviando o link`);
+    await wa.enviarWhatsAppNumero(destino, texto);
+    modo = 'link';
+  }
   await exec(pool, 'UPDATE pa_dossies SET via_assinada_enviada_em = NOW(), via_assinada_enviada_para = ? WHERE projeto_id = ? AND lote = ?', [destino, projetoId, lote]);
   if (outro && salvarNoCadastro) {
     await exec(pool, "UPDATE pa_associados SET whatsapp_numero = ?, whatsapp_status = 'VALIDO', whatsapp_verificado_em = NOW() WHERE id = ?", [outro, d.associado_id]);
     await registrarEvento(pool, { projeto_id: projetoId, associado_id: d.associado_id, usuario, tipo: 'WHATSAPP_ATUALIZADO', dados: { origem: 'via_assinada', final: outro.slice(-4) } });
   }
-  await registrarEvento(pool, { projeto_id: projetoId, associado_id: d.associado_id, usuario, tipo: 'DOSSIE_VIA_ASSINADA_ENVIADA', dados: { lote, final: destino.slice(-4), outro_numero: !!outro } });
-  return { lote, enviado: true, final: destino.slice(-4) };
+  await registrarEvento(pool, { projeto_id: projetoId, associado_id: d.associado_id, usuario, tipo: 'DOSSIE_VIA_ASSINADA_ENVIADA', dados: { lote, final: destino.slice(-4), outro_numero: !!outro, modo, mb: Number((v.pdf.length / 1048576).toFixed(1)) } });
+  return { lote, enviado: true, final: destino.slice(-4), modo };
 }
 export async function situacaoEntrega(projetoId: number) {
   const ds = await listarDossies(projetoId);
