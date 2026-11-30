@@ -12,6 +12,7 @@
   header{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;padding:10px 14px;border-bottom:3px solid var(--gold);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   header h1{font-size:17px;margin:0;flex:1 1 auto}header small{display:block;color:#E8D9A8;font-size:11px;letter-spacing:1.2px;text-transform:uppercase}
   .btn{border:1px solid var(--gold);background:#fff;color:var(--green);border-radius:8px;padding:7px 11px;font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .btn.gold{background:var(--gold);color:var(--green);border-color:var(--gold)}
   .filtros{display:flex;gap:8px;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line);align-items:end}
   .filtros label{font-size:11px;color:var(--muted);display:block;font-weight:700;text-transform:uppercase}
@@ -37,7 +38,15 @@
 <body>
 <header>
   <div style="flex:1 1 auto"><small>Romatec · ZAYRA</small><h1>WhatsApp oficial — mensagens da ZAYRA</h1></div>
-  <a class="btn gold" href="https://romateccrm.com/caixa-entrada" target="_blank" rel="noopener">💬 Responder no CRM</a>
+  <!-- v3.203.0: navegação — voltar, atualizar, ir para o PA / Gestão e sair, sem depender do menu inicial -->
+  <nav class="nav">
+    <button class="btn" id="nVoltar" title="Voltar para a tela anterior">← Voltar</button>
+    <button class="btn" id="nAtu" title="Buscar as mensagens agora">🔄 Atualizar</button>
+    <a class="btn" href="/pa.html" title="Gestão de PA">🌾 PA</a>
+    <a class="btn" href="/obras.html" title="Gestão de Obras / tela inicial">🏠 Início</a>
+    <a class="btn gold" href="https://romateccrm.com/caixa-entrada" target="_blank" rel="noopener">💬 Responder no CRM</a>
+    <button class="btn" id="nSair" title="Sair do sistema neste aparelho">⎋ Sair</button>
+  </nav>
 </header>
 <div class="filtros">
   <div><label for="fTel">Telefone</label><input id="fTel" inputmode="tel" placeholder="DDD + número"></div>
@@ -99,6 +108,9 @@
   }
   $('#voltar').onclick = () => { document.body.classList.remove('chat-aberto'); aberto = null; desenharLista(); };
   $('#fOk').onclick = carregar;
+  $('#nAtu').onclick = async () => { const b = $('#nAtu'); b.disabled = true; b.textContent = '⏳ Atualizando…'; await carregar(); b.disabled = false; b.textContent = '🔄 Atualizar'; };
+  $('#nVoltar').onclick = () => { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) history.back(); else location.href = '/pa.html'; };
+  $('#nSair').onclick = async () => { if (!confirm('Sair do sistema neste aparelho?')) return; try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (e) { /* segue */ } location.href = '/login?next=' + encodeURIComponent(location.pathname); };
   carregar(); setInterval(carregar, 10000);
 })();
 </script>

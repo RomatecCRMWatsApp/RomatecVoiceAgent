@@ -95,6 +95,8 @@ export async function listarDossies(projetoId: number) {
       revisao_enviada_em: isoDateTime(d.revisao_enviada_em ?? null), kml_enviado_em: isoDateTime(d.kml_enviado_em ?? null), // v3.193.0
       tem_trt_doc: !!d.trt_doc_id, tem_comprovante_trt: !!d.comprovante_trt_doc_id, assinado_em: isoDateTime(d.assinado_em ?? null), trt_assinada_em: isoDateTime(d.trt_assinada_em ?? null), // v3.196.0
       vias_entregues_em: isoDateTime(d.vias_entregues_em ?? null), // v3.198.0: protocolo das vias físicas
+      via_assinada_enviada_em: isoDateTime(d.via_assinada_enviada_em ?? null), // v3.203.0
+      whatsapp_cadastro: d.whatsapp_numero ? String(d.whatsapp_numero) : null,
       protocolo: pe ? { numero: pe.numero, link: pe.link, enviado_em: pe.enviado_em, confirmado_em: pe.confirmado_em, problema_em: pe.problema_em, problema_obs: pe.problema_obs, sem_trt: pe.sem_trt } : null,
     });
   }

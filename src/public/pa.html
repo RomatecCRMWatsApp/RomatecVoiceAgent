@@ -433,7 +433,9 @@
       <span class="versao" id="versaoChip" title="Versão e horário do último deploy (package.json via /api/version)">…</span>
       <select id="selProjeto" aria-label="Projeto"></select>
       <span class="eu-box"><button type="button" class="eu-av" id="euAv" title="Sua foto — toque para trocar">…</button><span class="perfil" id="perfilChip">…</span></span>
+      <a href="/whatsapp-oficial.html" class="navbtn hide" id="btnWaOficial" title="Mensagens que a ZAYRA enviou pelo WhatsApp oficial e as respostas (só administrador)">💬 WhatsApp oficial</a><!-- v3.203.0 -->
       <a href="/obras.html" class="navbtn fechar" title="Fechar e voltar para a Gestão da ZAYRA">✕ Voltar à Gestão</a>
+      <button class="navbtn" id="btnSair" title="Sair do sistema (encerra o login neste aparelho)">⎋ Sair</button><!-- v3.203.0 -->
     </div>
   </div>
   <nav class="tabs" id="tabs">
@@ -683,6 +685,9 @@ async function boot(){
     $('#btnMenuFechar').onclick = () => document.body.classList.remove('menu-aberto');
     $('#menuFundo').onclick = () => document.body.classList.remove('menu-aberto');
     $('#btnVoltar').onclick = voltar;
+    // v3.203.0: atalho do WhatsApp oficial (ADMIN) e Sair em todas as abas
+    if (S.eu && S.eu.perfil === 'ADMIN') $('#btnWaOficial').classList.remove('hide');
+    $('#btnSair').onclick = async () => { if (!confirm('Sair do sistema neste aparelho?')) return; try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch { /* segue */ } location.href = '/login?next=' + encodeURIComponent('/pa.html'); };
     try { history.replaceState({ aba: S.aba }, ''); } catch { /* ok */ }
     const abaIni = qs.get('aba') || (pode('ver_painel') ? (S.pid ? 'painel' : 'importar') : 'campo');
     const visivel = (t) => { const b = document.querySelector(`#tabs button[data-t="${t}"]`); return b && !b.classList.contains('hide'); };
@@ -1228,6 +1233,37 @@ function abrirProtocolo(d){
   m.innerHTML = '<div class="cx" style="max-width:560px;margin:20px auto">Gerando o protocolo…</div>';
   document.body.appendChild(m);
   carregar();
+}
+// v3.203.0: envia o dossiê assinado (A1) no WhatsApp — número do cadastro ou outro (opcional gravar no cadastro)
+function abrirEnvioVia(d){
+  if (!d) return;
+  const m = document.createElement('div'); m.className = 'eu-modal'; m.style.alignItems = 'flex-start'; m.style.overflow = 'auto';
+  const fmt = (n) => n ? String(n).replace(/^55(\d\d)(\d{4,5})(\d{4})$/, '($1) $2-$3') : 'sem número';
+  const hb = (iso) => iso ? new Date(iso.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  const base = `/projetos/${S.pid}/dossies/${encodeURIComponent(d.lote)}/vias-assinadas`;
+  m.innerHTML = `<div class="cx" style="max-width:540px;text-align:left;margin:20px auto">
+    <div class="row" style="align-items:center;gap:8px"><b style="flex:1 1 auto;font-size:17px">📲 Via assinada — LT-${esc(d.lote)} · ${esc(d.nome)}</b><button class="btn btn-ghost btn-sm" id="vaF" style="flex:0 0 auto">✕</button></div>
+    <div class="muted" style="margin:6px 0 10px">Vai o PDF do dossiê com a <b>assinatura digital A1</b> (assinado ${esc(hb(d.assinado_em))}) e uma mensagem curta explicando que o arquivo tem validade jurídica.${d.via_assinada_enviada_em ? `<br>✅ Já enviado ${esc(hb(d.via_assinada_enviada_em))}.` : ''}</div>
+    <div style="background:#F4F1E6;border:1px solid #C9A84C;border-radius:8px;padding:8px 10px;margin-bottom:10px">
+      <div class="muted" style="margin-bottom:4px">📱 WhatsApp do cadastro: <b>${esc(fmt(d.whatsapp_cadastro))}</b>${d.whatsapp_valido ? '' : ' — informe outro número abaixo'}</div>
+      <input id="vaNum" inputmode="tel" placeholder="Outro número (DDD + número) — deixe vazio para usar o do cadastro" style="width:100%;margin-bottom:6px">
+      <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vaSalvar" style="width:auto;margin:0"> gravar este número no cadastro do associado</label></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" id="vaVer" style="flex:0 0 auto">👁 Conferir o PDF assinado</button>
+      <button class="btn btn-primary btn-sm" id="vaEnv" style="flex:0 0 auto">📲 ${d.via_assinada_enviada_em ? 'Reenviar' : 'Enviar'} pelo WhatsApp do sistema</button></div></div>`;
+  document.body.appendChild(m);
+  const q = (s) => m.querySelector(s);
+  q('#vaF').onclick = () => m.remove();
+  q('#vaVer').onclick = () => abrirPdf(`${base}.pdf`);
+  q('#vaEnv').onclick = async () => {
+    const n = q('#vaNum').value.replace(/\D/g, '');
+    if (!n && !d.whatsapp_valido) return toast('Informe o WhatsApp do associado (DDD + número)', true);
+    if (n && (n.length < 10 || n.length > 13)) return toast('Número inválido — use DDD + número', true);
+    if (!confirm(`Enviar o dossiê assinado do LT-${d.lote} para ${n ? fmt(n.length <= 11 ? '55' + n : n) : fmt(d.whatsapp_cadastro)}?`)) return;
+    q('#vaEnv').disabled = true; toast('Enviando o PDF assinado… (fila anti-bloqueio, até ~30 s)');
+    try { const r = await api(`${base}/enviar`, { json: { numero: n || null, salvar: !!(n && q('#vaSalvar').checked) } }); toast(`Via assinada do LT-${d.lote} enviada ✅ (final ${r.final})`); m.remove(); rDossies(); }
+    catch (e){ toast(e.message, true); q('#vaEnv').disabled = false; }
+  };
 }
 function abrirEntrega(d, semTrt){
   if (!d) return;
@@ -3961,6 +3997,7 @@ async function rDossies(){
           ${admin && d.status === 'PRONTO' ? `<button class="btn btn-primary btn-sm" data-dsenv="${esc(d.lote)}" ${d.whatsapp_valido ? '' : 'disabled title="sem WhatsApp"'}>✅ Aprovar e enviar</button>` : ''}
           ${admin && d.status === 'ENVIADO' ? `<button class="btn btn-ghost btn-sm" data-dsenv="${esc(d.lote)}">🔁 Reenviar</button>` : ''}
           ${admin ? `<button class="btn btn-primary btn-sm" data-dsassinar="${esc(d.lote)}" title="Assina digitalmente o dossiê para imprimir (com a TRT se já anexada; sem ela = via de apresentação)">✍️ Assinar via${d.assinado_em ? ' ✓' : ''}</button>` : ''}
+          ${admin && d.assinado_em ? `<button class="btn ${d.via_assinada_enviada_em ? 'btn-ghost' : 'btn-primary'} btn-sm" data-dsviaenv="${esc(d.lote)}" title="Enviar o dossiê assinado (PDF com certificado A1) no WhatsApp do associado — pode trocar o número">📲 Via assinada${d.via_assinada_enviada_em ? ' ✓' : ''}</button>` : ''}
           ${admin && (d.status === 'ENVIADO' || d.status === 'ENTREGUE') ? `<button class="btn ${d.protocolo && d.protocolo.confirmado_em ? 'btn-ghost' : 'btn-primary'} btn-sm" data-dsprot="${esc(d.lote)}" title="Envio do protocolo de entrega das peças físicas — o associado confirma o recebimento pelo WhatsApp">${d.protocolo && d.protocolo.confirmado_em ? '🧾 Protocolo ✓' : d.protocolo && d.protocolo.enviado_em ? '🧾 Protocolo enviado' : '📲 Enviar protocolo'}</button>` : ''}
           ${d.status === 'ENVIADO' ? `<button class="btn btn-gold btn-sm" data-dsentrega="${esc(d.lote)}" title="TRT + comprovante → assinatura digital → impressão">📦 Entregar${d.trt_numero ? ' (TRT ✓)' : ''}</button>` : ''}
           ${d.status === 'ENTREGUE' && d.assinado_em ? `<button class="btn btn-ghost btn-sm" data-dsvias="${esc(d.lote)}">🖨️ Vias assinadas</button>` : ''}</td></tr>`).join('')}
@@ -4001,6 +4038,7 @@ async function rDossies(){
   v.querySelectorAll('[data-dsprot]').forEach((b) => b.onclick = () => abrirProtocolo(ds.find((x) => x.lote === b.dataset.dsprot)));
   if ($('#protAbrir')) $('#protAbrir').onclick = () => abrirProtocolo(ds.find((x) => x.lote === $('#protSel').value));
 
+  v.querySelectorAll('[data-dsviaenv]').forEach((b) => b.onclick = () => abrirEnvioVia(ds.find((x) => x.lote === b.dataset.dsviaenv))); // v3.203.0
   v.querySelectorAll('[data-dsassinar]').forEach((b) => b.onclick = () => abrirEntrega(ds.find((x) => x.lote === b.dataset.dsassinar), true));
   if (admin) cartaoCertificado();
   v.querySelectorAll('[data-dsvias]').forEach((b) => b.onclick = () => abrirPdf(`/projetos/${S.pid}/dossies/${encodeURIComponent(b.dataset.dsvias)}/vias-assinadas.pdf`));

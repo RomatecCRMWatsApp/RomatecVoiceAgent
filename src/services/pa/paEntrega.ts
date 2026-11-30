@@ -222,6 +222,30 @@ export async function viasAssinadas(projetoId: number, lote: string): Promise<{ 
   if (!f) throw new PaErro('NAO_ASSINADO', 'Arquivo assinado não encontrado', 404);
   return { pdf: f.conteudo, nome: f.nome_original || `VIAS-LT-${lote}-ASSINADO.pdf` };
 }
+// v3.203.0: manda o PDF assinado (A1) no WhatsApp do associado — cadastro ou outro número (opcional gravar)
+export function textoViaAssinada(nome: string, lote: string): string {
+  const primeiro = String(nome || '').trim().split(/\s+/)[0] || '';
+  return `Olá${primeiro ? ', ' + primeiro : ''}! Aqui é a Romatec Consultoria Total.\n\nSegue o *dossiê técnico do LT-${lote}* com a *assinatura digital* do responsável técnico (certificado ICP-Brasil). Guarde este arquivo: ele tem validade jurídica e pode ser conferido em qualquer validador de assinatura (ex.: validar.iti.gov.br).\n\nDúvidas: (99) 99181-1246.`;
+}
+export async function enviarViaAssinada(projetoId: number, lote: string, usuario: string | null, outroNumero?: unknown, salvarNoCadastro = false) {
+  const d = (await listarDossies(projetoId)).find((x) => x.lote === lote);
+  if (!d) throw new PaErro('DOSSIE_NAO_ENCONTRADO', 'Dossiê não encontrado', 404);
+  const v = await viasAssinadas(projetoId, lote);
+  const wa = await import('./paWhatsapp');
+  const temOutro = outroNumero != null && String(outroNumero).trim() !== '';
+  const outro = temOutro ? wa.numeroDestino(outroNumero) : null;
+  if (temOutro && !outro) throw new PaErro('CAMPO_INVALIDO', 'Número de WhatsApp inválido — use DDD + número (ex.: 99 99999-9999)', 400);
+  if (!outro && (!d.whatsapp_valido || !d.whatsapp_cadastro)) throw new PaErro('SEM_WHATSAPP', `${d.nome} está sem WhatsApp no cadastro — informe o número para enviar`, 409);
+  const destino = outro ?? String(d.whatsapp_cadastro);
+  await wa.enviarDocumentoNumero(destino, v.pdf, v.nome, textoViaAssinada(d.nome, lote));
+  await exec(pool, 'UPDATE pa_dossies SET via_assinada_enviada_em = NOW(), via_assinada_enviada_para = ? WHERE projeto_id = ? AND lote = ?', [destino, projetoId, lote]);
+  if (outro && salvarNoCadastro) {
+    await exec(pool, "UPDATE pa_associados SET whatsapp_numero = ?, whatsapp_status = 'VALIDO', whatsapp_verificado_em = NOW() WHERE id = ?", [outro, d.associado_id]);
+    await registrarEvento(pool, { projeto_id: projetoId, associado_id: d.associado_id, usuario, tipo: 'WHATSAPP_ATUALIZADO', dados: { origem: 'via_assinada', final: outro.slice(-4) } });
+  }
+  await registrarEvento(pool, { projeto_id: projetoId, associado_id: d.associado_id, usuario, tipo: 'DOSSIE_VIA_ASSINADA_ENVIADA', dados: { lote, final: destino.slice(-4), outro_numero: !!outro } });
+  return { lote, enviado: true, final: destino.slice(-4) };
+}
 export async function situacaoEntrega(projetoId: number) {
   const ds = await listarDossies(projetoId);
   return ds;
