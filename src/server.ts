@@ -275,8 +275,10 @@ app.use('/pa/via', paViaAssinadaPublicaRouter); // v3.203.1 — download do doss
   const { createPropostaSeguraRouter, propostaEventos } = require('./modules/proposta-segura') as typeof import('./modules/proposta-segura');
   const { baseUrlPublica } = require('./services/pa/paBoletoPdf') as typeof import('./services/pa/paBoletoPdf');
   const pool = require('./database/connection').default as import('mysql2/promise').Pool;
+  // v3.205.1: importa o auth aqui — o import do topo (linha ~1126) ainda não rodou neste ponto do arquivo compilado
+  const auth = require('./middleware/auth') as typeof import('./middleware/auth');
   const ps = createPropostaSeguraRouter({
-    pool, baseUrl: baseUrlPublica, protegerApi: [requireAuth, requireRole('admin', 'owner')],
+    pool, baseUrl: baseUrlPublica, protegerApi: [auth.requireAuth, auth.requireRole('admin', 'owner')],
     enviarWhatsApp: (tel, texto) => sendReply(tel, texto, { referencia: 'proposta-segura' }),
   });
   app.use('/api/propostas-seguras', ps.api);
