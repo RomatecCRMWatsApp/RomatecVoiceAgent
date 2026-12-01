@@ -3908,9 +3908,10 @@ function cartaoLoteCampo(d, l){
   // v3.194.0: bloquear / desbloquear o lote (ADMIN)
   if ($('#cpBloq')) $('#cpBloq').onclick = async () => {
     let motivo = '';
-    if (!lo.bloqueado) { motivo = prompt(`Bloquear o LT-${lo.lote}?\n\nO campo não vai conseguir marcar os vértices só dele, e ele não fecha como medido. Os marcos divididos com vizinhos continuam liberados.\n\nMotivo (opcional — aparece para a equipe):`, ''); if (motivo === null) return; }
-    else if (!confirm(`Desbloquear o LT-${lo.lote}? Ele volta a poder ser medido e entra na agenda.`)) return;
-    try { await api(`/projetos/${S.pid}/campo/lotes/${encodeURIComponent(lo.lote)}/bloqueio`, { json: { bloquear: !lo.bloqueado, motivo } }); toast(lo.bloqueado ? `LT-${lo.lote} desbloqueado 🔓` : `LT-${lo.lote} bloqueado 🔒`); rLocacao($('#cpBox')); }
+    if (!lo.bloqueado) { motivo = prompt(`Bloquear o LT-${lo.lote}?\n\nO campo não vai conseguir marcar os vértices só dele, e ele não fecha como medido. Os marcos divididos com vizinhos continuam liberados.\n\n💰 FINANCEIRO: os boletos em aberto são CANCELADOS no Asaas, as parcelas e a taxa de marcos não pagas são canceladas e o associado sai do Extrato e da lista de devedores (desbloquear devolve as parcelas; os boletos você gera de novo).\n\nMotivo (opcional — aparece para a equipe):`, ''); if (motivo === null) return; }
+    else if (!confirm(`Desbloquear o LT-${lo.lote}? Ele volta a poder ser medido e entra na agenda, e as parcelas canceladas no bloqueio voltam para o financeiro (os boletos precisam ser gerados de novo).`)) return;
+    try { const r = await api(`/projetos/${S.pid}/campo/lotes/${encodeURIComponent(lo.lote)}/bloqueio`, { json: { bloquear: !lo.bloqueado, motivo } }); const f = r.financeiro || {}; // v3.205.0
+      toast(lo.bloqueado ? `LT-${lo.lote} desbloqueado 🔓${f.parcelas_restauradas ? ` · ${f.parcelas_restauradas} parcela(s) de volta no financeiro` : ''}` : `LT-${lo.lote} bloqueado 🔒${f.associado ? ` · ${f.boletos_cancelados || 0} boleto(s) e ${f.parcelas_canceladas || 0} parcela(s) cancelados` : ''}${f.erros && f.erros.length ? ' · ⚠️ ' + f.erros[0] : ''}`, !!(f.erros && f.erros.length)); S.painel = S.assoc = null; rLocacao($('#cpBox')); }
     catch (e){ toast(e.message, true); }
   };
   if ($('#cpAviso')) $('#cpAviso').onclick = async () => {

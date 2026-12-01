@@ -44,7 +44,10 @@ export async function bloquearLote(projetoId: number, loteQ: unknown, bloquear: 
   await exec(pool, `INSERT INTO pa_lotes_producao (projeto_id, codigo, bloqueado, bloqueio_motivo, bloqueado_em, bloqueado_por) VALUES (?, ?, ?, ?, ${sim ? 'NOW()' : 'NULL'}, ?)
     ON DUPLICATE KEY UPDATE bloqueado = VALUES(bloqueado), bloqueio_motivo = VALUES(bloqueio_motivo), bloqueado_em = VALUES(bloqueado_em), bloqueado_por = VALUES(bloqueado_por)`, [projetoId, `LT-${lote}`, sim ? 1 : 0, motivo, sim ? u.nome : null]);
   await registrarEvento(pool, { projeto_id: projetoId, usuario: u.id, tipo: sim ? 'CAMPO_LOTE_BLOQUEADO' : 'CAMPO_LOTE_DESBLOQUEADO', dados: { lote, motivo } });
-  return { lote, bloqueado: sim, motivo };
+  // v3.205.0: bloqueado sai do financeiro (boletos cancelados no Asaas, parcelas canceladas); desbloqueio devolve as parcelas
+  const { aplicarBloqueioFinanceiro } = await import('./paBloqueioFinanceiro');
+  const financeiro = await aplicarBloqueioFinanceiro(projetoId, lote, sim, u.id);
+  return { lote, bloqueado: sim, motivo, financeiro };
 }
 
 /** Lotes cujos vértices estão todos marcados (pura — testável). */

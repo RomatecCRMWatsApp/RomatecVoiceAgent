@@ -318,6 +318,8 @@ void (async () => {
 })();
 // v3.92.1: Pagamento a Mão de Obra Avulsa — a migration roda ENCADEADA após a
 // signing (que faz MODIFY do enum recibos.tipo). Ver bloco runSigningMigrations.
+// v3.205.0: lotes que já estavam BLOQUEADOS saem do financeiro (boletos cancelados no Asaas, parcelas canceladas) — idempotente
+setTimeout(() => { import('./services/pa/paBloqueioFinanceiro').then((m) => m.aplicarBloqueiosExistentes()).then((n) => { if (n) console.log(`[pa-bloqueio] regra aplicada a ${n} lote(s) bloqueado(s)`); }).catch((e) => console.warn('[pa-bloqueio] boot:', (e as Error).message)); }, 90_000).unref();
 (async () => {
   try { const m = await import('./database/migrations-proposta-segura'); await m.runMigrationsPropostaSegura(); } // v3.204.0
   catch (err) { console.error('[proposta-segura-migrations] FALHA:', err); }

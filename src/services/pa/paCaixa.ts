@@ -75,7 +75,10 @@ export async function extratoAssociados(projetoId: number) {
     porAssoc.get(l.associado_id)!.push(l);
   }
 
-  const lista = assoc.map((a) => {
+  // v3.205.0: associado com lote BLOQUEADO não aparece no Extrato / devedores
+  const { associadosBloqueados } = await import('./paBloqueioFinanceiro');
+  const bloqueados = await associadosBloqueados(projetoId);
+  const lista = assoc.filter((a) => !bloqueados.has(num(a.id))).map((a) => {
     const ls = porAssoc.get(num(a.id)) ?? [];
     let contratado = 0, recebido = 0, em_aberto = 0, vencido = 0;
     for (const l of ls) {

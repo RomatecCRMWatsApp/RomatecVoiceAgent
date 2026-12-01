@@ -548,6 +548,8 @@ export const PA_MIGRATIONS: ReadonlyArray<{ label: string; sql: string }> = [
     UNIQUE KEY uk_pe_token (token), UNIQUE KEY uk_pe_numero (numero), KEY ix_pe_lote (projeto_id, lote)
   ) DEFAULT CHARSET=utf8mb4` },
   { label: 'pa_dossies.vias_entregues', sql: 'ALTER TABLE pa_dossies ADD COLUMN vias_entregues_em DATETIME NULL, ADD COLUMN vias_protocolo VARCHAR(40) NULL' },
+  // v3.205.0: lote bloqueado sai do financeiro — guarda o status da parcela para o desbloqueio
+  { label: 'pa_lancamentos.status_antes_bloqueio', sql: "ALTER TABLE pa_lancamentos ADD COLUMN status_antes_bloqueio ENUM('A_PAGAR','PARCIAL','PAGO','A_VENCER','VENCIDO') NULL" },
   // v3.203.0: via assinada (A1) enviada no WhatsApp do associado
   { label: 'pa_dossies.via_assinada_envio', sql: 'ALTER TABLE pa_dossies ADD COLUMN via_assinada_enviada_em DATETIME NULL, ADD COLUMN via_assinada_enviada_para VARCHAR(20) NULL' },
 ];
