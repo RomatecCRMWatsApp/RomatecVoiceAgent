@@ -178,7 +178,8 @@ export async function assinarEntrega(projetoId: number, lote: string, senha: unk
   const salvo = await uploadDocumento(num(d.associado_id), 'DOSSIE_ENTREGA', { buffer: r.pdf, originalname: nome, mimetype: 'application/pdf' }, usuario);
   const { municipioDoLote } = await import('./paMapas'); // v3.207.0: guarda o município impresso nesta via
   const mun = (await municipioDoLote(projetoId, lote).catch(() => null))?.nome ?? null;
-  await exec(pool, 'UPDATE pa_dossies SET assinado_doc_id = ?, assinado_em = NOW(), assinado_municipio = ? WHERE id = ?', [salvo.id, mun, d.id]);
+  // v3.209.0: guarda também a TRT que foi junto (a TRT anexada agora faz parte do dossiê)
+  await exec(pool, 'UPDATE pa_dossies SET assinado_doc_id = ?, assinado_em = NOW(), assinado_municipio = ?, assinado_trt = ? WHERE id = ?', [salvo.id, mun, vias.trt || null, d.id]);
   await registrarEvento(pool, { projeto_id: projetoId, associado_id: num(d.associado_id), usuario, tipo: 'DOSSIE_ASSINADO', dados: { lote, trt: vias.trt || null, assinaturas: r.selos, documento_id: salvo.id } });
   return { lote, documento_id: salvo.id, nome, assinaturas: r.selos, com_trt: !!vias.trt };
 }

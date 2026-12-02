@@ -105,7 +105,11 @@ export async function listarDossies(projetoId: number) {
       ...(() => { // v3.207.0
         const m = muns?.[chaveLote(String(d.lote))] ?? munPadrao;
         const assinadoCom = d.assinado_doc_id ? ((d.assinado_municipio as string) || munPadrao.nome) : null;
-        return { municipio: m.nome, municipio_cep: m.cep, municipio_dividido: m.dividido, via_assinada_municipio: assinadoCom, via_desatualizada: !!assinadoCom && assinadoCom !== m.nome };
+        const munErrado = !!assinadoCom && assinadoCom !== m.nome;
+        // v3.209.0: via assinada antes da TRT entrar no dossiê (ou com outra TRT) também fica desatualizada
+        const semTrt = !!d.assinado_doc_id && !!d.trt_doc_id && !!d.trt_numero && String(d.assinado_trt ?? '') !== String(d.trt_numero);
+        return { municipio: m.nome, municipio_cep: m.cep, municipio_dividido: m.dividido, via_assinada_municipio: assinadoCom, via_desatualizada: munErrado || semTrt,
+          via_desatualizada_motivo: munErrado ? 'MUNICIPIO' : semTrt ? 'TRT' : null };
       })(),
       protocolo: pe ? { numero: pe.numero, link: pe.link, enviado_em: pe.enviado_em, confirmado_em: pe.confirmado_em, problema_em: pe.problema_em, problema_obs: pe.problema_obs, sem_trt: pe.sem_trt } : null,
     });
@@ -133,7 +137,7 @@ async function peca(titulo: string, pdf: Buffer, soPrimeira = false): Promise<Pe
     const src = await PDFDocument.load(pdf); const d = await PDFDocument.create();
     const [pg] = await d.copyPages(src, [0]); d.addPage(pg); buf = Buffer.from(await d.save());
   }
-  return { titulo, pdf: buf, paginas: (await PDFDocument.load(buf)).getPageCount() };
+  return { titulo, pdf: buf, paginas: (await PDFDocument.load(buf, { ignoreEncryption: true })).getPageCount() };
 }
 
 /**
@@ -145,9 +149,15 @@ async function contratoAssinado(aid: number): Promise<Peca | null> {
   const d = await one(pool, `SELECT id, tipo, mime FROM pa_documentos WHERE associado_id = ? AND arquivo_presente = 1 AND tipo IN ('PROCESSO_ASSINADO','PROCESSO_FICHA_CONTRATO')
     ORDER BY FIELD(tipo, 'PROCESSO_ASSINADO', 'PROCESSO_FICHA_CONTRATO'), versao DESC, id DESC LIMIT 1`, [aid]).catch(() => null);
   if (!d) return null;
-  const f = await one<{ conteudo: Buffer }>(pool, 'SELECT conteudo FROM pa_documentos_arquivos WHERE documento_id = ?', [d.id]).catch(() => null);
-  if (!f?.conteudo) return null;
-  const titulo = d.tipo === 'PROCESSO_ASSINADO' ? 'Contrato assinado (gov.br)' : 'Ficha e contrato assinados';
+  return anexoComoPeca(d.id, d.tipo === 'PROCESSO_ASSINADO' ? 'Contrato assinado (gov.br)' : 'Ficha e contrato assinados');
+}
+
+/** v3.209.0: documento anexado (PDF ou foto JPG/PNG) como peça do dossiê — contrato, TRT, comprovante da TRT. */
+async function anexoComoPeca(docId: unknown, titulo: string): Promise<Peca | null> {
+  if (!docId) return null;
+  const d = await one(pool, 'SELECT id, mime FROM pa_documentos WHERE id = ?', [docId]).catch(() => null);
+  const f = await one<{ conteudo: Buffer }>(pool, 'SELECT conteudo FROM pa_documentos_arquivos WHERE documento_id = ?', [docId]).catch(() => null);
+  if (!d || !f?.conteudo) return null;
   const mime = String(d.mime || '');
   try {
     if (/pdf/i.test(mime) || f.conteudo.subarray(0, 4).toString() === '%PDF') return await peca(titulo, Buffer.from(f.conteudo));
@@ -159,7 +169,7 @@ async function contratoAssinado(aid: number): Promise<Peca | null> {
       pg.drawImage(img, { x: (595.28 - img.width * esc2) / 2, y: (841.89 - img.height * esc2) / 2, width: img.width * esc2, height: img.height * esc2 });
       return await peca(titulo, Buffer.from(await doc.save()));
     }
-  } catch (e) { console.warn('[pa-dossie] contrato:', (e as Error).message); }
+  } catch (e) { console.warn(`[pa-dossie] anexo ${titulo}:`, (e as Error).message); }
   return null;
 }
 
@@ -214,6 +224,11 @@ export async function pdfDossie(projetoId: number, lote: string, opts: { trt?: s
   const individual = await peca(`Mapa e memorial descritivo do LT-${lote} — modelo tradicional`, (await pdfSubdivisao(projetoId, [lote], false, 'tradicional')).pdf);
   const sigef = await peca(`Planta e memorial descritivo do LT-${lote} — modelo SIGEF`, (await pdfSubdivisao(projetoId, [lote], false, 'sigef')).pdf);
   const contrato = await contratoAssinado(ben.associado_id);
+  // v3.209.0: TRT anexada na entrega (e o comprovante de pagamento) entram no dossiê e no sumário
+  const dz = await one(pool, 'SELECT trt_numero, trt_doc_id, comprovante_trt_doc_id FROM pa_dossies WHERE projeto_id = ? AND lote = ?', [projetoId, lote]).catch(() => null);
+  const trtNum = (dz?.trt_numero as string) || opts.trt || '';
+  const pecaTrt = await anexoComoPeca(dz?.trt_doc_id, `TRT — Termo de Responsabilidade Técnica${trtNum ? ` nº ${trtNum}` : ''}`);
+  const pecaComp = await anexoComoPeca(dz?.comprovante_trt_doc_id, `Comprovante de pagamento da TRT${trtNum ? ` nº ${trtNum}` : ''}`);
 
   // 7) carteirinha (sem marcar "emitida" — só visualização dentro do dossiê)
   let carteirinha: Peca | null = null;
@@ -247,7 +262,7 @@ export async function pdfDossie(projetoId: number, lote: string, opts: { trt?: s
     logo: asset('logo_romatec.jpg', 'image/jpeg'), brasao: asset(cab.marca.brasao, 'image/png'),
   })));
 
-  const corpo = [individual, sigef, contrato, termo, carteirinha, capaFinal].filter((x): x is Peca => !!x);
+  const corpo = [individual, sigef, contrato, termo, pecaTrt, pecaComp, carteirinha, capaFinal].filter((x): x is Peca => !!x);
   // 2) sumário e prazos (as páginas contam a capa e o próprio sumário)
   let pagina = 3;
   const itens = corpo.map((x) => { const ini = pagina; pagina += x.paginas; return { titulo: x.titulo, de: ini, ate: pagina - 1 }; });
@@ -263,15 +278,16 @@ export async function pdfDossie(projetoId: number, lote: string, opts: { trt?: s
       <tr><td>Pagamentos do contrato e taxa de marcos</td><td>${quitado ? 'Quitados' : 'Pendentes'}</td></tr>
       <tr><td>Contrato assinado</td><td>${contrato ? 'Anexado a este dossiê' : 'Não anexado no sistema — via física no escritório'}</td></tr>
       <tr><td>Entrega digital deste dossiê</td><td>${esc(hoje)}</td></tr>
-      <tr><td>Retirada da carteirinha e solicitação da TRT</td><td>No escritório da Romatec, com documento com foto</td></tr>
-      <tr><td>Pagamento do boleto da TRT</td><td>Até o vencimento do boleto</td></tr>
+      ${pecaTrt ? `<tr><td>TRT (Termo de Responsabilidade Técnica)</td><td>Emitida${trtNum ? ` — nº ${esc(trtNum)}` : ''} · anexada a este dossiê</td></tr>
+      <tr><td>Pagamento da TRT</td><td>${pecaComp ? 'Pago — comprovante anexado a este dossiê' : 'Pago'}</td></tr>` : `<tr><td>Retirada da carteirinha e solicitação da TRT</td><td>No escritório da Romatec, com documento com foto</td></tr>
+      <tr><td>Pagamento do boleto da TRT</td><td>Até o vencimento do boleto</td></tr>`}
       <tr><td>Retirada das vias impressas e assinadas</td><td>Em até ${PRAZO_VIAS_DIAS_UTEIS} dias úteis após a confirmação do pagamento da TRT</td></tr>
     </tbody></table>
     <p style="font-size:9.5pt">Escritório: ${esc(ENDERECO_ROMATEC)}. Documentos elaborados conforme NBR 13133 (execução de levantamento topográfico) e NBR 17047 (levantamento cadastral territorial), coordenadas no Sistema Geodésico Brasileiro (SIRGAS 2000).</p>`)));
 
   const out = await PDFDocument.create();
   for (const pc of [capa, sumario, ...corpo]) {
-    const doc = await PDFDocument.load(pc.pdf);
+    const doc = await PDFDocument.load(pc.pdf, { ignoreEncryption: true }); // v3.209.0: TRT do CFT pode vir protegida
     (await out.copyPages(doc, doc.getPageIndices())).forEach((pg) => out.addPage(pg));
   }
   return { pdf: Buffer.from(await out.save()), nome: `DOSSIE-LT-${lote}-${String(a?.nome ?? '').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toUpperCase()}.pdf`, quitado };
