@@ -8,6 +8,7 @@ import type { Archiver } from 'archiver';
 import { PaErro } from './erros';
 import { pool, rows, one, exec, transacao, num, registrarEvento } from './paDb';
 import { buscarProjeto } from './paRepo';
+import { municipioDoLote } from './paMapas';
 import { sha256 } from './paDocumentos';
 import { ASSOCIACAO_PADRAO, nomeArquivoCapa, pdfCapaDossie, type DadosCapa } from './paCapaDossie';
 
@@ -128,9 +129,10 @@ export async function salvarLoteProducao(projetoId: number, codigoRaw: unknown, 
 export async function dadosCapaLote(projetoId: number, l: LoteProducao, emissao?: string | null): Promise<DadosCapa> {
   if (!l.associado_id || !l.associado_nome) throw new PaErro('LOTE_SEM_ASSOCIADO', `${l.codigo} não tem associado vinculado`, 404);
   const p = await buscarProjeto(projetoId);
+  const ml = await municipioDoLote(projetoId, l.codigo); // v3.207.0: município do lote pela divisa
   return {
     lote: l.codigo, associado: l.associado_nome, numero: l.associado_numero ?? '', lote_vila: l.lote_vila,
-    denominacao: l.denominacao, area_ha: l.area_ha, municipio: `${p.municipio}/${p.uf}`,
+    denominacao: l.denominacao, area_ha: l.area_ha, municipio: ml.cep ? `${ml.nome} · CEP ${ml.cep}` : ml.nome,
     associacao: p.associacao_nome || ASSOCIACAO_PADRAO, emissao: emissao ?? null,
   };
 }

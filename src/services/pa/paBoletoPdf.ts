@@ -97,7 +97,9 @@ export async function dadosBoletoRomatec(boletoId: number): Promise<DadosBoletoR
   const lj = (projeto.layout_json ?? {}) as { responsavel_tecnico?: { empresa?: string; cnpj?: string; nome?: string; cft?: string; incra?: string } };
   const rt = lj.responsavel_tecnico ?? {};
   const multa = Math.round(num(b.valor) * projeto.boleto_multa_pct) / 100;
-  const cep = (projeto.cep_padrao || '').replace(/^(\d{5})(\d{3})$/, '$1-$2');
+  // v3.207.0: endereço do pagador no município/CEP do lote de produção (divisa Açailândia × Itinga)
+  const ml = a.parcela ? await (await import('./paMapas')).municipioDoLote(projeto.id, a.parcela).catch(() => null) : null;
+  const cep = ml?.cep ?? (projeto.cep_padrao || '').replace(/^(\d{5})(\d{3})$/, '$1-$2');
   return {
     banco: { codigo: '461', nome: 'Asaas IP' },
     beneficiario: {
@@ -106,7 +108,7 @@ export async function dadosBoletoRomatec(boletoId: number): Promise<DadosBoletoR
     },
     pagador: {
       nome: a.nome, cpf: a.cpf,
-      endereco: `${projeto.nome}, Lote ${a.lote}, S/N${a.denominacao_terra ? ' – ' + a.denominacao_terra : ''} – Zona Rural – ${projeto.municipio}/${projeto.uf}${cep ? ' – CEP ' + cep : ''}`,
+      endereco: `${projeto.nome}, Lote ${a.lote}, S/N${a.denominacao_terra ? ' – ' + a.denominacao_terra : ''} – Zona Rural – ${ml?.nome ?? `${projeto.municipio}/${projeto.uf}`}${cep ? ' – CEP ' + cep : ''}`,
     },
     projeto: { nome: projeto.nome, municipio: projeto.municipio, uf: projeto.uf },
     lote: {

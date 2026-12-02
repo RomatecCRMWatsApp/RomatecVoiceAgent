@@ -217,7 +217,8 @@ const LEGENDA = `<div class="nota" style="font-style:normal">Legenda: <span styl
 
 /** PDF: mapa geral da subdivisão + quadro de áreas, e/ou mapa + memorial de cada lote. */
 export interface BeneficiarioParcela { nome: string; cpf: string; denominacao?: string | null }
-export function htmlSubdivisao(d: DadosMapaPA, sub: Subdivisao, opts: { lotes: string[]; geral: boolean; perimetro: Perimetro | null; beneficiarios?: Record<string, BeneficiarioParcela> }): string {
+export function htmlSubdivisao(d: DadosMapaPA, sub: Subdivisao, opts: { lotes: string[]; geral: boolean; perimetro: Perimetro | null; beneficiarios?: Record<string, BeneficiarioParcela>; municipios?: Record<string, { municipio: string; uf: string }> }): string {
+  const projeto = d;
   const bras = asset(d.marca.brasao);
   const paginas: string[] = [];
   if (opts.geral) {
@@ -230,8 +231,8 @@ export function htmlSubdivisao(d: DadosMapaPA, sub: Subdivisao, opts: { lotes: s
         <div class="q"><span>Referência</span><b>SIRGAS 2000</b>UTM fuso ${sub.fuso}${sub.hemisferio === 'S' ? ' Sul' : ' Norte'}</div></div>
       ${rodape(d)}`);
     paginas.push(`${cabecalho(d, 'QUADRO DE ÁREAS DOS LOTES')}
-      <table><thead><tr><th>Lote</th><th class="n">Área total (ha)</th><th class="n">Área total (alq.)</th><th class="n">Área útil (ha)</th><th class="n">Área útil (alq.)</th><th class="n">Perímetro (m)</th><th class="n">Vértices</th><th>Beneficiário(a)</th><th>Confrontantes</th></tr></thead><tbody>
-      ${sub.parcelas.map((p) => `<tr><td><b>LT-${esc(p.lote)}</b></td><td class="n">${fm(p.perimetro.area_ha, 4)}</td><td class="n">${fm(haParaAlqueires(p.perimetro.area_ha), 4)}</td><td class="n">${p.area_util_ha != null ? fm(p.area_util_ha, 4) : '—'}</td><td class="n">${p.area_util_ha != null ? fm(haParaAlqueires(p.area_util_ha), 4) : '—'}</td><td class="n">${fm(p.perimetro.perimetro_m)}</td><td class="n">${p.perimetro.vertices.length}</td><td class="conf">${esc(opts.beneficiarios?.[p.lote]?.nome ?? '—')}</td><td class="conf">${esc([...new Set(p.lados.map((l) => l.confrontante))].join('; '))}</td></tr>`).join('')}
+      <table><thead><tr><th>Lote</th><th class="n">Área total (ha)</th><th class="n">Área total (alq.)</th><th class="n">Área útil (ha)</th><th class="n">Área útil (alq.)</th><th class="n">Perímetro (m)</th><th class="n">Vértices</th>${opts.municipios ? '<th>Município</th>' : ''}<th>Beneficiário(a)</th><th>Confrontantes</th></tr></thead><tbody>
+      ${sub.parcelas.map((p) => `<tr><td><b>LT-${esc(p.lote)}</b></td><td class="n">${fm(p.perimetro.area_ha, 4)}</td><td class="n">${fm(haParaAlqueires(p.perimetro.area_ha), 4)}</td><td class="n">${p.area_util_ha != null ? fm(p.area_util_ha, 4) : '—'}</td><td class="n">${p.area_util_ha != null ? fm(haParaAlqueires(p.area_util_ha), 4) : '—'}</td><td class="n">${fm(p.perimetro.perimetro_m)}</td><td class="n">${p.perimetro.vertices.length}</td>${opts.municipios ? `<td class="conf">${esc(opts.municipios[p.lote] ? `${opts.municipios[p.lote].municipio}/${opts.municipios[p.lote].uf}` : '—')}</td>` : ''}<td class="conf">${esc(opts.beneficiarios?.[p.lote]?.nome ?? '—')}</td><td class="conf">${esc([...new Set(p.lados.map((l) => l.confrontante))].join('; '))}</td></tr>`).join('')}
       </tbody></table>${rodape(d)}`);
   }
   for (const lote of opts.lotes) {
@@ -239,6 +240,9 @@ export function htmlSubdivisao(d: DadosMapaPA, sub: Subdivisao, opts: { lotes: s
     if (!pc) continue;
     const p = pc.perimetro;
     const ben = opts.beneficiarios?.[pc.lote] ?? null;
+    // v3.207.0: cabeçalho, memorial e rodapé do lote com o município onde ele está (divisa Açailândia × Itinga)
+    const ml = opts.municipios?.[lote] ?? opts.municipios?.[pc.lote];
+    const d = ml ? { ...projeto, projeto: { ...projeto.projeto, municipio: ml.municipio, uf: ml.uf } } : projeto;
     const paragrafos = textoMemorialParcela(pc, d.projeto.nome, `${d.projeto.municipio}/${d.projeto.uf}`, ben ? `${ben.nome}, CPF ${ben.cpf}` : null, ben?.denominacao ?? null);
     const den = ben?.denominacao ? ` — ${ben.denominacao.toUpperCase()}` : '';
     paginas.push(`${cabecalho(d, `LOTE ${pc.lote}${den} — MAPA E MEMORIAL DESCRITIVO`)}

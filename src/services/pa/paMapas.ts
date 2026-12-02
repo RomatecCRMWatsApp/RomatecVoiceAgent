@@ -11,6 +11,7 @@ import { subdivisaoDeDxf, vilaDeDxf, textoMemorialParcela, limparSubdivisao, dxf
 import { plantaSigef, memorialSigef, documentoSigef, pdfSigef } from './sigefPdf';
 import { calcularDivisa, divisaDeDxf, dxfDivisa, type DivisaSalva } from './divisa';
 import { DIVISA_SALETE_MORENO } from './seeds/divisaSaleteMoreno';
+import { montarMunicipiosLotes, municipioDoProjeto, cabecalhoDoLote, chaveLote, type MunicipioLote } from './municipioLote';
 import { htmlExtrato, textoResumoExtrato, descreverFiltro, RODAPE_PDF, type FiltroExtrato } from './extratoPdf';
 import { svgPerimetro } from './mapasPdf';
 import type { LoteDoMapa } from './mapaSvg';
@@ -200,7 +201,8 @@ export async function memorialParcela(projetoId: number, lote: string) {
   const pc = sub.parcelas.find((x) => x.lote === lote);
   if (!pc) throw new PaErro('LOTE_NAO_ENCONTRADO', `Lote ${lote} não está na subdivisão`, 404);
   const ben = (await vinculosParcelas(projetoId))[lote] ?? null;
-  return { parcela: pc, beneficiario: ben, memorial: textoMemorialParcela(pc, p.nome, `${p.municipio}/${p.uf}`, ben ? `${ben.nome}, CPF ${ben.cpf}` : null, ben?.denominacao ?? null) };
+  const mun = await municipioDoLote(projetoId, lote); // v3.207.0: município do lote pela divisa
+  return { parcela: pc, beneficiario: ben, municipio: mun, memorial: textoMemorialParcela(pc, p.nome, mun.nome, ben ? `${ben.nome}, CPF ${ben.cpf}` : null, ben?.denominacao ?? null) };
 }
 
 /** PDF com o mapa geral da subdivisão (geral) e/ou mapa + memorial de cada lote pedido (null = todos). */
@@ -212,18 +214,22 @@ export async function pdfSubdivisao(projetoId: number, lotes: string[] | null, g
     // v3.154.0: planta + memorial no modelo SIGEF para cada lote pedido.
     const d = dadosCabecalho(p);
     const ben = await vinculosParcelas(projetoId);
+    const muns = await municipiosDosLotesMapa(projetoId); // v3.207.0
     const secoes = lista.flatMap((l) => {
       const pc = sub.parcelas.find((x) => x.lote === l);
       if (!pc) return [];
       const den = ben[pc.lote]?.denominacao;
       const peca = { denominacao: `${den ? `${den} — ` : ''}Lote ${pc.lote} — ${p.nome}`, titular: ben[pc.lote] ? { nome: ben[pc.lote].nome, cpf: ben[pc.lote].cpf } : null, natureza: 'Projeto de Assentamento', perimetro: pc.perimetro, confrontantes: pc.lados.map((x) => x.confrontante), mapaSvg: svgSubdivisao(sub, { destaque: pc.lote, css: 'width:100%;height:150mm;display:block' }) };
-      return [plantaSigef(d, peca), memorialSigef(d, peca)];
+      const dl = cabecalhoDoLote(d, muns?.[chaveLote(pc.lote)]);
+      return [plantaSigef(dl, peca), memorialSigef(dl, peca)];
     });
     if (!secoes.length) throw new PaErro('LOTE_NAO_ENCONTRADO', 'Nenhum dos lotes pedidos está na subdivisão', 404);
     const nome = lista.length === 1 ? `LOTE-${lista[0]}-PLANTA-MEMORIAL-SIGEF-${p.codigo}.pdf` : `LOTES-PLANTAS-MEMORIAIS-SIGEF-${p.codigo}.pdf`;
     return { pdf: await pdfSigef(documentoSigef(`Lotes — ${p.nome}`, secoes)), nome };
   }
-  const html = htmlSubdivisao(dadosCabecalho(p), sub, { lotes: lista, geral, perimetro: await buscarPerimetro(projetoId), beneficiarios: await vinculosParcelas(projetoId) });
+  const muns = await municipiosDosLotesMapa(projetoId); // v3.207.0: cada lote com o município onde está
+  const municipios = muns ? Object.fromEntries(lista.map((l) => [l, muns[chaveLote(l)]]).filter(([, m]) => !!m)) as Record<string, MunicipioLote> : undefined;
+  const html = htmlSubdivisao(dadosCabecalho(p), sub, { lotes: lista, geral, perimetro: await buscarPerimetro(projetoId), beneficiarios: await vinculosParcelas(projetoId), municipios });
   const nome = !geral && lista.length === 1 ? `LOTE-${lista[0]}-MAPA-MEMORIAL-${p.codigo}.pdf` : geral && !lotes?.length ? `SUBDIVISAO-LOTES-${p.codigo}.pdf` : `LOTES-MAPAS-MEMORIAIS-${p.codigo}.pdf`;
   return { pdf: await pdfDeHtml(html), nome };
 }
@@ -329,6 +335,24 @@ export async function municipiosDosLotes(projetoId: number) {
   return { municipios: c.r.municipios.map((m) => ({ nome: m.nome, cor: m.cor })), por_lote: c.r.municipio_do_lote, divididos: c.r.lotes_divididos.map((l) => l.lote) };
 }
 
+// v3.207.0: município + CEP de cada lote (chave "05"). Cache curto: o corte pela divisa é pesado e o
+// dossiê pede o município várias vezes (capa, mapa, SIGEF, capa final).
+const cacheMun = new Map<number, { em: number; v: Record<string, MunicipioLote> | null }>();
+export function limparCacheMunicipios(projetoId?: number): void { if (projetoId == null) cacheMun.clear(); else cacheMun.delete(projetoId); }
+export async function municipiosDosLotesMapa(projetoId: number): Promise<Record<string, MunicipioLote> | null> {
+  const c = cacheMun.get(projetoId);
+  if (c && Date.now() - c.em < 60_000) return c.v;
+  const ctx = await contextoDivisa(projetoId).catch((e) => { console.warn('[pa-divisa] município dos lotes:', (e as Error).message); return null; });
+  const v = ctx?.sub ? montarMunicipiosLotes({ municipios: ctx.div.municipios, municipio_do_lote: ctx.r.municipio_do_lote, lotes_divididos: ctx.r.lotes_divididos }) : null;
+  cacheMun.set(projetoId, { em: Date.now(), v });
+  return v;
+}
+/** Município + CEP do lote ("05", "LT-05"); sem divisa, o município do projeto. */
+export async function municipioDoLote(projetoId: number, lote: string): Promise<MunicipioLote> {
+  const m = (await municipiosDosLotesMapa(projetoId))?.[chaveLote(lote)];
+  return m ?? municipioDoProjeto(await buscarProjeto(projetoId));
+}
+
 /** Divisa calculada + GeoJSON (lat/lon) para o mapa. */
 export async function buscarDivisa(projetoId: number) {
   const c = await contextoDivisa(projetoId);
@@ -364,12 +388,14 @@ export async function salvarDivisa(projetoId: number, arquivo: { nome: string; c
   const per = await buscarPerimetro(projetoId);
   if (per) calcularDivisa(per.vertices.map((v) => ({ x: v.E, y: v.N })), div);
   await exec(pool, 'UPDATE pa_projetos SET divisa_json = ? WHERE id = ?', [JSON.stringify(div), projetoId]);
+  limparCacheMunicipios(projetoId);
   await registrarEvento(pool, { projeto_id: projetoId, usuario, tipo: 'DIVISA_ATUALIZADA', dados: { arquivo: arquivo.nome, municipios: div.municipios.map((m) => m.nome) } });
   return buscarDivisa(projetoId);
 }
 
 export async function removerDivisa(projetoId: number, usuario: string | null): Promise<void> {
   await exec(pool, 'UPDATE pa_projetos SET divisa_json = NULL WHERE id = ?', [projetoId]);
+  limparCacheMunicipios(projetoId);
   await registrarEvento(pool, { projeto_id: projetoId, usuario, tipo: 'DIVISA_REMOVIDA' });
 }
 

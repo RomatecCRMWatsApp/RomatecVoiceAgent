@@ -6,7 +6,8 @@ import type { Archiver } from 'archiver';
 import { PaErro } from './erros';
 import { pool, rows, exec, registrarEvento } from './paDb';
 import { buscarProjeto } from './paRepo';
-import { buscarSubdivisao, vinculosParcelas } from './paMapas';
+import { buscarSubdivisao, vinculosParcelas, municipiosDosLotesMapa } from './paMapas';
+import { chaveLote, type MunicipioLote } from './municipioLote';
 import { pontosColetora, TOL_VERTICE_M } from './paColetora';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -32,13 +33,14 @@ ${pts}
 `;
 }
 
-type Contexto = { p: Awaited<ReturnType<typeof buscarProjeto>>; sub: Awaited<ReturnType<typeof buscarSubdivisao>>; ben: Awaited<ReturnType<typeof vinculosParcelas>>; marcos: Array<{ nome: string; E: number; N: number }> };
+type Contexto = { p: Awaited<ReturnType<typeof buscarProjeto>>; sub: Awaited<ReturnType<typeof buscarSubdivisao>>; ben: Awaited<ReturnType<typeof vinculosParcelas>>; marcos: Array<{ nome: string; E: number; N: number }>; muns: Record<string, MunicipioLote> | null };
 async function contexto(projetoId: number): Promise<Contexto> {
   const p = await buscarProjeto(projetoId);
   const sub = await buscarSubdivisao(projetoId);
   const ben = await vinculosParcelas(projetoId).catch(() => ({} as Awaited<ReturnType<typeof vinculosParcelas>>));
   const d = await pontosColetora(projetoId).catch(() => null);
-  return { p, sub, ben, marcos: (d?.pontos ?? []).filter((x) => x.origem === 'LOTE') };
+  const muns = await municipiosDosLotesMapa(projetoId).catch(() => null); // v3.207.0
+  return { p, sub, ben, marcos: (d?.pontos ?? []).filter((x) => x.origem === 'LOTE'), muns };
 }
 function kmlDoContexto(c: Contexto, lote: string): { kml: string; nome: string } {
   const { p, sub, marcos } = c;
@@ -53,7 +55,8 @@ function kmlDoContexto(c: Contexto, lote: string): { kml: string; nome: string }
   });
   const area = pc.perimetro.area_ha.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
   const titulo = `LT-${lote}${ben ? ` — ${ben.nome}` : ''}`;
-  const descricao = `${p.nome} · ${p.municipio}/${p.uf} · ${area} ha · ${vertices.length} vértices${ben?.denominacao ? ` · ${ben.denominacao}` : ''} · SIRGAS 2000 · Romatec Consultoria Total`;
+  const ml = c.muns?.[chaveLote(lote)];
+  const descricao = `${p.nome} · ${ml ? ml.nome : `${p.municipio}/${p.uf}`}${ml?.cep ? ` · CEP ${ml.cep}` : ''} · ${area} ha · ${vertices.length} vértices${ben?.denominacao ? ` · ${ben.denominacao}` : ''} · SIRGAS 2000 · Romatec Consultoria Total`;
   return { kml: kmlDoLote({ lote, titulo, descricao, vertices }), nome: `LT-${lote}${ben ? '_' + slug(ben.nome) : ''}_${slug(p.nome.replace(/Projeto de Assentamento/i, 'PA')).replace(/^Pa_/, 'PA_')}.kml` };
 }
 export async function kmlLote(projetoId: number, lote: string): Promise<{ kml: string; nome: string }> {

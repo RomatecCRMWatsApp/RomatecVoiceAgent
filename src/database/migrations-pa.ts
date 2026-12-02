@@ -552,6 +552,8 @@ export const PA_MIGRATIONS: ReadonlyArray<{ label: string; sql: string }> = [
   { label: 'pa_lancamentos.status_antes_bloqueio', sql: "ALTER TABLE pa_lancamentos ADD COLUMN status_antes_bloqueio ENUM('A_PAGAR','PARCIAL','PAGO','A_VENCER','VENCIDO') NULL" },
   // v3.203.0: via assinada (A1) enviada no WhatsApp do associado
   { label: 'pa_dossies.via_assinada_envio', sql: 'ALTER TABLE pa_dossies ADD COLUMN via_assinada_enviada_em DATETIME NULL, ADD COLUMN via_assinada_enviada_para VARCHAR(20) NULL' },
+  // v3.207.0: município com que a via foi assinada (divisa Açailândia × Itinga) — se mudar, a via fica desatualizada
+  { label: 'pa_dossies.assinado_municipio', sql: 'ALTER TABLE pa_dossies ADD COLUMN assinado_municipio VARCHAR(80) NULL' },
 ];
 
 export async function runPaMigrations(): Promise<void> {

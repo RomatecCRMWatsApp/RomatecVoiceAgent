@@ -11,6 +11,7 @@ import QRCode from 'qrcode';
 import { PaErro } from './erros';
 import { pool, rows, one, exec, num, isoDateTime, registrarEvento } from './paDb';
 import { buscarProjeto } from './paRepo';
+import { municipioDoLote } from './paMapas';
 import { baseUrlPublica } from './paBoletoPdf';
 
 /** v3.198.1: aviso da TRT (opcional, a pedido do associado) — no protocolo, na página e na mensagem. */
@@ -200,7 +201,7 @@ export async function dadosPublicos(token: unknown): Promise<DadosPublicos> {
   const pr = await buscarProjeto(p.projeto_id);
   return {
     numero: p.numero, lote: p.lote, nome: String(a?.nome ?? ''), numero_associado: String(a?.numero ?? ''), lote_vila: String(a?.lote_vila ?? ''), denominacao: (a?.denominacao_terra as string) ?? null,
-    projeto: pr.nome, municipio: `${pr.municipio}/${pr.uf}`, itens: p.itens, sem_trt: p.sem_trt, entregue_em: p.entregue_em, confirmado_em: p.confirmado_em, hash: p.hash,
+    projeto: pr.nome, municipio: (await municipioDoLote(p.projeto_id, p.lote)).nome /* v3.207.0 */, itens: p.itens, sem_trt: p.sem_trt, entregue_em: p.entregue_em, confirmado_em: p.confirmado_em, hash: p.hash,
     pede_cpf: soDig(a?.cpf).length === 11, confirmado_obs: p.confirmado_obs,
   };
 }
@@ -368,7 +369,7 @@ export async function dadosPdfProtocolo(projetoId: number, lote: string): Promis
   const pr = await buscarProjeto(projetoId);
   return {
     numero: p.numero, lote, nome: String(a?.nome ?? ''), cpf: mascararCpf(a?.cpf), numero_associado: String(a?.numero ?? ''), lote_vila: String(a?.lote_vila ?? ''), denominacao: (a?.denominacao_terra as string) ?? null,
-    projeto: pr.nome, municipio: `${pr.municipio}/${pr.uf}`, associacao: pr.associacao_nome || 'Associação dos Produtores Rurais do PA Salete Moreno',
+    projeto: pr.nome, municipio: (await municipioDoLote(projetoId, lote)).nome /* v3.207.0 */, associacao: pr.associacao_nome || 'Associação dos Produtores Rurais do PA Salete Moreno',
     itens: p.itens, sem_trt: p.sem_trt, entregue_em: p.entregue_em, entregue_por: p.entregue_por, enviado_em: p.enviado_em, enviado_para: p.enviado_para,
     confirmado_em: p.confirmado_em, ip: p.confirmado_ip, ua: p.confirmado_ua, obs: p.confirmado_obs, hash: p.hash, link: p.link,
     qr: await QRCode.toDataURL(p.link, { margin: 0, width: 200 }).catch(() => ''),

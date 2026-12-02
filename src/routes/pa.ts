@@ -251,6 +251,15 @@ router.post('/projetos/:id/divisa', uploadMem.single('arquivo'), h(async (req) =
   return mapas.salvarDivisa(id(req.params.id), { nome: f.originalname, conteudo: textoDoArquivo(f.buffer) }, nomes, ctx(req).sub);
 }));
 router.delete('/projetos/:id/divisa', h(async (req) => { exigirAdmin(req); await mapas.removerDivisa(id(req.params.id), ctx(req).sub); return { ok: true }; }));
+// v3.207.0: relatório dos lotes por município (Açailândia × Itinga) com CEP e o que reimprimir
+router.get('/projetos/:id/divisa/lotes-por-municipio', h(async (req) => {
+  const { dadosRelatorioMunicipios } = await import('../services/pa/paRelatorioMunicipios');
+  return (await dadosRelatorioMunicipios(id(req.params.id))).r;
+}));
+router.get('/projetos/:id/divisa/lotes-por-municipio.pdf', h(async (req, res) => {
+  const { pdfRelatorioMunicipios } = await import('../services/pa/paRelatorioMunicipios');
+  enviarPdf(res, await pdfRelatorioMunicipios(id(req.params.id))); return undefined;
+}));
 router.get('/projetos/:id/divisa.dxf', h(async (req, res) => {
   const { dxf, nome } = await mapas.dxfDivisaProjeto(id(req.params.id));
   res.setHeader('Content-Type', 'application/dxf; charset=utf-8');

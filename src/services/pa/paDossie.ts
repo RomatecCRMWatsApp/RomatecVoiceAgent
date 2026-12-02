@@ -15,7 +15,7 @@ import { PaErro } from './erros';
 import { lancamentoQuitado } from './regrasFinanceiras';
 import { pool, rows, one, exec, num, isoDate, isoDateTime, registrarEvento } from './paDb';
 import { buscarProjeto } from './paRepo';
-import { pdfSubdivisao, vinculosParcelas, dadosCabecalho } from './paMapas';
+import { pdfSubdivisao, vinculosParcelas, dadosCabecalho, municipioDoLote } from './paMapas';
 import { cabecalho, pdfDeHtml } from './mapasPdf';
 
 export const ENDERECO_ROMATEC = 'Rua São Raimundo, n.º 10, Centro · Açailândia/MA · CEP 65.930-000';
@@ -79,6 +79,11 @@ export async function listarDossies(projetoId: number) {
     LEFT JOIN pa_campo_lotes c ON c.projeto_id = d.projeto_id AND c.lote = d.lote WHERE d.projeto_id = ?`, [projetoId]);
   const { protocolosDoProjeto } = await import('./paProtocoloEntrega');
   const prot = await protocolosDoProjeto(projetoId).catch(() => ({} as Awaited<ReturnType<typeof protocolosDoProjeto>>));
+  // v3.207.0: município/CEP de cada lote pela divisa; via assinada com outro município = desatualizada
+  const { municipiosDosLotesMapa } = await import('./paMapas');
+  const { chaveLote, municipioDoProjeto } = await import('./municipioLote');
+  const muns = await municipiosDosLotesMapa(projetoId).catch(() => null);
+  const munPadrao = municipioDoProjeto(await buscarProjeto(projetoId));
   const out = [];
   for (const d of ds) {
     const pe = prot[String(d.lote)] ?? null;
@@ -97,6 +102,11 @@ export async function listarDossies(projetoId: number) {
       vias_entregues_em: isoDateTime(d.vias_entregues_em ?? null), // v3.198.0: protocolo das vias físicas
       via_assinada_enviada_em: isoDateTime(d.via_assinada_enviada_em ?? null), // v3.203.0
       whatsapp_cadastro: d.whatsapp_numero ? String(d.whatsapp_numero) : null,
+      ...(() => { // v3.207.0
+        const m = muns?.[chaveLote(String(d.lote))] ?? munPadrao;
+        const assinadoCom = d.assinado_doc_id ? ((d.assinado_municipio as string) || munPadrao.nome) : null;
+        return { municipio: m.nome, municipio_cep: m.cep, municipio_dividido: m.dividido, via_assinada_municipio: assinadoCom, via_desatualizada: !!assinadoCom && assinadoCom !== m.nome };
+      })(),
       protocolo: pe ? { numero: pe.numero, link: pe.link, enviado_em: pe.enviado_em, confirmado_em: pe.confirmado_em, problema_em: pe.problema_em, problema_obs: pe.problema_obs, sem_trt: pe.sem_trt } : null,
     });
   }
@@ -233,7 +243,7 @@ export async function pdfDossie(projetoId: number, lote: string, opts: { trt?: s
 
   // 9) capa final — encerramento com os próximos passos
   const capaFinal = await peca('Capa final — próximos passos', await pdfDeHtml(htmlCapaFinal({
-    pa: p.nome, municipio: `${p.municipio}/${p.uf}`, lote, nome: String(a?.nome ?? ''), rt: cab.rt.nome, rtReg: cab.rt.registro, data: hoje,
+    pa: p.nome, municipio: (await municipioDoLote(projetoId, lote)).nome /* v3.207.0 */, lote, nome: String(a?.nome ?? ''), rt: cab.rt.nome, rtReg: cab.rt.registro, data: hoje,
     logo: asset('logo_romatec.jpg', 'image/jpeg'), brasao: asset(cab.marca.brasao, 'image/png'),
   })));
 
