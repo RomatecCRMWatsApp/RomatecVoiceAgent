@@ -438,6 +438,9 @@ app.use(express.static(path.join(__dirname, 'public'), {
       if (filePath.endsWith('.webmanifest')) {
         res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
       }
+    } else if (/[\\/]vendor[\\/][^\\/]+-\d+\.\d+\.\d+[\\/]/.test(filePath)) {
+      // v3.206.0: bibliotecas de terceiros em pasta com versão (ex.: /vendor/tabler-1.4.0) não mudam — cache longo
+      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
     } else {
       res.setHeader('Cache-Control', 'public, max-age=3600');
     }

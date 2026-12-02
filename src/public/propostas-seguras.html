@@ -4,84 +4,109 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C3320">
 <title>Propostas seguras — ZAYRA</title>
 <!-- v3.204.0: link temporário de visualização da proposta (sem download/impressão/cópia, marca d'água do cliente, registro de acessos) -->
+<!-- v3.206.0: tela-piloto no visual Tabler (MIT, servido localmente em /vendor/tabler-1.4.0) com o tema Romatec -->
+<link rel="stylesheet" href="/vendor/tabler-1.4.0/tabler.min.css">
+<link rel="stylesheet" href="/css/zayra-tabler.css">
 <style>
-  :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--bg:#F4F1E8;--line:#E3DCC6;--muted:#6A6656;--red:#B3261E;--ok:#1E7A3A}
-  *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#1C1C18}
-  header{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;padding:10px 14px;border-bottom:3px solid var(--gold);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  header h1{font-size:17px;margin:0}header small{display:block;color:#E8D9A8;font-size:11px;letter-spacing:1.2px;text-transform:uppercase}
-  .nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-  .btn{border:1px solid var(--gold);background:#fff;color:var(--green);border-radius:8px;padding:7px 11px;font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;white-space:nowrap;font-family:inherit}
-  .btn.pri{background:var(--green);color:#fff;border-color:var(--green)}.btn.gold{background:var(--gold);border-color:var(--gold)}.btn.red{color:var(--red);border-color:#E3B59A}
-  .btn:disabled{opacity:.5;cursor:default}
-  main{max-width:1100px;margin:0 auto;padding:12px}
-  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-  .card h2{margin:0 0 8px;font-size:16px;color:var(--green)}
-  .muted{color:var(--muted);font-size:12.5px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
-  label{display:block;font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:3px}
-  input,select{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 9px;font-size:14px;font-family:inherit;background:#fff}
-  .chk{display:flex;gap:8px;align-items:center;font-size:14px}.chk input{width:auto;margin:0}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .res{background:#F4F6F2;border-left:5px solid var(--green);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;word-break:break-all;display:none}
-  .lista{display:flex;flex-direction:column;gap:8px}
-  .item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#FFFDF8}
-  .item .top{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}.item b{color:var(--green)}
-  .chip{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:700}
-  .c-ativo{background:#E3F4E8;color:var(--ok)}.c-expirado{background:#EEE;color:#555}.c-revogado{background:#FDECEA;color:var(--red)}.c-esgotado{background:#FFF4E5;color:#8A4B00}
-  .acs{margin-top:8px;font-size:12.5px;display:none}.acs table{width:100%;border-collapse:collapse}.acs td,.acs th{border-bottom:1px solid #EEE7D2;padding:4px 6px;text-align:left;vertical-align:top}
-  .tbl{overflow-x:auto}
-  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--green);color:#fff;padding:12px 16px;border-radius:10px;font-size:14px;display:none;max-width:92vw;z-index:9;box-shadow:0 4px 14px #0004}
-  #toast.err{background:var(--red)}
+  .zy-status{min-width:92px;text-align:center}
+  .zy-link{word-break:break-all;font-family:var(--tblr-font-monospace);font-size:.82rem}
+  .zy-item+.zy-item{border-top:1px solid var(--tblr-border-color)}
+  .zy-acs{display:none}
+  .zy-acs td{white-space:nowrap}.zy-acs td.zy-ua{white-space:normal;min-width:180px}
 </style>
 </head>
 <body>
-<header>
-  <div><small>Romatec · ZAYRA</small><h1>🔒 Propostas seguras</h1></div>
-  <nav class="nav">
-    <button class="btn" id="nVoltar">← Voltar</button>
-    <button class="btn" id="nAtu">🔄 Atualizar</button>
-    <a class="btn" href="/obras.html">🏠 Início</a>
-    <button class="btn" id="nSair">⎋ Sair</button>
-  </nav>
-</header>
-<main>
-  <section class="card">
-    <h2>Novo link de visualização</h2>
-    <div class="muted" style="margin-bottom:10px">O cliente vê a proposta no navegador, com o <b>nome/CPF dele em marca d'água</b> em cada página. O PDF não sai do servidor: sem baixar, imprimir ou copiar. O link vence no prazo escolhido e cada abertura fica registrada (IP, aparelho, páginas e tempo de leitura). Na 1ª abertura chega um aviso no seu WhatsApp.</div>
-    <form id="f">
-      <div class="grid">
-        <div><label for="fArq">PDF da proposta *</label><input type="file" id="fArq" accept="application/pdf" required></div>
-        <div><label for="fCod">Código *</label><input id="fCod" maxlength="40" placeholder="PROP-2026-0111" required></div>
-        <div><label for="fTit">Título *</label><input id="fTit" maxlength="255" placeholder="Levantamento planialtimétrico" required></div>
-        <div><label for="fNome">Nome do cliente *</label><input id="fNome" maxlength="160" required></div>
-        <div><label for="fDoc">CPF/CNPJ (marca d'água)</label><input id="fDoc" maxlength="20" inputmode="numeric"></div>
-        <div><label for="fFone">WhatsApp do cliente</label><input id="fFone" inputmode="tel" placeholder="DDD + número"></div>
-        <div><label for="fVal">Validade</label><select id="fVal"><option value="24">24 horas</option><option value="48">48 horas</option><option value="72" selected>72 horas</option><option value="168">7 dias</option><option value="360">15 dias</option><option value="720">30 dias</option></select></div>
-        <div><label for="fMax">Máx. de aberturas</label><input id="fMax" type="number" min="1" placeholder="sem limite"></div>
+<div class="page">
+  <header class="navbar navbar-expand zy-topo d-print-none">
+    <div class="container-xl">
+      <div class="navbar-brand d-flex align-items-center p-0">
+        <span class="zy-marca"><svg class="icon icon-md"><use href="/vendor/tabler-1.4.0/icons.svg#ti-shield-lock"/></svg></span>
+        <span><span class="zy-sub">Romatec · ZAYRA</span><span class="zy-tit">Propostas seguras</span></span>
       </div>
-      <div class="row" style="margin-top:10px">
-        <label class="chk" style="text-transform:none;font-weight:400;color:#1C1C18;margin:0"><input type="checkbox" id="fEnv"> enviar o link agora no WhatsApp do cliente (número oficial)</label>
-        <button class="btn pri" id="fOk" type="submit" style="margin-left:auto">🔒 Gerar link seguro</button>
-      </div>
-    </form>
-    <div class="res" id="res"></div>
-  </section>
+      <nav class="zy-nav">
+        <button class="btn btn-sm" id="nVoltar" title="Voltar"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-arrow-left"/></svg><span class="zy-rot">Voltar</span></button>
+        <button class="btn btn-sm" id="nAtu" title="Atualizar"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-refresh"/></svg><span class="zy-rot">Atualizar</span></button>
+        <a class="btn btn-sm" href="/obras.html" title="Início"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-home"/></svg><span class="zy-rot">Início</span></a>
+        <button class="btn btn-sm" id="nSair" title="Sair"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-logout"/></svg><span class="zy-rot">Sair</span></button>
+      </nav>
+    </div>
+  </header>
 
-  <section class="card">
-    <div class="row" style="margin-bottom:8px"><h2 style="margin:0;flex:1 1 auto">Links emitidos</h2><input id="busca" placeholder="Filtrar por código" style="max-width:220px"></div>
-    <div class="lista" id="lista"><div class="muted">Carregando…</div></div>
-  </section>
-</main>
-<div id="toast"></div>
+  <div class="page-wrapper">
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="row row-cards">
+
+          <div class="col-12">
+            <div class="row row-cards" id="kpis">
+              <div class="col-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="text-secondary small">Links ativos</div><div class="h2 mb-0" id="kAtivos">—</div></div></div></div>
+              <div class="col-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="text-secondary small">Já abertos</div><div class="h2 mb-0" id="kAbertos">—</div></div></div></div>
+              <div class="col-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="text-secondary small">Ainda não abertos</div><div class="h2 mb-0" id="kNao">—</div></div></div></div>
+              <div class="col-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="text-secondary small">Vencidos / revogados</div><div class="h2 mb-0" id="kFim">—</div></div></div></div>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <form class="card" id="f">
+              <div class="card-header">
+                <h3 class="card-title d-flex align-items-center gap-2"><svg class="icon text-primary"><use href="/vendor/tabler-1.4.0/icons.svg#ti-file-upload"/></svg>Novo link de visualização</h3>
+              </div>
+              <div class="card-body">
+                <div class="alert alert-info mb-3" role="alert"><div>
+                  O cliente vê a proposta no navegador, com o <b>nome/CPF dele em marca d'água</b> em cada página. O PDF não sai do servidor: sem baixar, imprimir ou copiar. O link vence no prazo escolhido e cada abertura fica registrada (IP, aparelho, páginas e tempo de leitura). Na 1ª abertura chega um aviso no seu WhatsApp.
+                </div></div>
+                <div class="row g-3">
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fArq">PDF da proposta</label><input class="form-control" type="file" id="fArq" accept="application/pdf" required></div>
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fCod">Código</label><input class="form-control" id="fCod" maxlength="40" placeholder="PROP-2026-0111" required></div>
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fTit">Título</label><input class="form-control" id="fTit" maxlength="255" placeholder="Levantamento planialtimétrico" required></div>
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fNome">Nome do cliente</label><input class="form-control" id="fNome" maxlength="160" required></div>
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label" for="fDoc">CPF/CNPJ (marca d'água)</label><input class="form-control" id="fDoc" maxlength="20" inputmode="numeric"></div>
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label" for="fFone">WhatsApp do cliente</label><input class="form-control" id="fFone" inputmode="tel" placeholder="DDD + número"></div>
+                  <div class="col-6 col-lg-4"><label class="form-label" for="fVal">Validade</label><select class="form-select" id="fVal"><option value="24">24 horas</option><option value="48">48 horas</option><option value="72" selected>72 horas</option><option value="168">7 dias</option><option value="360">15 dias</option><option value="720">30 dias</option></select></div>
+                  <div class="col-6 col-lg-4"><label class="form-label" for="fMax">Máx. de aberturas</label><input class="form-control" id="fMax" type="number" min="1" placeholder="sem limite"></div>
+                </div>
+              </div>
+              <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                <label class="form-check form-switch m-0">
+                  <input class="form-check-input" type="checkbox" id="fEnv">
+                  <span class="form-check-label">Enviar o link agora no WhatsApp do cliente (número oficial)</span>
+                </label>
+                <button class="btn btn-primary ms-auto" id="fOk" type="submit"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-lock"/></svg><span id="fOkTxt">Gerar link seguro</span></button>
+              </div>
+              <div class="card-body pt-0" id="res" style="display:none"></div>
+            </form>
+          </div>
+
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header flex-wrap gap-2">
+                <h3 class="card-title d-flex align-items-center gap-2 me-auto"><svg class="icon text-primary"><use href="/vendor/tabler-1.4.0/icons.svg#ti-list-details"/></svg>Links emitidos</h3>
+                <div class="input-icon" style="max-width:240px;width:100%">
+                  <span class="input-icon-addon"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-search"/></svg></span>
+                  <input class="form-control" id="busca" placeholder="Filtrar por código">
+                </div>
+              </div>
+              <div id="lista"><div class="card-body text-secondary">Carregando…</div></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="alert alert-success shadow-lg mb-0" role="status"></div>
 <script>
 (function(){
   const $ = (s) => document.querySelector(s);
+  const ic = (n) => `<svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-${n}"/></svg>`;
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dh = (iso) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
-  const ST = { ativo: 'ativo', expirado: 'expirado', revogado: 'revogado', esgotado: 'aberturas esgotadas' };
-  let toastT; const toast = (t, err) => { const e = $('#toast'); e.textContent = t; e.className = err ? 'err' : ''; e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { e.style.display = 'none'; }, 5000); };
+  const ST = { ativo: ['ativo', 'bg-green-lt'], expirado: ['expirado', 'bg-secondary-lt'], revogado: ['revogado', 'bg-red-lt'], esgotado: ['aberturas esgotadas', 'bg-orange-lt'] };
+  let toastT; const toast = (t, err) => { const e = $('#toast'); e.textContent = t; e.className = 'alert shadow-lg mb-0 ' + (err ? 'alert-danger' : 'alert-success'); e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { e.style.display = 'none'; }, 5000); };
   async function api(caminho, op = {}){
     const r = await fetch('/api/propostas-seguras' + caminho, { credentials: 'include', ...op });
     if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname); throw new Error('Faça login'); }
@@ -99,37 +124,60 @@
     fd.append('clienteNome', $('#fNome').value.trim()); fd.append('clienteDoc', $('#fDoc').value.trim()); fd.append('clienteFone', $('#fFone').value.replace(/\D/g, ''));
     fd.append('validadeHoras', $('#fVal').value); if ($('#fMax').value) fd.append('maxAberturas', $('#fMax').value);
     if ($('#fEnv').checked) { if ($('#fFone').value.replace(/\D/g, '').length < 10) return toast('Informe o WhatsApp do cliente (DDD + número)', true); fd.append('enviarWhatsApp', '1'); }
-    const b = $('#fOk'); b.disabled = true; b.textContent = '⏳ Gerando as páginas…';
+    const b = $('#fOk'); b.disabled = true; b.classList.add('btn-loading'); $('#fOkTxt').textContent = 'Gerando as páginas…';
     try {
       const r = await api('/links', { method: 'POST', body: fd });
       const fone = $('#fFone').value.replace(/\D/g, '');
       const wa = fone ? `https://wa.me/${fone.length <= 11 ? '55' + fone : fone}?text=${encodeURIComponent(r.mensagemWhatsApp)}` : `https://wa.me/?text=${encodeURIComponent(r.mensagemWhatsApp)}`;
+      const envio = r.whatsapp ? (r.whatsapp.enviado
+        ? `<div class="mt-1 text-success fw-bold">${ic('brand-whatsapp')} Enviado no WhatsApp do cliente.</div>`
+        : `<div class="mt-1 text-danger">${ic('alert-triangle')} Não enviado: ${esc(r.whatsapp.erro || '')}</div>`) : '';
       const res = $('#res'); res.style.display = 'block';
-      res.innerHTML = `✅ <b>Link criado</b> · ${r.paginas} página(s) · vence ${esc(dh(r.expiraEm))}${r.whatsapp ? (r.whatsapp.enviado ? '<br>📲 <b>Enviado no WhatsApp do cliente.</b>' : `<br><span style="color:var(--red)">📲 Não enviado: ${esc(r.whatsapp.erro || '')}</span>`) : ''}
-        <div style="margin:6px 0">${esc(r.url)}</div>
-        <div class="row"><button class="btn" id="rCop">📋 Copiar mensagem</button><button class="btn" id="rLink">🔗 Copiar só o link</button><a class="btn gold" target="_blank" rel="noopener" href="${esc(wa)}">💬 Mandar do meu WhatsApp</a></div>`;
+      res.innerHTML = `<div class="alert alert-success mb-0">
+          <div class="d-flex align-items-center gap-2 fw-bold">${ic('check')} Link criado · ${r.paginas} página(s) · vence ${esc(dh(r.expiraEm))}</div>${envio}
+          <div class="zy-link my-2">${esc(r.url)}</div>
+          <div class="btn-list">
+            <button type="button" class="btn btn-sm" id="rCop">${ic('copy')}Copiar mensagem</button>
+            <button type="button" class="btn btn-sm" id="rLink">${ic('link')}Copiar só o link</button>
+            <a class="btn btn-sm btn-gold" target="_blank" rel="noopener" href="${esc(wa)}">${ic('brand-whatsapp')}Mandar do meu WhatsApp</a>
+          </div></div>`;
       $('#rCop').onclick = () => copiar(r.mensagemWhatsApp); $('#rLink').onclick = () => copiar(r.url);
       $('#f').reset(); carregar();
     } catch (e) { toast(e.message, true); }
-    finally { b.disabled = false; b.textContent = '🔒 Gerar link seguro'; }
+    finally { b.disabled = false; b.classList.remove('btn-loading'); $('#fOkTxt').textContent = 'Gerar link seguro'; }
   };
 
+  function kpis(ls){
+    $('#kAtivos').textContent = ls.filter((l) => l.status === 'ativo').length;
+    $('#kAbertos').textContent = ls.filter((l) => l.aberturas > 0).length;
+    $('#kNao').textContent = ls.filter((l) => l.status === 'ativo' && !l.aberturas).length;
+    $('#kFim').textContent = ls.filter((l) => l.status !== 'ativo').length;
+  }
+
   async function carregar(){
-    let ls; try { const c = $('#busca').value.trim(); ls = await api('/links' + (c ? '?codigo=' + encodeURIComponent(c) : '')); } catch (e) { $('#lista').innerHTML = `<div class="muted">${esc(e.message)}</div>`; return; }
-    $('#lista').innerHTML = ls.length ? ls.map((l) => `<div class="item" data-id="${l.id}">
-      <div class="top"><div style="flex:1 1 260px"><b>${esc(l.codigo)}</b> — ${esc(l.titulo)}<div class="muted">${esc(l.cliente)}${l.clienteFone ? ' · ' + esc(l.clienteFone) : ''} · ${l.paginas} pág. · criado ${esc(dh(l.criadoEm))}</div></div>
-        <span class="chip c-${esc(l.status)}">${esc(ST[l.status] || l.status)}</span></div>
-      <div class="muted" style="margin-top:4px">Vence ${esc(dh(l.expiraEm))} · aberturas <b>${l.aberturas}</b>${l.maxAberturas ? ' de ' + l.maxAberturas : ''}${l.primeiraAbertura ? ' · 1ª abertura ' + esc(dh(l.primeiraAbertura)) : ' · ainda não aberto'}</div>
-      <div class="row" style="margin-top:6px"><button class="btn" data-acs="${l.id}">👁 Acessos</button>
-        ${l.status !== 'revogado' ? `<button class="btn" data-pro="${l.id}">⏱ Prorrogar</button><button class="btn red" data-rev="${l.id}">✕ Revogar</button>` : ''}</div>
-      <div class="acs" id="acs${l.id}"></div></div>`).join('') : '<div class="muted">Nenhum link emitido ainda.</div>';
+    let ls; try { const c = $('#busca').value.trim(); ls = await api('/links' + (c ? '?codigo=' + encodeURIComponent(c) : '')); } catch (e) { $('#lista').innerHTML = `<div class="card-body text-danger">${esc(e.message)}</div>`; return; }
+    kpis(ls);
+    $('#lista').innerHTML = ls.length ? ls.map((l) => { const st = ST[l.status] || [l.status, 'bg-secondary-lt']; return `<div class="card-body zy-item" data-id="${l.id}">
+      <div class="d-flex flex-wrap gap-2 align-items-start">
+        <div class="flex-fill" style="min-width:220px">
+          <div><span class="fw-bold text-primary">${esc(l.codigo)}</span> — ${esc(l.titulo)}</div>
+          <div class="text-secondary small">${esc(l.cliente)}${l.clienteFone ? ' · ' + esc(l.clienteFone) : ''} · ${l.paginas} pág. · criado ${esc(dh(l.criadoEm))}</div>
+        </div>
+        <span class="badge ${st[1]} zy-status">${esc(st[0])}</span>
+      </div>
+      <div class="text-secondary small mt-1"><svg class="icon icon-inline"><use href="/vendor/tabler-1.4.0/icons.svg#ti-calendar-time"/></svg> Vence ${esc(dh(l.expiraEm))} · aberturas <b>${l.aberturas}</b>${l.maxAberturas ? ' de ' + l.maxAberturas : ''}${l.primeiraAbertura ? ' · 1ª abertura ' + esc(dh(l.primeiraAbertura)) : ' · ainda não aberto'}</div>
+      <div class="btn-list mt-2">
+        <button class="btn btn-sm" data-acs="${l.id}">${ic('eye')}Acessos</button>
+        ${l.status !== 'revogado' ? `<button class="btn btn-sm" data-pro="${l.id}">${ic('clock-plus')}Prorrogar</button><button class="btn btn-sm btn-outline-danger" data-rev="${l.id}">${ic('x')}Revogar</button>` : ''}
+      </div>
+      <div class="zy-acs mt-2" id="acs${l.id}"></div></div>`; }).join('') : '<div class="card-body text-secondary">Nenhum link emitido ainda.</div>';
     document.querySelectorAll('[data-acs]').forEach((b) => b.onclick = async () => {
       const box = $('#acs' + b.dataset.acs); if (box.style.display === 'block') { box.style.display = 'none'; return; }
-      box.style.display = 'block'; box.innerHTML = 'Carregando…';
+      box.style.display = 'block'; box.innerHTML = '<div class="text-secondary small">Carregando…</div>';
       try {
         const a = await api(`/links/${b.dataset.acs}/acessos`);
-        box.innerHTML = a.length ? `<div class="tbl"><table><thead><tr><th>Abertura</th><th>Páginas</th><th>Leitura</th><th>IP</th><th>Aparelho</th></tr></thead><tbody>${a.map((x) => `<tr><td>${esc(dh(x.aberto_em))}</td><td>${x.paginas_vistas}</td><td>${Math.round((x.segundos_visualizando || 0) / 60)} min</td><td>${esc(x.ip || '')}</td><td>${esc(String(x.user_agent || '').slice(0, 90))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Ninguém abriu ainda.</div>';
-      } catch (e) { box.innerHTML = esc(e.message); }
+        box.innerHTML = a.length ? `<div class="table-responsive border rounded"><table class="table table-sm table-vcenter card-table mb-0"><thead><tr><th>Abertura</th><th>Páginas</th><th>Leitura</th><th>IP</th><th>Aparelho</th></tr></thead><tbody>${a.map((x) => `<tr><td>${esc(dh(x.aberto_em))}</td><td>${x.paginas_vistas}</td><td>${Math.round((x.segundos_visualizando || 0) / 60)} min</td><td>${esc(x.ip || '')}</td><td class="zy-ua text-secondary">${esc(String(x.user_agent || '').slice(0, 90))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="text-secondary small">Ninguém abriu ainda.</div>';
+      } catch (e) { box.innerHTML = `<div class="text-danger small">${esc(e.message)}</div>`; }
     });
     document.querySelectorAll('[data-rev]').forEach((b) => b.onclick = async () => {
       if (!confirm('Revogar este link? O cliente perde o acesso na hora.')) return;

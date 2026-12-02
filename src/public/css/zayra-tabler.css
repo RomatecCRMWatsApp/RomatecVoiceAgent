@@ -1,0 +1,40 @@
+/* v3.206.0: tema Romatec/ZAYRA sobre o Tabler 1.4.0 (verde #0C3320 + dourado #C9A84C).
+   Usar junto com /vendor/tabler-1.4.0/tabler.min.css e o sprite /vendor/tabler-1.4.0/icons.svg */
+:root,[data-bs-theme=light]{
+  --tblr-primary:#0C3320;--tblr-primary-rgb:12,51,32;--tblr-primary-fg:#fff;
+  --tblr-primary-darken:#08261A;--tblr-primary-lt:#E6EEE9;--tblr-primary-lt-rgb:230,238,233;
+  --tblr-link-color:#14472B;--tblr-link-color-rgb:20,71,43;--tblr-link-hover-color:#0C3320;
+  --tblr-body-bg:#F4F1E8;--tblr-bg-surface-secondary:#FAF8F1;--tblr-border-color:#E3DCC6;
+  --tblr-font-sans-serif:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  --zy-gold:#C9A84C;--zy-gold-rgb:201,168,76;--zy-green2:#14472B;
+}
+.btn-primary{--tblr-btn-bg:#0C3320;--tblr-btn-border-color:#0C3320;--tblr-btn-hover-bg:#14472B;--tblr-btn-hover-border-color:#14472B;--tblr-btn-active-bg:#08261A;--tblr-btn-color:#fff;--tblr-btn-hover-color:#fff}
+.btn-gold{--tblr-btn-bg:#C9A84C;--tblr-btn-border-color:#C9A84C;--tblr-btn-color:#0C3320;--tblr-btn-hover-bg:#B8963A;--tblr-btn-hover-border-color:#B8963A;--tblr-btn-hover-color:#0C3320;font-weight:600}
+.form-check-input:checked{background-color:#0C3320;border-color:#0C3320}
+.form-control:focus,.form-select:focus{border-color:#C9A84C;box-shadow:0 0 0 .25rem rgba(201,168,76,.25)}
+
+/* Barra superior verde com filete dourado */
+.zy-topo{background:linear-gradient(135deg,#0C3320,#14472B);border-bottom:3px solid #C9A84C;color:#fff}
+.zy-topo .navbar-brand{color:#fff;gap:.6rem}
+.zy-topo .zy-sub{display:block;color:#E8D9A8;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;font-weight:600;line-height:1}
+.zy-topo .zy-tit{font-size:1.05rem;font-weight:700;line-height:1.2}
+.zy-topo .zy-marca{width:36px;height:36px;border-radius:10px;background:rgba(201,168,76,.18);color:#C9A84C;display:inline-flex;align-items:center;justify-content:center}
+.zy-topo .btn{--tblr-btn-bg:rgba(255,255,255,.08);--tblr-btn-border-color:rgba(201,168,76,.55);--tblr-btn-color:#fff;--tblr-btn-hover-bg:rgba(201,168,76,.22);--tblr-btn-hover-border-color:#C9A84C;--tblr-btn-hover-color:#fff}
+.zy-nav{display:flex;gap:.4rem;flex-wrap:wrap;margin-left:auto}
+
+/* Ícones do sprite */
+.icon{width:1.25em;height:1.25em;stroke-width:1.75;vertical-align:-.25em;flex-shrink:0}
+.icon.icon-inline{width:1.05em;height:1.05em;vertical-align:-.15em}
+.icon.icon-md{width:1.5rem;height:1.5rem}
+.btn .icon{margin:0 .35rem 0 -.1rem}
+.btn-icon .icon{margin:0}
+
+/* Celular: botões do topo só com ícone */
+@media (max-width:575.98px){
+  .zy-topo .btn .zy-rot{display:none}
+  .zy-topo .btn .icon{margin:0}
+  .page-body{margin-top:.75rem}
+}
+
+/* Toast simples (sem depender do JS do Bootstrap) */
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:1090;max-width:92vw;display:none}
