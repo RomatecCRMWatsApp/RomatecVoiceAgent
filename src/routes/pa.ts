@@ -463,6 +463,8 @@ router.get('/projetos/:id/carteirinhas.pdf', h(async (req, res) => {
   enviarPdf(res, await carteirinha.pdfCarteirinhas(id(req.params.id), carteirinha.lerIds(req.query.ids), ctx(req).sub));
   return undefined;
 }));
+// v3.208.0: contador de impressões das carteirinhas (controle de reimpressão)
+router.get('/projetos/:id/carteirinhas/impressoes', h(async (req) => { exigirDocumentos(req); return { impressoes: await carteirinha.impressoesCarteirinhas(id(req.params.id)) }; }));
 router.get('/projetos/:id/carteirinhas.html', h(async (req, res) => {
   exigirDocumentos(req);
   const html = await carteirinha.previaCarteirinhas(id(req.params.id), carteirinha.lerIds(req.query.ids));

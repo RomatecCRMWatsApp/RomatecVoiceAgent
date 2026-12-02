@@ -1903,14 +1903,15 @@ function fotoMini(a, cls){
   const v = a.documentos.foto_v || '';
   return `<img class="av ${cls || ''}" loading="lazy" alt="" src="/api/pa/associados/${a.id}/foto?tam=mini${v ? '&v=' + v : ''}" onerror="this.outerHTML='<span class=&quot;av ${cls || ''}&quot;>${esc(iniciaisDe(a.nome))}</span>'">`;
 }
-let CART = { busca: '', filtro: '', sel: new Set(), lista: [] };
+let CART = { busca: '', filtro: '', ordem: 'LT', sel: new Set(), lista: [], imp: {} }; // v3.208.0: ordem de lote + contador de impressões
 async function rCarteirinhas(){
   const v = $('#v-carteirinhas');
   if (!(S.eu && S.eu.ve_documentos)){ v.innerHTML = '<div class="card empty">Seu perfil não acessa fotos e documentos (LGPD).</div>'; return; }
   v.innerHTML = `<div class="card"><div class="row" style="align-items:end">
       <h2 style="flex:1 1 220px;border:0;margin:0">🪪 Carteirinhas dos associados</h2>
       <div style="flex:1 1 200px"><label for="ctBusca">Buscar</label><input id="ctBusca" placeholder="Lote ou nome" value="${esc(CART.busca)}"></div>
-      <div style="flex:0 1 190px"><label for="ctFiltro">Mostrar</label><select class="f" id="ctFiltro"><option value="">Todos</option><option value="SEMFOTO">Sem foto</option><option value="NAOEMITIDA">Ainda não emitida</option><option value="EMITIDA">Já emitida</option><option value="DOSSIE">📦 Dossiê enviado</option></select></div>
+      <div style="flex:0 1 190px"><label for="ctFiltro">Mostrar</label><select class="f" id="ctFiltro"><option value="">Todos</option><option value="SEMFOTO">Sem foto</option><option value="NAOEMITIDA">Ainda não emitida</option><option value="EMITIDA">Já impressa</option><option value="REIMPRESSA">Impressa 2× ou mais</option><option value="DOSSIE">📦 Dossiê enviado</option></select></div>
+      <div style="flex:0 1 170px"><label for="ctOrdem">Ordem</label><select class="f" id="ctOrdem"><option value="LT">Lote de produção (LT)</option><option value="VILA">Lote da vila</option><option value="NOME">Nome</option></select></div>
     </div>
     <div class="muted" style="margin:8px 0">A carteirinha é montada na hora com os dados do cadastro. Mudou nome, telefone, chácara ou a foto 3×4, a próxima impressão já sai atualizada. PDF em A4 com 4 por página — frente e verso lado a lado: recorte, dobre na linha tracejada e plastifique.</div>
     <div class="row" style="align-items:center">
@@ -1922,36 +1923,55 @@ async function rCarteirinhas(){
     </div></div>
     <div class="grid21 ctgrid"><div class="card" style="margin:0"><div id="ctLista" class="tbl"><div class="empty">Carregando…</div></div></div>
       <div class="card" style="margin:0"><h3 style="margin-top:0">Prévia</h3><div id="ctPrev"><div class="empty">Clique em 👁 num associado para ver a carteirinha.</div></div></div></div>`;
-  $('#ctFiltro').value = CART.filtro;
+  $('#ctFiltro').value = CART.filtro; $('#ctOrdem').value = CART.ordem;
   try { CART.lista = await api(`/projetos/${S.pid}/associados`).then((r) => r.associados); }
   catch (e){ $('#ctLista').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   $('#ctBusca').oninput = (e) => { CART.busca = e.target.value; desenharCarteirinhas(); };
   $('#ctFiltro').onchange = (e) => { CART.filtro = e.target.value; desenharCarteirinhas(); };
-  $('#ctPdfTodos').onclick = () => gerarPdfCarteirinhas(null, CART.lista.length);
+  $('#ctOrdem').onchange = (e) => { CART.ordem = e.target.value; desenharCarteirinhas(); };
+  api(`/projetos/${S.pid}/carteirinhas/impressoes`).then((r) => { CART.imp = r.impressoes || {}; desenharCarteirinhas(); }).catch(() => {});
+  // v3.208.0: o PDF sai na ordem escolhida na tela
+  $('#ctPdfTodos').onclick = () => { const ids = ordenarCart(CART.lista).map((a) => a.id); gerarPdfCarteirinhas(ids, ids.length); };
   // v3.196.0: carteirinhas de quem já recebeu o dossiê (enviado/entregue) — A4, 4 por folha
   const idsDossie = async () => { try { const ds = (await api(`/projetos/${S.pid}/dossies`)).dossies; return [...new Set(ds.filter((d) => d.status === 'ENVIADO' || d.status === 'ENTREGUE').map((d) => d.associado_id))]; } catch { return []; } };
   idsDossie().then((ids) => { const e = $('#ctNDos'); if (e) e.textContent = ids.length; CART.idsDossie = ids; desenharCarteirinhas(); });
-  $('#ctPdfDossie').onclick = async () => { const ids = CART.idsDossie || await idsDossie(); if (!ids.length) return toast('Nenhum dossiê enviado ainda', true); gerarPdfCarteirinhas(ids, ids.length); };
-  $('#ctPdfSel').onclick = () => { if (!CART.sel.size) return toast('Marque ao menos um associado', true); gerarPdfCarteirinhas([...CART.sel], CART.sel.size); };
+  $('#ctPdfDossie').onclick = async () => { const ids0 = CART.idsDossie || await idsDossie(); if (!ids0.length) return toast('Nenhum dossiê enviado ainda', true); const ids = ordenarCart(CART.lista.filter((a) => ids0.includes(a.id))).map((a) => a.id); gerarPdfCarteirinhas(ids, ids.length); };
+  $('#ctPdfSel').onclick = () => { if (!CART.sel.size) return toast('Marque ao menos um associado', true); const ids = ordenarCart(CART.lista.filter((a) => CART.sel.has(a.id))).map((a) => a.id); gerarPdfCarteirinhas(ids, ids.length); };
   $('#ctPrevSel').onclick = () => { if (!CART.sel.size) return toast('Marque ao menos um associado', true); previaCarteirinha([...CART.sel]); };
   desenharCarteirinhas();
 }
 const temDossie = (a) => !!(CART.idsDossie && CART.idsDossie.includes(a.id));
+// v3.208.0: ordem de lote (LT de produção → lote da vila → nome) e contador de impressões
+const impCart = (a) => (CART.imp[a.id] && CART.imp[a.id].n) || (a.carteirinha_emitida_em ? 1 : 0);
+const numLote = (v) => { const m = String(v ?? '').match(/\d+/); return m ? Number(m[0]) : 1e9; };
+function ordenarCart(ls){
+  const cmpTxt = (x, y) => String(x ?? '').localeCompare(String(y ?? ''), 'pt-BR', { numeric: true });
+  const porLT = (x, y) => numLote(x.parcela) - numLote(y.parcela) || cmpTxt(x.parcela, y.parcela);
+  const porVila = (x, y) => numLote(x.lote) - numLote(y.lote) || cmpTxt(x.lote, y.lote);
+  const f = CART.ordem === 'VILA' ? (x, y) => porVila(x, y) || porLT(x, y) : CART.ordem === 'NOME' ? (x, y) => cmpTxt(x.nome, y.nome) : (x, y) => porLT(x, y) || porVila(x, y);
+  return ls.slice().sort(f);
+}
+const COR_IMP = ['#F1EFE8', '#E3F4E8', '#E4EEFA', '#FFF1DC', '#FDE3DF']; // 0, 1, 2, 3, 4+
+function seloImp(a){
+  const n = impCart(a), u = CART.imp[a.id] && CART.imp[a.id].ultima;
+  const cor = ['#6A6656', '#1E7A3A', '#1F5FA8', '#9A5A00', '#B3261E'][Math.min(n, 4)];
+  return `<span style="display:inline-block;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:700;background:${COR_IMP[Math.min(n, 4)]};color:${cor};border:1px solid ${cor}33">🖨️ ${n ? `impressa ${n}×` : 'não impressa'}</span>${n ? `<div class="muted">última ${esc(dhBr(u || a.carteirinha_emitida_em).slice(0, 10))}</div>` : ''}`;
+}
 function desenharCarteirinhas(){
   const q = CART.busca.trim().toLowerCase();
-  const lista = CART.lista.filter((a) => (!q || a.nome.toLowerCase().includes(q) || a.lote === q.padStart(2, '0') || a.lote === q)
-    && (!CART.filtro || (CART.filtro === 'SEMFOTO' ? !a.documentos.tem_foto : CART.filtro === 'NAOEMITIDA' ? !a.carteirinha_emitida_em : CART.filtro === 'DOSSIE' ? temDossie(a) : !!a.carteirinha_emitida_em)))
-    // v3.196.2: quem já recebeu o dossiê vem primeiro (pela ordem do lote)
-    .sort((x, y) => (temDossie(y) ? 1 : 0) - (temDossie(x) ? 1 : 0) || String(x.lote).localeCompare(String(y.lote), 'pt-BR', { numeric: true }));
+  const lista0 = CART.lista.filter((a) => (!q || a.nome.toLowerCase().includes(q) || a.lote === q.padStart(2, '0') || a.lote === q || (/^\s*(lt\s*-?\s*)?\d+\s*$/i.test(q) && numLote(a.parcela) === numLote(q)))
+    && (!CART.filtro || (CART.filtro === 'SEMFOTO' ? !a.documentos.tem_foto : CART.filtro === 'NAOEMITIDA' ? !impCart(a) : CART.filtro === 'REIMPRESSA' ? impCart(a) >= 2 : CART.filtro === 'DOSSIE' ? temDossie(a) : impCart(a) > 0)));
+  // v3.208.0: só a ordem de lote (antes os do dossiê vinham primeiro e embaralhavam a lista)
+  const lista = ordenarCart(lista0);
   const semFoto = CART.lista.filter((a) => !a.documentos.tem_foto).length;
-  const emitidas = CART.lista.filter((a) => a.carteirinha_emitida_em).length;
-  $('#ctResumo').innerHTML = `${CART.lista.length} associado(s) · ${chip('VALIDO', emitidas + ' emitidas')} ${semFoto ? chip('PENDENTE', semFoto + ' sem foto') : chip('VALIDO', 'todos com foto')}`;
+  const emitidas = CART.lista.filter((a) => impCart(a) > 0).length, reimp = CART.lista.filter((a) => impCart(a) >= 2).length;
+  $('#ctResumo').innerHTML = `${CART.lista.length} associado(s) · ${chip('VALIDO', emitidas + ' impressas')} ${reimp ? chip('PENDENTE', reimp + ' reimpressas') + ' ' : ''}${CART.lista.length - emitidas ? chip('A_VENCER', (CART.lista.length - emitidas) + ' não impressas') + ' ' : ''}${semFoto ? chip('PENDENTE', semFoto + ' sem foto') : chip('VALIDO', 'todos com foto')}`;
   $('#ctN').textContent = CART.sel.size;
   if (!lista.length){ $('#ctLista').innerHTML = '<div class="empty">Nenhum associado com esse filtro.</div>'; return; }
   $('#ctLista').innerHTML = `<table><thead><tr><th><input type="checkbox" id="ctTodos" title="Marcar todos da lista"></th><th></th><th>Lote</th><th>Associado</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${lista.map((a) => `<tr><td><input type="checkbox" class="ctSel" data-id="${a.id}" ${CART.sel.has(a.id) ? 'checked' : ''}></td>
-      <td>${fotoMini(a)}</td><td><b>${esc(a.lote)}</b></td><td>${esc(a.nome)}<div class="muted">${esc(a.numero)} · ${esc(a.cpf)}</div></td>
-      <td>${temDossie(a) ? chip('PAGO', '📦 dossiê enviado') + ' ' : ''}${a.documentos.tem_foto ? '' : chip('PENDENTE', 'sem foto') + ' '}${a.carteirinha_emitida_em ? chip('VALIDO', 'emitida ' + dhBr(a.carteirinha_emitida_em).slice(0, 10)) : chip('A_VENCER', 'não emitida')}</td>
+    ${lista.map((a) => `<tr style="background:${COR_IMP[Math.min(impCart(a), 4)]}"><td><input type="checkbox" class="ctSel" data-id="${a.id}" ${CART.sel.has(a.id) ? 'checked' : ''}></td>
+      <td>${fotoMini(a)}</td><td class="nowrap"><b>${a.parcela ? 'LT-' + esc(a.parcela) : '—'}</b><div class="muted">vila ${esc(a.lote)}</div></td><td>${esc(a.nome)}<div class="muted">${esc(a.numero)} · ${esc(a.cpf)}</div></td>
+      <td>${temDossie(a) ? chip('PAGO', '📦 dossiê enviado') + ' ' : ''}${a.documentos.tem_foto ? '' : chip('PENDENTE', 'sem foto') + ' '}${seloImp(a)}</td>
       <td class="nowrap"><button class="btn btn-ghost btn-sm" data-ctprev="${a.id}" title="Ver carteirinha">👁</button>
         <button class="btn btn-ghost btn-sm" data-ctpdf="${a.id}" title="PDF individual">📄</button>
         ${podeEscrever() ? `<button class="btn btn-ghost btn-sm" data-ctfoto="${a.id}" title="Trocar a foto 3×4">📷</button>` : ''}
@@ -1981,7 +2001,7 @@ async function gerarPdfCarteirinhas(ids, n){
     if (janela) janela.location.href = url; else window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 120000);
     const agora = new Date().toISOString();
-    CART.lista.forEach((a) => { if (!ids || ids.includes(a.id)) a.carteirinha_emitida_em = agora; });
+    CART.lista.forEach((a) => { if (!ids || ids.includes(a.id)) { const o = CART.imp[a.id] || (CART.imp[a.id] = { n: impCart(a), ultima: null }); o.n++; o.ultima = agora; a.carteirinha_emitida_em = agora; } });
     desenharCarteirinhas();
   } catch (e){ if (janela) janela.close(); toast(e.message, true); }
 }

@@ -62,7 +62,10 @@ export async function dadosCarteirinhas(projetoId: number, ids: number[] | null)
   const as = await rows(pool, `
     SELECT a.id, a.numero, a.nome, a.cpf, a.nascimento, a.telefone, a.conjuge_nome, a.denominacao_terra, lt.numero AS lote
     FROM pa_associados a JOIN pa_lotes lt ON lt.id = a.lote_id
-    WHERE a.projeto_id = ? AND a.ativo = 1${filtro} ORDER BY CAST(lt.numero AS UNSIGNED), lt.numero`, params);
+    WHERE a.projeto_id = ? AND a.ativo = 1${filtro}
+    ORDER BY a.parcela IS NULL, CAST(a.parcela AS UNSIGNED), a.parcela, CAST(lt.numero AS UNSIGNED), lt.numero`, params);
+  // v3.208.0: com ids, o PDF sai na mesma ordem da tela (ordem de lote escolhida); sem ids, por LT e depois lote da vila
+  if (ids && ids.length) { const pos = new Map(ids.map((x, i) => [x, i])); as.sort((x, y) => (pos.get(num(x.id)) ?? 1e9) - (pos.get(num(y.id)) ?? 1e9)); }
   if (!as.length) throw new PaErro('SEM_ASSOCIADOS', 'Nenhum associado para gerar carteirinha', 404);
   const itens: DadosCarteirinha[] = [];
   for (const a of as) {
@@ -182,6 +185,27 @@ export async function previaCarteirinhas(projetoId: number, ids: number[] | null
   const { projeto, itens } = await dadosCarteirinhas(projetoId, ids);
   const emissao = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date());
   return htmlCarteirinhas(projeto, itens, emissao, 'tela');
+}
+
+/** v3.208.0: quantas vezes a carteirinha de cada associado já saiu em PDF (pelo histórico de eventos). Pura. */
+export function contarImpressoes(eventos: Array<{ dados: unknown; criado_em: unknown }>): Record<number, { n: number; ultima: string | null }> {
+  const out: Record<number, { n: number; ultima: string | null }> = {};
+  for (const e of eventos) {
+    let d = e.dados;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = null; } }
+    const ids = Array.isArray((d as { associados?: unknown } | null)?.associados) ? (d as { associados: unknown[] }).associados : [];
+    const quando = e.criado_em instanceof Date ? e.criado_em.toISOString() : e.criado_em ? String(e.criado_em) : null;
+    for (const x of new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))) {
+      const o = out[x] ?? (out[x] = { n: 0, ultima: null });
+      o.n++;
+      if (quando && (!o.ultima || quando > o.ultima)) o.ultima = quando;
+    }
+  }
+  return out;
+}
+export async function impressoesCarteirinhas(projetoId: number): Promise<Record<number, { n: number; ultima: string | null }>> {
+  const ev = await rows(pool, "SELECT dados, criado_em FROM pa_eventos WHERE projeto_id = ? AND tipo = 'CARTEIRINHA_PDF'", [projetoId]);
+  return contarImpressoes(ev.map((e) => ({ dados: e.dados, criado_em: e.criado_em })));
 }
 
 export function lerIds(v: unknown): number[] | null {
