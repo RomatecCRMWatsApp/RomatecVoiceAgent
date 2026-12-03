@@ -30,9 +30,9 @@ describe('leitura do PDF da proposta', () => {
     expect(extrairDadosProposta('', '')).toEqual({ codigo: null, titulo: null, clienteNome: null, clienteDoc: null, clienteFone: null, validaAte: null });
     expect(extrairDadosProposta('Cliente: Romatec Consultoria', '').clienteNome).toBeNull();
   });
-  it('modelo Romatec: assunto abaixo do número, "Destinatários" sem dois-pontos, 1º proprietário e validade', () => {
+  it('modelo Romatec: assunto abaixo do número, "Destinatários" sem dois-pontos, os dois donos com CPF e validade', () => {
     const t = `PROPOSTA DE PRESTAÇÃO DE SERVIÇOS TÉCNICOS\nNº PROP-2026-0114\nREMEMBRAMENTO DE LOTES URBANOS — QUADRA 53 — LOTEAMENTO PARQUE DAS\nNAÇÕES\nProposta nº PROP-2026-0114\nValidade 15 (quinze) dias corridos — VÁLIDA ATÉ 18/12/2026\nProponente ROMATEC CONSULTORIA TOTAL (J R P Bezerra Ltda)\nDestinatários\nFULANO DE TAL SOUSA (CPF 111.222.333-44) e MARIA DO\nSOCORRO SOUSA (CPF 555.666.777-88)\n1. OBJETO`;
-    expect(extrairDadosProposta(t, 'x.pdf')).toEqual({ codigo: 'PROP-2026-0114', titulo: 'Remembramento de Lotes Urbanos — Quadra 53 — Loteamento Parque das Nações', clienteNome: 'Fulano de Tal Sousa', clienteDoc: '111.222.333-44', clienteFone: null, validaAte: '2026-12-18' });
+    expect(extrairDadosProposta(t, 'x.pdf')).toEqual({ codigo: 'PROP-2026-0114', titulo: 'Remembramento de Lotes Urbanos — Quadra 53 — Loteamento Parque das Nações', clienteNome: 'Fulano de Tal Sousa e Maria do Socorro Sousa', clienteDoc: '111.222.333-44 / 555.666.777-88', clienteFone: null, validaAte: '2026-12-18' });
   });
   it('código com revisão, próximo código automático e título do arquivo', () => {
     expect(codigoDe('', 'PROP-2026-0011-R2.pdf')).toBe('PROP-2026-0011-R2');
@@ -50,6 +50,18 @@ describe('leitura do PDF da proposta', () => {
     const p = new PDFParse({ data: new Uint8Array(await doc.save()) });
     const texto = (await p.getText({ first: 3 })).text; await p.destroy();
     expect(extrairDadosProposta(texto, 'x.pdf')).toMatchObject({ codigo: 'PROP-2026-0200', clienteNome: 'Ana Souza Lima', clienteDoc: '987.654.321-00', titulo: 'Laudo de avaliacao de imovel urbano' });
+  });
+});
+
+describe('vários donos (v3.210.1)', () => {
+  it('separa os donos, mas não quebra sobrenome com "e"', async () => {
+    const { pessoasDoBloco, juntarNomes } = await import('../modules/proposta-segura/leitura');
+    expect(pessoasDoBloco('JOÃO SOUZA E SILVA (CPF 111.222.333-44)')).toEqual([{ nome: 'João Souza e Silva', doc: '111.222.333-44' }]);
+    expect(pessoasDoBloco('Ana Lima e Pedro Costa').map((p) => p.nome)).toEqual(['Ana Lima', 'Pedro Costa']);
+    expect(juntarNomes(['Ana Lima', 'Pedro Costa', 'Rui Melo'])).toBe('Ana Lima, Pedro Costa e Rui Melo');
+  });
+  it('mensagem cumprimenta os dois', () => {
+    expect(mensagemProposta('Francisco Gomes de Oliveira e Maria do Socorro Cartaxo Oliveira', 'P', 'u', new Date())).toContain('Olá, Francisco e Maria!');
   });
 });
 

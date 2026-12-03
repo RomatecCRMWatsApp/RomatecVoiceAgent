@@ -34,13 +34,18 @@ const esc = (s: string) => s.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&g
 
 /** SVG da marca d'água (puro — testável). */
 export function svgMarca(width: number, height: number, linhas: string[]): string {
-  const texto = esc(linhas.join('  ·  '));
+  const bruto = linhas.join('  ·  ');
+  const texto = esc(bruto);
+  // v3.210.1: o passo horizontal acompanha o tamanho do texto (vários donos não encavalam)
+  const fs = Math.round(width / 62);
+  const passoX = Math.max(900, Math.ceil(bruto.length * fs * 0.62) + 90);
+  const fsFaixa = Math.max(9, Math.min(Math.round(width / 80), Math.floor((width * 0.96) / ((bruto.length + 62) * 0.64))));
   let tspans = '';
-  for (let y = -height; y < height * 2; y += 170) for (let x = -width; x < width * 2; x += 900) tspans += `<text x="${x}" y="${y}">${texto}</text>`;
+  for (let y = -height; y < height * 2; y += 170) for (let x = -width * 2; x < width * 2; x += passoX) tspans += `<text x="${x}" y="${y}">${texto}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-    <g transform="rotate(-30 ${width / 2} ${height / 2})" font-family="DejaVu Sans, Arial, sans-serif" font-size="${Math.round(width / 62)}" font-weight="bold" fill="#0C3320" fill-opacity="0.13">${tspans}</g>
+    <g transform="rotate(-30 ${width / 2} ${height / 2})" font-family="DejaVu Sans, Arial, sans-serif" font-size="${fs}" font-weight="bold" fill="#0C3320" fill-opacity="0.13">${tspans}</g>
     <rect x="0" y="${height - 34}" width="${width}" height="34" fill="#0C3320" fill-opacity="0.85"/>
-    <text x="${width / 2}" y="${height - 12}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${Math.round(width / 80)}" fill="#C9A84C">DOCUMENTO CONFIDENCIAL — VISUALIZAÇÃO CONTROLADA ROMATEC — ${texto}</text>
+    <text x="${width / 2}" y="${height - 12}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${fsFaixa}" fill="#C9A84C">DOCUMENTO CONFIDENCIAL — VISUALIZAÇÃO CONTROLADA ROMATEC — ${texto}</text>
   </svg>`;
 }
 

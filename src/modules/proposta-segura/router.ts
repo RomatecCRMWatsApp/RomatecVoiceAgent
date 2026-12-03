@@ -39,7 +39,9 @@ const fmt = (d: Date) => new Date(d).toLocaleString('pt-BR', { timeZone: 'Americ
 
 /** Mensagem pronta para o WhatsApp do cliente (pura — testável). */
 export function mensagemProposta(nome: string, codigo: string, url: string, expiraEm: Date, titulo?: string | null, paginas?: number | null): string {
-  const primeiro = String(nome || '').trim().split(/\s+/)[0] || '';
+  // v3.210.1: vários donos → "Olá, Francisco e Maria!"
+  const pessoas = String(nome || '').trim().split(/\s*,\s*|\s+e\s+(?=[A-ZÀ-Ý])/).map((p) => p.split(/\s+/)[0]).filter(Boolean);
+  const primeiro = pessoas.length > 1 ? `${pessoas.slice(0, -1).join(', ')} e ${pessoas[pessoas.length - 1]}` : (pessoas[0] || '');
   // v3.210.0: o texto diz do que é a proposta (título) e como abrir
   const sobre = titulo && titulo.trim() ? ` — _${titulo.trim()}_` : '';
   const pgs = paginas && paginas > 0 ? ` (${paginas} página${paginas > 1 ? 's' : ''})` : '';

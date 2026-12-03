@@ -41,12 +41,51 @@ const ROTULO_LINHA = /^(?:proposta\s+n|data\b|validade|proponente|respons[áa]ve
 
 /** Tira do nome o que vier grudado depois (CPF, telefone, endereço…). */
 function cortarNome(s: string): string {
-  let n = s.split(/\s*(?:[|,;(]|\s+e\s+(?=[A-ZÀ-Ý]{2,}\b)|\bCPF\b|\bCNPJ\b|\bRG\b|\bTel\b|\bFone\b|\bWhats|\bEnd(?:ere[çc]o)?\b|\bresidente\b|\bportador)/i)[0];
+  let n = s.split(/\s*(?:[|,;(]|\bCPF\b|\bCNPJ\b|\bRG\b|\bTel\b|\bFone\b|\bWhats|\bEnd(?:ere[çc]o)?\b|\bresidente\b|\bportador)/i)[0];
   n = n.replace(RE_CPF, '').replace(RE_CNPJ, '');
   return limpar(n);
 }
 
 const nomeValido = (n: string) => n.length >= 5 && n.length <= 160 && /^[A-Za-zÀ-ÿ'.\s]+$/.test(n) && n.trim().split(/\s+/).length >= 2 && !/romatec/i.test(n);
+
+/** v3.210.1: texto da célula do cliente — resto da linha do rótulo + linhas seguintes até o próximo rótulo. */
+function blocoDoRotulo(resto: string, seguintes: string[]): string {
+  const partes = resto.trim() ? [resto.trim()] : [];
+  for (const l of seguintes) {
+    if (ROTULO_LINHA.test(l) || /^[A-Za-zÀ-ÿ ]{3,25}:/.test(l)) break;
+    if (partes.length && /\)\s*,?\s*$|\bbens\b/.test(partes[partes.length - 1]) && !/^(?:e\s|[A-ZÀ-Ý]{2,}\s)/.test(l)) break;
+    partes.push(l);
+  }
+  return partes.join(' ');
+}
+
+/** v3.210.1: separa os donos ("FULANO (CPF …) e MARIA (CPF …), casados…"), cada um com o seu CPF/CNPJ. */
+export function pessoasDoBloco(bloco: string): Array<{ nome: string; doc: string | null }> {
+  const pedacos = bloco.split(/\s+e\s+(?=[A-ZÀ-Ý])/);
+  // "Souza e Silva" não é outra pessoa: pedaço que não forma nome volta para o anterior
+  const juntos: string[] = [];
+  for (const p of pedacos) {
+    if (juntos.length && !nomeValido(cortarNome(p))) juntos[juntos.length - 1] += ' e ' + p;
+    else juntos.push(p);
+  }
+  const out: Array<{ nome: string; doc: string | null }> = [];
+  for (const p of juntos) {
+    const nome = cortarNome(p);
+    if (!nomeValido(nome)) continue;
+    const d = p.match(RE_CPF) || p.match(RE_CNPJ);
+    out.push({ nome: nomeBonito(nome), doc: d ? d[0] : null });
+    if (out.length === 4) break;
+  }
+  return out;
+}
+
+/** "A", "A e B", "A, B e C" — limitado a 160 caracteres (campo do banco). */
+export function juntarNomes(nomes: string[]): string {
+  let n = nomes.slice();
+  const fmt = (v: string[]) => (v.length <= 1 ? v.join('') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`);
+  while (n.length > 1 && fmt(n).length > 160) n = n.slice(0, -1);
+  return fmt(n).slice(0, 160);
+}
 
 /** Código pelo nome do arquivo ("PROP-2026-0111 Fulano.pdf") ou pelo texto. */
 export function codigoDe(texto: string, nomeArquivo = ''): string | null {
@@ -68,7 +107,7 @@ export function tituloDoArquivo(nomeArquivo: string): string | null {
 
 export function extrairDadosProposta(texto: string, nomeArquivo = ''): DadosLidos {
   const linhas = String(texto || '').split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 400);
-  let clienteNome: string | null = null; let idxCliente = -1;
+  let clienteNome: string | null = null; let idxCliente = -1; let docsPessoas: string | null = null;
   let titulo: string | null = null;
 
   for (let i = 0; i < linhas.length; i++) {
@@ -76,9 +115,13 @@ export function extrairDadosProposta(texto: string, nomeArquivo = ''): DadosLido
     if (!clienteNome) {
       const m = l.match(ROT_CLIENTE);
       if (m) {
-        // nome na mesma linha, ou na linha de baixo quando o rótulo está sozinho
-        const cand = cortarNome(m[1] || '') || cortarNome(linhas[i + 1] || '');
-        if (nomeValido(cand)) { clienteNome = nomeBonito(cand); idxCliente = i; }
+        // nome na mesma linha, ou nas linhas de baixo quando o rótulo está sozinho (célula da tabela quebrada)
+        const ps = pessoasDoBloco(blocoDoRotulo(m[1] || '', linhas.slice(i + 1, i + 5)));
+        if (ps.length) {
+          clienteNome = juntarNomes(ps.map((p) => p.nome)); idxCliente = i;
+          const docs = ps.map((p) => p.doc).filter((d): d is string => !!d);
+          if (docs.length) docsPessoas = docs.join(' / ');
+        }
       }
     }
     if (!titulo) {
@@ -93,7 +136,7 @@ export function extrairDadosProposta(texto: string, nomeArquivo = ''): DadosLido
   if (idxCliente >= 0) {
     const bloco = linhas.slice(idxCliente, idxCliente + 6).join(' \n ');
     const doc = bloco.match(RE_CPF) || bloco.match(RE_CNPJ);
-    if (doc) clienteDoc = doc[0];
+    clienteDoc = docsPessoas ?? (doc ? doc[0] : null);
     const re = new RegExp(RE_FONE.source, 'g');
     let f: RegExpExecArray | null;
     while ((f = re.exec(bloco))) {

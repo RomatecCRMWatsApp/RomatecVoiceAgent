@@ -11,7 +11,7 @@ export async function runMigrationsPropostaSegura(): Promise<void> {
       codigo          VARCHAR(40)   NOT NULL,
       titulo          VARCHAR(255)  NOT NULL,
       cliente_nome    VARCHAR(160)  NOT NULL,
-      cliente_doc     VARCHAR(20)   NULL,
+      cliente_doc     VARCHAR(80)   NULL,
       cliente_fone    VARCHAR(20)   NULL,
       total_paginas   SMALLINT UNSIGNED NOT NULL,
       expira_em       DATETIME      NOT NULL,
@@ -46,5 +46,9 @@ export async function runMigrationsPropostaSegura(): Promise<void> {
       CONSTRAINT fk_acesso_link FOREIGN KEY (link_id) REFERENCES proposta_link(id) ON DELETE CASCADE,
       INDEX idx_link (link_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  // v3.210.1: dois ou mais donos na marca d'água — cliente_doc com vários CPF/CNPJ ("076.398.484-15 / 132.708.184-91")
+  const [col] = await pool.execute<import('mysql2/promise').RowDataPacket[]>(
+    "SELECT CHARACTER_MAXIMUM_LENGTH AS n FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'proposta_link' AND COLUMN_NAME = 'cliente_doc'");
+  if (col[0] && Number(col[0].n) < 80) await pool.execute('ALTER TABLE proposta_link MODIFY cliente_doc VARCHAR(80) NULL');
   console.log('[proposta-segura-migrations] OK');
 }
