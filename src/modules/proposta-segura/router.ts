@@ -5,6 +5,16 @@ import type { Pool } from 'mysql2/promise';
 import { PropostaSeguraService, PropostaErro, type LinkRow } from './service';
 import { paginaComMarca } from './render';
 import { paginaIndisponivel, paginaViewer } from './viewer';
+import { extrairDadosProposta, proximoCodigo } from './leitura';
+
+/** v3.210.0: texto das 3 primeiras páginas (vazio se o PDF for só imagem ou falhar). */
+async function textoDoPdf(pdf: Buffer): Promise<string> {
+  try {
+    const { PDFParse } = await import('pdf-parse');
+    const p = new PDFParse({ data: new Uint8Array(pdf) });
+    try { return (await p.getText({ first: 3 })).text || ''; } finally { await p.destroy().catch(() => undefined); }
+  } catch (e) { console.warn('[proposta-segura] leitura do PDF:', (e as Error).message); return ''; }
+}
 
 export interface PropostaSeguraOpts {
   pool: Pool;
@@ -28,9 +38,12 @@ const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Re
 const fmt = (d: Date) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' });
 
 /** Mensagem pronta para o WhatsApp do cliente (pura — testável). */
-export function mensagemProposta(nome: string, codigo: string, url: string, expiraEm: Date): string {
+export function mensagemProposta(nome: string, codigo: string, url: string, expiraEm: Date, titulo?: string | null, paginas?: number | null): string {
   const primeiro = String(nome || '').trim().split(/\s+/)[0] || '';
-  return `Olá${primeiro ? ', ' + primeiro : ''}! Segue a proposta *${codigo}* da Romatec Consultoria Total para sua análise:\n${url}\n\nO link fica disponível até ${fmt(expiraEm)}. Qualquer dúvida, estou à disposição.`;
+  // v3.210.0: o texto diz do que é a proposta (título) e como abrir
+  const sobre = titulo && titulo.trim() ? ` — _${titulo.trim()}_` : '';
+  const pgs = paginas && paginas > 0 ? ` (${paginas} página${paginas > 1 ? 's' : ''})` : '';
+  return `Olá${primeiro ? ', ' + primeiro : ''}! 👋\n\nSegue a proposta *${codigo}*${sobre}${pgs} da Romatec Consultoria Total para sua análise:\n\n🔒 ${url}\n\nÉ só tocar no link: a proposta abre direto no navegador, sem precisar baixar nada. Ela fica disponível até *${fmt(expiraEm)}*.\n\nQualquer dúvida, estou à disposição.`;
 }
 
 export function createPropostaSeguraRouter(o: PropostaSeguraOpts): { api: Router; publico: Router; service: PropostaSeguraService } {
@@ -46,10 +59,40 @@ export function createPropostaSeguraRouter(o: PropostaSeguraOpts): { api: Router
   const api = Router();
   api.use(...o.protegerApi, express.json({ limit: '100kb' }));
 
+  // v3.210.0: POST /ler (multipart: arquivo=PDF) — lê o PDF e sugere código, título, cliente, CPF/CNPJ e WhatsApp
+  api.post('/ler', upload.single('arquivo'), wrap(async (req, res) => {
+    if (!req.file) throw new PropostaErro(400, "Envie o PDF da proposta no campo 'arquivo'.");
+    if (req.file.buffer.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PropostaErro(400, 'O arquivo enviado não é um PDF.');
+    const texto = await textoDoPdf(req.file.buffer);
+    const nome = Buffer.from(req.file.originalname || '', 'latin1').toString('utf8');
+    const d = extrairDadosProposta(texto, nome);
+    const ano = new Date().getFullYear();
+    res.json({ ...d, codigoSugerido: d.codigo ?? proximoCodigo(await service.codigosDoAno(ano), ano), leuTexto: texto.trim().length > 20 });
+  }));
+
+  // v3.210.0: GET /links/:id/capa.jpg — prévia da 1ª página com faixa "PRÉVIA" e marca d'água, para ir junto no WhatsApp
+  api.get('/links/:id/capa.jpg', wrap(async (req, res) => {
+    const link = await service.porId(Number(req.params.id));
+    if (!link) return res.sendStatus(404);
+    const png = await service.pagina(link.id, 1);
+    if (!png) return res.sendStatus(410);
+    const marcada = await paginaComMarca(png, [link.cliente_nome.toUpperCase(), 'PRÉVIA DA CAPA', 'abra o link para ver a proposta completa']);
+    const sharp = (await import('sharp')).default;
+    const jpg = await sharp(marcada).resize({ width: 900, withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
+    res.set('Cache-Control', 'no-store').type('jpeg').set('Content-Disposition', `inline; filename="${link.codigo.replace(/[^\w.-]/g, '_')}-capa.jpg"`).send(jpg);
+  }));
+
   // POST /links (multipart: arquivo=PDF, codigo, titulo, clienteNome, clienteDoc, clienteFone, validadeHoras, maxAberturas, enviarWhatsApp)
   api.post('/links', upload.single('arquivo'), wrap(async (req, res) => {
     if (!req.file) throw new PropostaErro(400, "Envie o PDF da proposta no campo 'arquivo'.");
     const b = req.body as Record<string, string>;
+    // v3.210.0: código e título opcionais — sem código gera PS-AAAA-NNNN; sem título usa o nome do arquivo
+    const ano = new Date().getFullYear();
+    if (!String(b.codigo || '').trim() || !String(b.titulo || '').trim()) {
+      const lido = extrairDadosProposta(await textoDoPdf(req.file.buffer), Buffer.from(req.file.originalname || '', 'latin1').toString('utf8'));
+      b.codigo = String(b.codigo || '').trim() || lido.codigo || proximoCodigo(await service.codigosDoAno(ano), ano);
+      b.titulo = String(b.titulo || '').trim() || lido.titulo || 'Proposta';
+    }
     const r = await service.criar({
       pdf: req.file.buffer,
       codigo: b.codigo, titulo: b.titulo, clienteNome: b.clienteNome,
@@ -59,7 +102,7 @@ export function createPropostaSeguraRouter(o: PropostaSeguraOpts): { api: Router
       criadoPor: (req as Request & { user?: { name?: string; nome?: string; email?: string } }).user?.name ?? (req as Request & { user?: { email?: string } }).user?.email ?? null,
     });
     const url = `${o.baseUrl().replace(/\/$/, '')}/p/${r.token}`;
-    const mensagemWhatsApp = mensagemProposta(b.clienteNome, b.codigo, url, r.expiraEm);
+    const mensagemWhatsApp = mensagemProposta(b.clienteNome, b.codigo, url, r.expiraEm, b.titulo, r.paginas);
     let whatsapp: { enviado: boolean; erro?: string } | null = null;
     const fone = String(b.clienteFone || '').replace(/\D/g, '');
     if (b.enviarWhatsApp === '1' && o.enviarWhatsApp) {
@@ -69,7 +112,7 @@ export function createPropostaSeguraRouter(o: PropostaSeguraOpts): { api: Router
         catch (e) { whatsapp = { enviado: false, erro: (e as Error).message.slice(0, 200) }; }
       }
     }
-    res.status(201).json({ id: r.id, url, expiraEm: r.expiraEm, paginas: r.paginas, mensagemWhatsApp, whatsapp });
+    res.status(201).json({ id: r.id, codigo: b.codigo, titulo: b.titulo, url, expiraEm: r.expiraEm, paginas: r.paginas, mensagemWhatsApp, whatsapp });
   }));
 
   api.get('/links', wrap(async (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json(await service.listar(typeof req.query.codigo === 'string' && req.query.codigo ? req.query.codigo : undefined)); }));

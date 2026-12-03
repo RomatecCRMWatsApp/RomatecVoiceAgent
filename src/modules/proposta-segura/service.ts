@@ -137,6 +137,18 @@ export class PropostaSeguraService {
     return rows[0].expira_em;
   }
 
+  /** v3.210.0: códigos já usados no ano (para o próximo PS-AAAA-NNNN automático). */
+  async codigosDoAno(ano: number): Promise<string[]> {
+    const [rows] = await this.pool.execute<RowDataPacket[]>('SELECT codigo FROM proposta_link WHERE codigo LIKE ?', [`PS-${ano}-%`]);
+    return rows.map((r) => String(r.codigo));
+  }
+
+  /** v3.210.0: link pelo id (painel interno). */
+  async porId(id: number): Promise<LinkRow | null> {
+    const [rows] = await this.pool.execute<LinkRow[]>('SELECT * FROM proposta_link WHERE id=?', [id]);
+    return rows[0] ?? null;
+  }
+
   async listar(codigo?: string) {
     const [links] = await this.pool.execute<LinkRow[]>(
       codigo ? 'SELECT * FROM proposta_link WHERE codigo=? ORDER BY criado_em DESC' : 'SELECT * FROM proposta_link ORDER BY criado_em DESC LIMIT 200',

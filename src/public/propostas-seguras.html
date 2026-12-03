@@ -23,14 +23,14 @@
   <header class="navbar navbar-expand zy-topo d-print-none">
     <div class="container-xl">
       <div class="navbar-brand d-flex align-items-center p-0">
-        <span class="zy-marca"><svg class="icon icon-md"><use href="/vendor/tabler-1.4.0/icons.svg#ti-shield-lock"/></svg></span>
+        <span class="zy-marca"><svg class="icon icon-md"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-shield-lock"/></svg></span>
         <span><span class="zy-sub">Romatec · ZAYRA</span><span class="zy-tit">Propostas seguras</span></span>
       </div>
       <nav class="zy-nav">
-        <button class="btn btn-sm" id="nVoltar" title="Voltar"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-arrow-left"/></svg><span class="zy-rot">Voltar</span></button>
-        <button class="btn btn-sm" id="nAtu" title="Atualizar"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-refresh"/></svg><span class="zy-rot">Atualizar</span></button>
-        <a class="btn btn-sm" href="/obras.html" title="Início"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-home"/></svg><span class="zy-rot">Início</span></a>
-        <button class="btn btn-sm" id="nSair" title="Sair"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-logout"/></svg><span class="zy-rot">Sair</span></button>
+        <button class="btn btn-sm" id="nVoltar" title="Voltar"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-arrow-left"/></svg><span class="zy-rot">Voltar</span></button>
+        <button class="btn btn-sm" id="nAtu" title="Atualizar"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-refresh"/></svg><span class="zy-rot">Atualizar</span></button>
+        <a class="btn btn-sm" href="/obras.html" title="Início"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-home"/></svg><span class="zy-rot">Início</span></a>
+        <button class="btn btn-sm" id="nSair" title="Sair"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-logout"/></svg><span class="zy-rot">Sair</span></button>
       </nav>
     </div>
   </header>
@@ -52,16 +52,18 @@
           <div class="col-12">
             <form class="card" id="f">
               <div class="card-header">
-                <h3 class="card-title d-flex align-items-center gap-2"><svg class="icon text-primary"><use href="/vendor/tabler-1.4.0/icons.svg#ti-file-upload"/></svg>Novo link de visualização</h3>
+                <h3 class="card-title d-flex align-items-center gap-2"><svg class="icon text-primary"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-file-upload"/></svg>Novo link de visualização</h3>
               </div>
               <div class="card-body">
                 <div class="alert alert-info mb-3" role="alert"><div>
                   O cliente vê a proposta no navegador, com o <b>nome/CPF dele em marca d'água</b> em cada página. O PDF não sai do servidor: sem baixar, imprimir ou copiar. O link vence no prazo escolhido e cada abertura fica registrada (IP, aparelho, páginas e tempo de leitura). Na 1ª abertura chega um aviso no seu WhatsApp.
                 </div></div>
                 <div class="row g-3">
-                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fArq">PDF da proposta</label><input class="form-control" type="file" id="fArq" accept="application/pdf" required></div>
-                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fCod">Código</label><input class="form-control" id="fCod" maxlength="40" placeholder="PROP-2026-0111" required></div>
-                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fTit">Título</label><input class="form-control" id="fTit" maxlength="255" placeholder="Levantamento planialtimétrico" required></div>
+                  <!-- v3.210.0: só o PDF é obrigatório para começar — o sistema lê e preenche o resto -->
+                  <div class="col-12"><label class="form-label required" for="fArq">1. PDF da proposta</label><input class="form-control form-control-lg" type="file" id="fArq" accept="application/pdf" required>
+                    <div class="form-hint" id="fLeu">Escolha o PDF: o sistema lê a proposta e preenche código, título e cliente sozinho. Confira e toque em <b>Gerar link e compartilhar</b>.</div></div>
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label" for="fCod">Código</label><input class="form-control" id="fCod" maxlength="40" placeholder="automático (PS-2026-0001)"></div>
+                  <div class="col-12 col-md-6 col-lg-4"><label class="form-label" for="fTit">Título (do que é a proposta)</label><input class="form-control" id="fTit" maxlength="255" placeholder="automático pelo PDF"></div>
                   <div class="col-12 col-md-6 col-lg-4"><label class="form-label required" for="fNome">Nome do cliente</label><input class="form-control" id="fNome" maxlength="160" required></div>
                   <div class="col-12 col-md-6 col-lg-4"><label class="form-label" for="fDoc">CPF/CNPJ (marca d'água)</label><input class="form-control" id="fDoc" maxlength="20" inputmode="numeric"></div>
                   <div class="col-12 col-md-6 col-lg-4"><label class="form-label" for="fFone">WhatsApp do cliente</label><input class="form-control" id="fFone" inputmode="tel" placeholder="DDD + número"></div>
@@ -74,7 +76,7 @@
                   <input class="form-check-input" type="checkbox" id="fEnv">
                   <span class="form-check-label">Enviar o link agora no WhatsApp do cliente (número oficial)</span>
                 </label>
-                <button class="btn btn-primary ms-auto" id="fOk" type="submit"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-lock"/></svg><span id="fOkTxt">Gerar link seguro</span></button>
+                <button class="btn btn-primary ms-auto" id="fOk" type="submit"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-lock"/></svg><span id="fOkTxt">Gerar link e compartilhar</span></button>
               </div>
               <div class="card-body pt-0" id="res" style="display:none"></div>
             </form>
@@ -83,9 +85,9 @@
           <div class="col-12">
             <div class="card">
               <div class="card-header flex-wrap gap-2">
-                <h3 class="card-title d-flex align-items-center gap-2 me-auto"><svg class="icon text-primary"><use href="/vendor/tabler-1.4.0/icons.svg#ti-list-details"/></svg>Links emitidos</h3>
+                <h3 class="card-title d-flex align-items-center gap-2 me-auto"><svg class="icon text-primary"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-list-details"/></svg>Links emitidos</h3>
                 <div class="input-icon" style="max-width:240px;width:100%">
-                  <span class="input-icon-addon"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-search"/></svg></span>
+                  <span class="input-icon-addon"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-search"/></svg></span>
                   <input class="form-control" id="busca" placeholder="Filtrar por código">
                 </div>
               </div>
@@ -102,7 +104,7 @@
 <script>
 (function(){
   const $ = (s) => document.querySelector(s);
-  const ic = (n) => `<svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg#ti-${n}"/></svg>`;
+  const ic = (n) => `<svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-${n}"/></svg>`;
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dh = (iso) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
   const ST = { ativo: ['ativo', 'bg-green-lt'], expirado: ['expirado', 'bg-secondary-lt'], revogado: ['revogado', 'bg-red-lt'], esgotado: ['aberturas esgotadas', 'bg-orange-lt'] };
@@ -116,9 +118,41 @@
   }
   const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado ✅'); } catch (e) { prompt('Copie:', t); } };
 
+  // v3.210.0: ao escolher o PDF, lê e preenche os campos vazios
+  const fmtDoc = (d) => d || '';
+  const fmtFone = (f) => { const d = String(f || '').replace(/\D/g, ''); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d; };
+  $('#fArq').onchange = async () => {
+    const arq = $('#fArq').files[0]; if (!arq) return;
+    const hint = $('#fLeu'); hint.className = 'form-hint text-secondary'; hint.textContent = 'Lendo o PDF…';
+    const fd = new FormData(); fd.append('arquivo', arq);
+    try {
+      const d = await api('/ler', { method: 'POST', body: fd });
+      const preenchidos = [];
+      const por = (sel, v, rot) => { const e = $(sel); if (v && !e.value.trim()) { e.value = v; e.classList.add('is-valid'); preenchidos.push(rot); } };
+      por('#fCod', d.codigoSugerido, 'código'); por('#fTit', d.titulo, 'título'); por('#fNome', d.clienteNome, 'cliente');
+      por('#fDoc', fmtDoc(d.clienteDoc), 'CPF/CNPJ'); por('#fFone', fmtFone(d.clienteFone), 'WhatsApp');
+      // prazo do link = validade escrita na proposta ("VÁLIDA ATÉ 18/12/2026"), até 23:59 desse dia
+      $('#fVal').querySelectorAll('option[data-auto]').forEach((o) => o.remove());
+      if (d.validaAte) {
+        const fim = new Date(d.validaAte + 'T23:59:00-03:00'); const h = Math.ceil((fim.getTime() - Date.now()) / 3600e3);
+        if (h >= 1 && h <= 24 * 90) {
+          const o = document.createElement('option'); o.value = String(h); o.dataset.auto = '1';
+          o.textContent = `Até ${d.validaAte.split('-').reverse().join('/')} (validade da proposta)`;
+          $('#fVal').prepend(o); $('#fVal').value = String(h); preenchidos.push('validade');
+        }
+      }
+      const falta = !$('#fNome').value.trim();
+      hint.className = 'form-hint ' + (falta ? 'text-warning' : 'text-success');
+      hint.innerHTML = (preenchidos.length ? `✅ Preenchi do PDF: <b>${esc(preenchidos.join(', '))}</b>. Confira.` : 'Não achei os dados no PDF.') + (falta ? ' <b>Digite o nome do cliente</b> (vai na marca d\'água).' : '');
+      if (falta) $('#fNome').focus();
+    } catch (e) { hint.className = 'form-hint text-danger'; hint.textContent = 'Não consegui ler o PDF (' + e.message + '). Preencha à mão.'; }
+  };
+  ['#fCod', '#fTit', '#fNome', '#fDoc', '#fFone'].forEach((s) => $(s).addEventListener('input', () => $(s).classList.remove('is-valid')));
+
   $('#f').onsubmit = async (ev) => {
     ev.preventDefault();
     const arq = $('#fArq').files[0]; if (!arq) return toast('Escolha o PDF', true);
+    if (!$('#fNome').value.trim()) { $('#fNome').focus(); return toast('Digite o nome do cliente', true); }
     const fd = new FormData();
     fd.append('arquivo', arq); fd.append('codigo', $('#fCod').value.trim()); fd.append('titulo', $('#fTit').value.trim());
     fd.append('clienteNome', $('#fNome').value.trim()); fd.append('clienteDoc', $('#fDoc').value.trim()); fd.append('clienteFone', $('#fFone').value.replace(/\D/g, ''));
@@ -128,23 +162,46 @@
     try {
       const r = await api('/links', { method: 'POST', body: fd });
       const fone = $('#fFone').value.replace(/\D/g, '');
-      const wa = fone ? `https://wa.me/${fone.length <= 11 ? '55' + fone : fone}?text=${encodeURIComponent(r.mensagemWhatsApp)}` : `https://wa.me/?text=${encodeURIComponent(r.mensagemWhatsApp)}`;
+      const waDe = (txt) => fone ? `https://wa.me/${fone.length <= 11 ? '55' + fone : fone}?text=${encodeURIComponent(txt)}` : `https://wa.me/?text=${encodeURIComponent(txt)}`;
       const envio = r.whatsapp ? (r.whatsapp.enviado
         ? `<div class="mt-1 text-success fw-bold">${ic('brand-whatsapp')} Enviado no WhatsApp do cliente.</div>`
         : `<div class="mt-1 text-danger">${ic('alert-triangle')} Não enviado: ${esc(r.whatsapp.erro || '')}</div>`) : '';
       const res = $('#res'); res.style.display = 'block';
-      res.innerHTML = `<div class="alert alert-success mb-0">
-          <div class="d-flex align-items-center gap-2 fw-bold">${ic('check')} Link criado · ${r.paginas} página(s) · vence ${esc(dh(r.expiraEm))}</div>${envio}
-          <div class="zy-link my-2">${esc(r.url)}</div>
-          <div class="btn-list">
+      res.innerHTML = `<div class="alert alert-success mb-0"><div class="w-100" style="min-width:0">
+          <div class="d-flex align-items-center gap-2 fw-bold flex-wrap">${ic('check')} Link criado · ${esc(r.codigo || '')} · ${r.paginas} página(s) · vence ${esc(dh(r.expiraEm))}</div>${envio}
+          <div class="zy-link my-2" style="word-break:break-all">${esc(r.url)}</div>
+          <div class="row g-3 align-items-start">
+            <div class="col-12 col-md-4 text-center"><img id="rCapaImg" alt="Prévia da capa" class="img-fluid rounded border" style="max-height:260px;background:#fff" src="/api/propostas-seguras/links/${r.id}/capa.jpg">
+              <label class="form-check form-switch mt-2 d-inline-flex gap-2 justify-content-center"><input class="form-check-input" type="checkbox" id="rCapa" checked><span class="form-check-label small">Mandar a capa junto (prévia)</span></label></div>
+            <div class="col-12 col-md-8"><label class="form-label" for="rMsg">Mensagem (pode editar)</label><textarea class="form-control" id="rMsg" rows="8">${esc(r.mensagemWhatsApp)}</textarea></div>
+          </div>
+          <div class="btn-list mt-3">
+            <button type="button" class="btn btn-gold btn-lg" id="rShare">${ic('brand-whatsapp')}Compartilhar no WhatsApp</button>
+            ${fone ? `<a class="btn" target="_blank" rel="noopener" id="rWa" href="#">${ic('message-circle')}Abrir conversa do cliente</a>` : ''}
             <button type="button" class="btn btn-sm" id="rCop">${ic('copy')}Copiar mensagem</button>
             <button type="button" class="btn btn-sm" id="rLink">${ic('link')}Copiar só o link</button>
-            <a class="btn btn-sm btn-gold" target="_blank" rel="noopener" href="${esc(wa)}">${ic('brand-whatsapp')}Mandar do meu WhatsApp</a>
-          </div></div>`;
-      $('#rCop').onclick = () => copiar(r.mensagemWhatsApp); $('#rLink').onclick = () => copiar(r.url);
-      $('#f').reset(); carregar();
+            <a class="btn btn-sm" id="rBaixa" href="/api/propostas-seguras/links/${r.id}/capa.jpg" download="${esc((r.codigo || 'proposta') + '-capa.jpg')}">${ic('photo-down')}Baixar capa</a>
+          </div>
+          <div class="form-hint mt-2">No celular o botão abre o WhatsApp com a capa e o texto; escolha o contato. No computador abre o WhatsApp Web só com o texto (a capa você arrasta para a conversa, se quiser).</div></div></div>`;
+      // pré-carrega a capa como arquivo: o compartilhamento precisa acontecer logo após o toque
+      let capaArq = null;
+      fetch(`/api/propostas-seguras/links/${r.id}/capa.jpg`, { credentials: 'include' }).then((x) => x.ok ? x.blob() : null)
+        .then((b) => { if (b) capaArq = new File([b], `${r.codigo || 'proposta'}-capa.jpg`, { type: 'image/jpeg' }); }).catch(() => {});
+      const msg = () => $('#rMsg').value;
+      $('#rShare').onclick = async () => {
+        const texto = msg();
+        if (navigator.share) {
+          const dados = $('#rCapa').checked && capaArq && navigator.canShare && navigator.canShare({ files: [capaArq] }) ? { files: [capaArq], text: texto } : { text: texto };
+          try { await navigator.share(dados); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        window.open(waDe(texto), '_blank', 'noopener');
+      };
+      if ($('#rWa')) $('#rWa').onclick = (e) => { e.preventDefault(); window.open(waDe(msg()), '_blank', 'noopener'); };
+      $('#rCop').onclick = () => copiar(msg()); $('#rLink').onclick = () => copiar(r.url);
+      res.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#f').reset(); document.querySelectorAll('#f .is-valid').forEach((e) => e.classList.remove('is-valid')); $('#fLeu').className = 'form-hint'; $('#fLeu').textContent = 'Link pronto. Para outra proposta, escolha outro PDF.'; carregar();
     } catch (e) { toast(e.message, true); }
-    finally { b.disabled = false; b.classList.remove('btn-loading'); $('#fOkTxt').textContent = 'Gerar link seguro'; }
+    finally { b.disabled = false; b.classList.remove('btn-loading'); $('#fOkTxt').textContent = 'Gerar link e compartilhar'; }
   };
 
   function kpis(ls){
@@ -165,7 +222,7 @@
         </div>
         <span class="badge ${st[1]} zy-status">${esc(st[0])}</span>
       </div>
-      <div class="text-secondary small mt-1"><svg class="icon icon-inline"><use href="/vendor/tabler-1.4.0/icons.svg#ti-calendar-time"/></svg> Vence ${esc(dh(l.expiraEm))} · aberturas <b>${l.aberturas}</b>${l.maxAberturas ? ' de ' + l.maxAberturas : ''}${l.primeiraAbertura ? ' · 1ª abertura ' + esc(dh(l.primeiraAbertura)) : ' · ainda não aberto'}</div>
+      <div class="text-secondary small mt-1"><svg class="icon icon-inline"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-calendar-time"/></svg> Vence ${esc(dh(l.expiraEm))} · aberturas <b>${l.aberturas}</b>${l.maxAberturas ? ' de ' + l.maxAberturas : ''}${l.primeiraAbertura ? ' · 1ª abertura ' + esc(dh(l.primeiraAbertura)) : ' · ainda não aberto'}</div>
       <div class="btn-list mt-2">
         <button class="btn btn-sm" data-acs="${l.id}">${ic('eye')}Acessos</button>
         ${l.status !== 'revogado' ? `<button class="btn btn-sm" data-pro="${l.id}">${ic('clock-plus')}Prorrogar</button><button class="btn btn-sm btn-outline-danger" data-rev="${l.id}">${ic('x')}Revogar</button>` : ''}
