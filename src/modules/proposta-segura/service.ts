@@ -69,10 +69,10 @@ export class PropostaSeguraService {
     try {
       await conn.beginTransaction();
       const [r] = await conn.execute<ResultSetHeader>(
-        `INSERT INTO proposta_link (token_hash,codigo,titulo,cliente_nome,cliente_doc,cliente_fone,total_paginas,expira_em,max_aberturas,criado_por)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO proposta_link (token_hash,codigo,titulo,cliente_nome,cliente_doc,cliente_fone,total_paginas,expira_em,max_aberturas,criado_por,criado_em)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
         [hashToken(token), inp.codigo.trim(), inp.titulo.trim(), inp.clienteNome.trim(), inp.clienteDoc?.trim() || null,
-          inp.clienteFone?.replace(/\D/g, '') || null, paginas.length, expiraEm, inp.maxAberturas ?? null, inp.criadoPor ?? null]);
+          inp.clienteFone?.replace(/\D/g, '') || null, paginas.length, expiraEm, inp.maxAberturas ?? null, inp.criadoPor ?? null, new Date()]);
       for (let i = 0; i < paginas.length; i++) {
         await conn.execute('INSERT INTO proposta_link_pagina (link_id, n, png) VALUES (?,?,?)', [r.insertId, i + 1, paginas[i]]);
       }
@@ -95,14 +95,16 @@ export class PropostaSeguraService {
   /** Registra uma abertura e devolve a sessão de visualização. */
   async abrir(l: LinkRow, ip: string | null, ua: string | null): Promise<string> {
     const sessao = crypto.randomBytes(16).toString('hex');
+    // v3.210.4: horários gravados pelo Node (não NOW() do MySQL, que roda em UTC e saía 3 h adiantado na tela)
+    const agora = new Date();
     const conn = await this.pool.getConnection();
     try {
       await conn.beginTransaction();
       const [upd] = await conn.execute<ResultSetHeader>(
-        `UPDATE proposta_link SET aberturas=aberturas+1, primeira_abertura=COALESCE(primeira_abertura,NOW())
-         WHERE id=? AND revogado_em IS NULL AND paginas_apagadas_em IS NULL AND expira_em>NOW() AND (max_aberturas IS NULL OR aberturas<max_aberturas)`, [l.id]);
+        `UPDATE proposta_link SET aberturas=aberturas+1, primeira_abertura=COALESCE(primeira_abertura,?)
+         WHERE id=? AND revogado_em IS NULL AND paginas_apagadas_em IS NULL AND expira_em>? AND (max_aberturas IS NULL OR aberturas<max_aberturas)`, [agora, l.id, agora]);
       if (upd.affectedRows === 0) { await conn.rollback(); throw new PropostaErro(410, 'Link indisponível.'); }
-      await conn.execute('INSERT INTO proposta_link_acesso (link_id,sessao,ip,user_agent) VALUES (?,?,?,?)', [l.id, sessao, ip?.slice(0, 45) ?? null, ua?.slice(0, 400) ?? null]);
+      await conn.execute('INSERT INTO proposta_link_acesso (link_id,sessao,ip,user_agent,aberto_em,ultimo_ping) VALUES (?,?,?,?,?,?)', [l.id, sessao, ip?.slice(0, 45) ?? null, ua?.slice(0, 400) ?? null, agora, agora]);
       await conn.commit();
     } catch (e) { await conn.rollback().catch(() => undefined); throw e; } finally { conn.release(); }
     const acesso = { sessao, ip, ua, em: new Date() };
@@ -115,23 +117,23 @@ export class PropostaSeguraService {
   async validarSessao(l: LinkRow, sessao: string): Promise<boolean> {
     if (!/^[a-f0-9]{32}$/.test(sessao) || statusDoLink({ ...l, aberturas: 0 }) !== 'ativo') return false;
     const [rows] = await this.pool.execute<RowDataPacket[]>(
-      'SELECT id FROM proposta_link_acesso WHERE link_id=? AND sessao=? AND aberto_em > NOW() - INTERVAL 2 HOUR', [l.id, sessao]);
+      'SELECT id FROM proposta_link_acesso WHERE link_id=? AND sessao=? AND aberto_em > ?', [l.id, sessao, new Date(Date.now() - 2 * 3_600_000)]);
     return rows.length > 0;
   }
 
   async marcarPagina(sessao: string, pagina: number): Promise<void> {
-    await this.pool.execute('UPDATE proposta_link_acesso SET ultimo_ping=NOW(), paginas_vistas=GREATEST(paginas_vistas,?) WHERE sessao=?', [pagina, sessao]);
+    await this.pool.execute('UPDATE proposta_link_acesso SET ultimo_ping=?, paginas_vistas=GREATEST(paginas_vistas,?) WHERE sessao=?', [new Date(), pagina, sessao]);
   }
 
   async revogar(id: number): Promise<void> {
-    const [r] = await this.pool.execute<ResultSetHeader>('UPDATE proposta_link SET revogado_em=NOW() WHERE id=? AND revogado_em IS NULL', [id]);
+    const [r] = await this.pool.execute<ResultSetHeader>('UPDATE proposta_link SET revogado_em=? WHERE id=? AND revogado_em IS NULL', [new Date(), id]);
     if (r.affectedRows === 0) throw new PropostaErro(404, 'Link não encontrado ou já revogado.');
   }
 
   async prorrogar(id: number, horas: number): Promise<Date> {
     if (!Number.isFinite(horas) || horas < 1 || horas > 24 * 90) throw new PropostaErro(400, 'Prorrogação inválida (1 hora a 90 dias).');
     const [r] = await this.pool.execute<ResultSetHeader>(
-      'UPDATE proposta_link SET expira_em = GREATEST(expira_em, NOW()) + INTERVAL ? HOUR WHERE id=? AND revogado_em IS NULL AND paginas_apagadas_em IS NULL', [Math.round(horas), id]);
+      'UPDATE proposta_link SET expira_em = GREATEST(expira_em, ?) + INTERVAL ? HOUR WHERE id=? AND revogado_em IS NULL AND paginas_apagadas_em IS NULL', [new Date(), Math.round(horas), id]);
     if (r.affectedRows === 0) throw new PropostaErro(404, 'Link não encontrado, revogado ou com as páginas já apagadas.');
     const [rows] = await this.pool.execute<LinkRow[]>('SELECT expira_em FROM proposta_link WHERE id=?', [id]);
     return rows[0].expira_em;
@@ -170,10 +172,10 @@ export class PropostaSeguraService {
   /** Apaga as páginas de links vencidos/revogados há mais de N dias (o registro e os acessos ficam). */
   async limparVencidos(dias = 30): Promise<number> {
     const [rows] = await this.pool.execute<LinkRow[]>(
-      `SELECT id FROM proposta_link WHERE paginas_apagadas_em IS NULL AND (expira_em < NOW() - INTERVAL ? DAY OR revogado_em < NOW() - INTERVAL ? DAY)`, [dias, dias]);
+      `SELECT id FROM proposta_link WHERE paginas_apagadas_em IS NULL AND (expira_em < ? OR revogado_em < ?)`, [new Date(Date.now() - dias * 86_400_000), new Date(Date.now() - dias * 86_400_000)]);
     for (const r of rows) {
       await this.pool.execute('DELETE FROM proposta_link_pagina WHERE link_id=?', [r.id]);
-      await this.pool.execute('UPDATE proposta_link SET paginas_apagadas_em=NOW() WHERE id=?', [r.id]);
+      await this.pool.execute('UPDATE proposta_link SET paginas_apagadas_em=? WHERE id=?', [new Date(), r.id]);
     }
     return rows.length;
   }
