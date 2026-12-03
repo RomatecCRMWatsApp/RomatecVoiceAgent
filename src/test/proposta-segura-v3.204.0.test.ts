@@ -107,7 +107,7 @@ describe('rotas', () => {
       expect((await req('GET', `/p/${'T'.repeat(32)}/pg/1?s=${'b'.repeat(32)}`)).status).toBe(410);
       expect((await req('GET', `/p/${'T'.repeat(32)}/pg/1?s=${sessao}`, undefined, { 'sec-fetch-dest': 'document' })).status).toBe(403);
       const pg = await req('GET', `/p/${'T'.repeat(32)}/pg/1?s=${sessao}`);
-      expect(pg.status).toBe(200); expect(pg.h['content-type']).toContain('image/png'); expect(pg.corpo.equals(p1)).toBe(false);
+      expect(pg.status).toBe(200); expect(pg.h['content-type']).toContain('image/jpeg'); expect(pg.corpo.equals(p1)).toBe(false);
       expect((await req('GET', `/p/${'T'.repeat(32)}/pg/2?s=${sessao}`)).status).toBe(404);
     } finally { srv.close(); }
   });

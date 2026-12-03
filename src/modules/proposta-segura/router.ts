@@ -152,9 +152,9 @@ export function createPropostaSeguraRouter(o: PropostaSeguraOpts): { api: Router
     const png = await service.pagina(link.id, n);
     if (!png) return res.sendStatus(410);
     const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' });
-    const marcada = await paginaComMarca(png, [(link as LinkRow).cliente_nome.toUpperCase(), link.cliente_doc ?? link.codigo, agora, `sessão ${sessao.slice(0, 8)}`]);
+    const marcada = await paginaComMarca(png, [(link as LinkRow).cliente_nome.toUpperCase(), link.cliente_doc ?? link.codigo, agora, `sessão ${sessao.slice(0, 8)}`], 'jpeg');
     await service.marcarPagina(sessao, n);
-    res.type('png').set('Content-Disposition', 'inline').send(marcada);
+    res.type('jpeg').set('Content-Disposition', 'inline').send(marcada);
   }));
 
   publico.post('/:token/ping', wrap(async (req, res) => {

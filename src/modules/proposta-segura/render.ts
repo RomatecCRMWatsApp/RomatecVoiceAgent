@@ -50,9 +50,11 @@ export function svgMarca(width: number, height: number, linhas: string[]): strin
 }
 
 /** Aplica a marca d'água (cliente + documento + data/hora + sessão) na página. */
-export async function paginaComMarca(png: Buffer, linhas: string[]): Promise<Buffer> {
+export async function paginaComMarca(png: Buffer, linhas: string[], formato: 'png' | 'jpeg' = 'png'): Promise<Buffer> {
   const sharp = (await import('sharp')).default;
   const img = sharp(png);
   const { width = 1000, height = 1400 } = await img.metadata();
-  return img.composite([{ input: Buffer.from(svgMarca(width, height, linhas)), top: 0, left: 0 }]).png({ compressionLevel: 8 }).toBuffer();
+  const out = img.composite([{ input: Buffer.from(svgMarca(width, height, linhas)), top: 0, left: 0 }]);
+  // v3.210.2: JPEG para o cliente — menor que o PNG, carrega mais rápido em internet fraca
+  return formato === 'jpeg' ? out.flatten({ background: '#ffffff' }).jpeg({ quality: 84 }).toBuffer() : out.png({ compressionLevel: 8 }).toBuffer();
 }

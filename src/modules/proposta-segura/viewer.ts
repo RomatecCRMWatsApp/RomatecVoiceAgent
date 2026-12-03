@@ -13,7 +13,18 @@ header{position:sticky;top:0;z-index:5;background:#0C3320;color:#fff;border-bott
 header b{color:#C9A84C;letter-spacing:.5px}
 .tempo{font:600 14px system-ui,sans-serif;background:#C9A84C;color:#0C3320;padding:6px 12px;border-radius:20px;white-space:nowrap}
 main{max-width:980px;margin:18px auto;padding:0 10px}
-canvas{display:block;width:100%;height:auto;margin:0 auto 16px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+canvas{display:block;width:100%;height:auto;background:#fff}
+.pg{position:relative;margin:0 auto 16px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);aspect-ratio:1/1.414;
+  display:flex;align-items:center;justify-content:center}
+.pg.ok{aspect-ratio:auto;display:block}
+.pg .st{font:600 15px system-ui,sans-serif;color:#6b7a70;text-align:center;padding:20px;line-height:1.5}
+.pg .st.erro{color:#a33}
+.pg .gira{width:28px;height:28px;border:3px solid #dfe6e1;border-top-color:#0C3320;border-radius:50%;margin:0 auto 10px;animation:g 1s linear infinite}
+@keyframes g{to{transform:rotate(360deg)}}
+#cont{position:fixed;right:12px;bottom:12px;z-index:6;background:#0C3320;color:#fff;border:2px solid #C9A84C;border-radius:20px;
+  font:600 13px system-ui,sans-serif;padding:6px 12px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#rede{position:fixed;left:50%;transform:translateX(-50%);bottom:56px;z-index:6;background:#fff3cd;color:#664d03;border:1px solid #e0c36b;
+  border-radius:8px;font:600 13px system-ui,sans-serif;padding:8px 14px;display:none;max-width:92vw;text-align:center}
 .aviso{font:13px system-ui,sans-serif;text-align:center;color:#555;margin:6px 0 30px}
 .card{max-width:560px;margin:12vh auto;background:#fff;border-top:6px solid #0C3320;padding:34px 30px;text-align:center;
   box-shadow:0 4px 20px rgba(0,0,0,.12)}
@@ -52,6 +63,7 @@ export function paginaViewer(l: LinkRow, token: string, sessao: string, whatsapp
 <main id="m"></main>
 <p class="aviso">Visualização exclusiva de <b>${esc(l.cliente_nome)}</b> · disponível até ${fmt(l.expira_em)} ·
 impressão, cópia e download desabilitados · <a href="https://wa.me/${whatsapp}">fale com a Romatec</a></p>
+<div id="cont">Página 1 de ${l.total_paginas}</div><div id="rede"></div>
 <div id="veu">Visualização pausada.<br>Volte para esta janela para continuar.</div>
 <script>
 (()=>{const C=${cfg};const m=document.getElementById('m'),veu=document.getElementById('veu'),t=document.getElementById('tempo');
@@ -67,11 +79,41 @@ function relogio(){const r=C.expira-Date.now();if(r<=0){location.reload();return
  const d=Math.floor(r/864e5),h=Math.floor(r%864e5/36e5),mi=Math.floor(r%36e5/6e4),s=Math.floor(r%6e4/1e3);
  t.textContent='Disponível por '+(d?d+'d ':'')+String(h).padStart(2,'0')+'h '+String(mi).padStart(2,'0')+'min '+String(s).padStart(2,'0')+'s'}
 relogio();setInterval(relogio,1000);
-async function pagina(n){const c=document.createElement('canvas');m.appendChild(c);
- const r=await fetch('/p/'+C.token+'/pg/'+n+'?s='+C.sessao,{cache:'no-store',credentials:'same-origin'});
- if(!r.ok){location.reload();return}
- const bmp=await createImageBitmap(await r.blob());c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);bmp.close&&bmp.close();}
-(async()=>{for(let i=1;i<=C.paginas;i++){await pagina(i)}})();
+// v3.210.2: as N páginas aparecem na hora (espaço reservado "Carregando página X de N"), carregam 2 por vez
+// e, se a internet cair, tentam de novo sozinhas — sem recarregar o link (recarregar contaria nova abertura).
+const rede=document.getElementById('rede'),cont=document.getElementById('cont');
+const aviso=v=>{rede.textContent=v||'';rede.style.display=v?'block':'none'};
+const caixas=[];
+for(let i=1;i<=C.paginas;i++){const d=document.createElement('div');d.className='pg';d.dataset.n=i;
+ d.innerHTML='<div class="st"><div class="gira"></div>Carregando página '+i+' de '+C.paginas+'…</div>';m.appendChild(d);caixas.push(d)}
+const espera=ms=>new Promise(r=>setTimeout(r,ms));
+const online=()=>navigator.onLine!==false?Promise.resolve():(aviso('Sem internet — a proposta continua carregando sozinha quando a conexão voltar.'),new Promise(r=>window.addEventListener('online',()=>{aviso('');r()},{once:true})));
+let falhando=0;
+async function pagina(n){const d=caixas[n-1];let caiu=false;
+ for(let t=0;;t++){
+  await online();
+  try{
+   const r=await fetch('/p/'+C.token+'/pg/'+n+'?s='+C.sessao,{cache:'no-store',credentials:'same-origin'});
+   if(r.status===410){location.reload();return}
+   if(r.status===404||r.status===403){d.innerHTML='<div class="st erro">Página '+n+' indisponível.</div>';break}
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   const bmp=await createImageBitmap(await r.blob());
+   const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);bmp.close&&bmp.close();
+   d.innerHTML='';d.appendChild(c);d.classList.add('ok');break;
+  }catch(e){
+   if(!caiu){caiu=true;falhando++}
+   aviso(navigator.onLine===false?'Sem internet — a proposta continua carregando sozinha quando a conexão voltar.':'Conexão lenta — tentando de novo…');
+   d.innerHTML='<div class="st"><div class="gira"></div>Conexão lenta — tentando de novo a página '+n+'…</div>';
+   await espera(Math.min(15,2**Math.min(t,4))*1000);
+  }
+ }
+ if(caiu&&--falhando===0)aviso('');}
+(async()=>{let prox=1;const fila=async()=>{while(prox<=C.paginas){await pagina(prox++)}};await Promise.all([fila(),fila()])})();
+// contador "Página X de N" pela página mais visível na tela
+const vis=new Map();
+const io=new IntersectionObserver(es=>{es.forEach(e=>vis.set(+e.target.dataset.n,e.intersectionRatio));
+ let melhor=1,r=-1;vis.forEach((v,k)=>{if(v>r){r=v;melhor=k}});cont.textContent='Página '+melhor+' de '+C.paginas},{threshold:[0,.25,.5,.75,1]});
+caixas.forEach(x=>io.observe(x));
 setInterval(()=>{if(!document.hidden){fetch('/p/'+C.token+'/ping?s='+C.sessao,{method:'POST',cache:'no-store'}).then(r=>{if(r.status===410)location.reload()}).catch(()=>{})}},20000);
 })();
 </script></body></html>`;
