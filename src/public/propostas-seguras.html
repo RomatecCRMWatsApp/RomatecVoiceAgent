@@ -204,6 +204,16 @@
     finally { b.disabled = false; b.classList.remove('btn-loading'); $('#fOkTxt').textContent = 'Gerar link e compartilhar'; }
   };
 
+  // v3.210.3: aparelho legível; robôs de prévia (WhatsApp/Facebook) marcados — não são o cliente
+  const robo = (ua) => /whatsapp|facebookexternalhit|facebookcatalog|meta-externalagent|telegrambot|twitterbot|slackbot|discordbot|linkedinbot|skypeuripreview|googlebot|bingbot|applebot|preview/i.test(String(ua || ''));
+  function aparelho(ua){
+    const u = String(ua || '');
+    if (robo(u)) return '🤖 Prévia do link (' + esc(/whatsapp/i.test(u) ? 'WhatsApp' : /facebook|meta/i.test(u) ? 'Facebook' : /telegram/i.test(u) ? 'Telegram' : 'robô') + ') — não é o cliente';
+    const so = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Aparelho';
+    const nav = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : '';
+    return '<span title="' + esc(u) + '">' + esc(so + (nav ? ' · ' + nav : '')) + '</span>';
+  }
+
   function kpis(ls){
     $('#kAtivos').textContent = ls.filter((l) => l.status === 'ativo').length;
     $('#kAbertos').textContent = ls.filter((l) => l.aberturas > 0).length;
@@ -233,7 +243,7 @@
       box.style.display = 'block'; box.innerHTML = '<div class="text-secondary small">Carregando…</div>';
       try {
         const a = await api(`/links/${b.dataset.acs}/acessos`);
-        box.innerHTML = a.length ? `<div class="table-responsive border rounded"><table class="table table-sm table-vcenter card-table mb-0"><thead><tr><th>Abertura</th><th>Páginas</th><th>Leitura</th><th>IP</th><th>Aparelho</th></tr></thead><tbody>${a.map((x) => `<tr><td>${esc(dh(x.aberto_em))}</td><td>${x.paginas_vistas}</td><td>${Math.round((x.segundos_visualizando || 0) / 60)} min</td><td>${esc(x.ip || '')}</td><td class="zy-ua text-secondary">${esc(String(x.user_agent || '').slice(0, 90))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="text-secondary small">Ninguém abriu ainda.</div>';
+        box.innerHTML = a.length ? `<div class="table-responsive border rounded"><table class="table table-sm table-vcenter card-table mb-0"><thead><tr><th>Abertura</th><th>Páginas</th><th>Leitura</th><th>IP</th><th>Aparelho</th></tr></thead><tbody>${a.map((x) => `<tr${robo(x.user_agent) ? ' class="text-secondary" style="opacity:.65"' : ''}><td>${esc(dh(x.aberto_em))}</td><td>${x.paginas_vistas}</td><td>${Math.round((x.segundos_visualizando || 0) / 60)} min</td><td>${esc(x.ip || '')}</td><td class="zy-ua text-secondary">${aparelho(x.user_agent)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="text-secondary small">Ninguém abriu ainda.</div>';
       } catch (e) { box.innerHTML = `<div class="text-danger small">${esc(e.message)}</div>`; }
     });
     document.querySelectorAll('[data-rev]').forEach((b) => b.onclick = async () => {
@@ -245,6 +255,9 @@
       try { const r = await api(`/links/${b.dataset.pro}/prorrogar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ horas: Number(h) }) }); toast('Novo prazo: ' + dh(r.expiraEm)); carregar(); } catch (e) { toast(e.message, true); }
     });
   }
+  const aberto = () => Array.from(document.querySelectorAll('.zy-acs')).some((x) => x.style.display === 'block');
+  window.addEventListener('focus', () => { if (!aberto()) carregar(); });
+  setInterval(() => { if (!document.hidden && !aberto()) carregar(); }, 60000);
   let bt; $('#busca').oninput = () => { clearTimeout(bt); bt = setTimeout(carregar, 350); };
   $('#nAtu').onclick = carregar;
   $('#nVoltar').onclick = () => { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) history.back(); else location.href = '/obras.html'; };

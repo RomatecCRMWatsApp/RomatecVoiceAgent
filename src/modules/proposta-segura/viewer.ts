@@ -118,3 +118,18 @@ setInterval(()=>{if(!document.hidden){fetch('/p/'+C.token+'/ping?s='+C.sessao,{m
 })();
 </script></body></html>`;
 }
+
+/** v3.210.3: robôs de prévia de link (WhatsApp, Facebook, Telegram…) — não contam abertura nem disparam aviso. */
+export function ehRoboDePrevia(ua: string | null | undefined): boolean {
+  return /whatsapp|facebookexternalhit|facebookcatalog|meta-externalagent|telegrambot|twitterbot|slackbot|discordbot|linkedinbot|skypeuripreview|googlebot|bingbot|applebot|embedly|pinterest|vkshare|redditbot|preview/i.test(String(ua || ''));
+}
+
+/** v3.210.3: página só com título/descrição para a prévia do link na conversa — não mostra a proposta. */
+export function paginaPrevia(l: Pick<LinkRow, "codigo" | "titulo" | "expira_em">): string {
+  const t = esc(`Proposta ${l.codigo} — Romatec Consultoria Total`);
+  const d = esc(`${l.titulo}. Visualização segura, disponível até ${fmt(l.expira_em)}. Toque para abrir.`);
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive">
+<title>${t}</title><meta name="description" content="${d}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Romatec Consultoria Total">
+<meta property="og:title" content="${t}"><meta property="og:description" content="${d}"></head><body><p>${t}</p></body></html>`;
+}

@@ -4,7 +4,7 @@ import multer from 'multer';
 import type { Pool } from 'mysql2/promise';
 import { PropostaSeguraService, PropostaErro, type LinkRow } from './service';
 import { paginaComMarca } from './render';
-import { paginaIndisponivel, paginaViewer } from './viewer';
+import { paginaIndisponivel, paginaViewer, ehRoboDePrevia, paginaPrevia } from './viewer';
 import { extrairDadosProposta, proximoCodigo } from './leitura';
 
 /** v3.210.0: texto das 3 primeiras páginas (vazio se o PDF for só imagem ou falhar). */
@@ -132,6 +132,8 @@ export function createPropostaSeguraRouter(o: PropostaSeguraOpts): { api: Router
     if (!link) return res.status(404).type('html').send(paginaIndisponivel('invalido', wa));
     const st = service.status(link);
     if (st !== 'ativo') return res.status(410).type('html').send(paginaIndisponivel(st, wa, link.codigo));
+    // v3.210.3: robô de prévia do WhatsApp/Facebook não conta abertura nem avisa "abriu a proposta"
+    if (ehRoboDePrevia(req.get('user-agent'))) return res.type('html').send(paginaPrevia(link));
     try {
       const sessao = await service.abrir(link, req.ip ?? null, req.get('user-agent') ?? null);
       res.set('Content-Security-Policy', "default-src 'none'; img-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");

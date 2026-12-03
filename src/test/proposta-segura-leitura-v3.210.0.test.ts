@@ -72,3 +72,15 @@ describe('mensagem do WhatsApp', () => {
     expect(m).toContain('https://x/p/abc'); expect(m).toContain('03/12/2026'); expect(m).toContain('sem precisar baixar');
   });
 });
+
+describe('robôs de prévia do link (v3.210.3)', () => {
+  it('WhatsApp e Facebook são robôs; iPhone e Android não', async () => {
+    const { ehRoboDePrevia, paginaPrevia } = await import('../modules/proposta-segura/viewer');
+    expect(ehRoboDePrevia('WhatsApp/2.23.20.0')).toBe(true);
+    expect(ehRoboDePrevia('facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)')).toBe(true);
+    expect(ehRoboDePrevia('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)')).toBe(false);
+    expect(ehRoboDePrevia('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36')).toBe(false);
+    const h = paginaPrevia({ codigo: 'PROP-2026-0114', titulo: 'Remembramento <QD53>', expira_em: new Date('2026-12-18T12:00:00Z') } as never);
+    expect(h).toContain('og:title'); expect(h).toContain('Remembramento &lt;QD53&gt;'); expect(h).not.toContain('<canvas');
+  });
+});
