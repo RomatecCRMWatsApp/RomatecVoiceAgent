@@ -1191,6 +1191,8 @@ window.forcarUpdateApp = forcarUpdate;
     <button class="tab" data-tab="gestao-pa">🌾 Gestão de PA</button>
     <button class="tab" data-tab="galeria">📷 Galeria</button>
     <button class="tab" data-tab="proposta">Proposta</button>
+    <!-- v3.209.1: atalho no menu principal para Propostas seguras (link temporário, sem download/impressão) -->
+    <a class="tab" href="/propostas-seguras.html" title="Enviar proposta por link temporário, sem download nem impressão" style="text-decoration:none;">🔒 Propostas seguras</a>
     <button class="tab" data-tab="diligencias">📅 Diligências</button>
     <button class="tab" data-tab="calculos">🧮 Cálculos</button>
     <button class="tab" data-tab="memoriais">📐 Memoriais & Quantitativos</button>
@@ -19513,7 +19515,7 @@ function renderCobDet() {
   `;
 }
 
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => { state.currentTab = t.dataset.tab; render(); atualizarLiveFeed(); });
+document.querySelectorAll('.tab[data-tab]').forEach(t => t.onclick = () => { state.currentTab = t.dataset.tab; render(); atualizarLiveFeed(); });
 
 // v1.99.15: Live Feed sincronizado com a aba ativa.
 // Mapa obras.html tab -> liveFeed tab. Tabs sem mapeamento escondem o feed.
