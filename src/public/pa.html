@@ -4034,6 +4034,7 @@ async function rDossiesTela(silencioso){
           ${d.conclusao_enviada_em ? `<div class="muted">🙏 mensagem de conclusão enviada ${hb(d.conclusao_enviada_em)}</div>` : ''}${d.entregue_em ? `<div class="muted">entregue ${hb(d.entregue_em)} · ${esc(d.entregue_por || '')}${d.entregue_obs ? ' · ' + esc(d.entregue_obs) : ''}</div>` : ''}</td>
         <td class="ds-acoes"><button class="btn btn-ghost btn-sm" data-dsver="${esc(d.lote)}" title="Ver o PDF do dossiê">👁 PDF</button><button class="btn btn-ghost btn-sm" data-dskml="${esc(d.lote)}" title="Baixar o KML do lote (abre no Organic Maps / Google Earth)">🗺️ KML</button>${admin && (d.status === 'ENVIADO' || d.status === 'ENTREGUE') && d.whatsapp_valido ? `<button class="btn btn-ghost btn-sm" data-dskmlenv="${esc(d.lote)}" title="Enviar o KML + passo a passo do Organic Maps no WhatsApp do associado">📲 KML${d.kml_enviado_em ? ' ✓' : ''}</button>` : ''}
           ${admin && d.status === 'PRONTO' ? `<button class="btn btn-primary btn-sm" data-dsenv="${esc(d.lote)}" ${d.whatsapp_valido ? '' : 'disabled title="sem WhatsApp"'}>✅ Aprovar e enviar</button>` : ''}
+          ${admin && d.status === 'PRONTO' ? `<button class="btn btn-ghost btn-sm" data-dslib="${esc(d.lote)}" title="O WhatsApp não enviou mas o dossiê já foi entregue em mãos: libera o protocolo e a entrega sem mandar nada">🤝 Já entreguei em mãos</button>` : ''}
           ${admin && d.status === 'ENVIADO' ? `<button class="btn btn-ghost btn-sm" data-dsenv="${esc(d.lote)}">🔁 Reenviar</button>` : ''}
           ${admin ? `<button class="btn btn-primary btn-sm" data-dsassinar="${esc(d.lote)}" title="Assina digitalmente o dossiê para imprimir (com a TRT se já anexada; sem ela = via de apresentação)"${d.via_desatualizada ? ' style="background:#E0A33A;border-color:#E0A33A;color:#1C1C18"' : ''}>${d.via_desatualizada ? '✍️ Assinar de novo' : `✍️ Assinar via${d.assinado_em ? ' ✓' : ''}`}</button>` : ''}
           ${admin && d.assinado_em ? `<button class="btn ${d.via_assinada_enviada_em ? 'btn-ghost' : 'btn-primary'} btn-sm" data-dsviaenv="${esc(d.lote)}" title="Enviar o dossiê assinado (PDF com certificado A1) no WhatsApp do associado — pode trocar o número">📲 Via assinada${d.via_assinada_enviada_em ? ' ✓' : ''}</button>` : ''}
@@ -4070,6 +4071,14 @@ async function rDossiesTela(silencioso){
     if (!confirm(`${d.status === 'PRONTO' ? 'Aprovar e enviar' : 'Reenviar'} o dossiê do LT-${d.lote} para ${d.nome} pelo WhatsApp?\n\nVai: capa, sumário e prazos, mapa e memorial (tradicional), planta e memorial (SIGEF), contrato assinado, termo de quitação com extrato, carteirinha e capa final — com o aviso para comparecer ao escritório (TRT, pagamento e vias impressas).\n\nDica: confira antes no 👁 PDF.`)) return;
     b.disabled = true; toast('Gerando e enviando o dossiê…');
     try { await api(`/projetos/${S.pid}/dossies/${encodeURIComponent(d.lote)}/enviar`, { json: {} }); toast(`Dossiê do LT-${d.lote} enviado ✅`); rDossies(); }
+    catch (e){ toast(e.message, true); b.disabled = false; }
+  });
+  // v3.210.6: WhatsApp falhou e o dossiê já foi entregue em mãos → ENVIADO sem enviar (libera 🧾 Protocolo e 📦 Entregar)
+  v.querySelectorAll('[data-dslib]').forEach((b) => b.onclick = async () => {
+    const d = ds.find((x) => x.lote === b.dataset.dslib);
+    if (!confirm(`Marcar o dossiê do LT-${d.lote} (${d.nome}) como entregue em mãos?\n\nNada é enviado pelo WhatsApp. Depois aparecem 🧾 Protocolo e 📦 Entregar para finalizar o lote.`)) return;
+    b.disabled = true;
+    try { const r = await api(`/projetos/${S.pid}/dossies/${encodeURIComponent(d.lote)}/liberar`, { json: { obs: 'entregue em mãos — WhatsApp falhou' } }); toast(r.liberado ? `LT-${d.lote} liberado ✅ — agora 🧾 Protocolo / 📦 Entregar` : `LT-${d.lote} já estava ${r.status}`); rDossies(); }
     catch (e){ toast(e.message, true); b.disabled = false; }
   });
   // v3.196.0: entrega — TRT + comprovante → posicionar assinaturas → assinar (A1) → imprimir → arquivar/entregue

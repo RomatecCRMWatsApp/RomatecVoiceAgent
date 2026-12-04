@@ -494,6 +494,23 @@ export async function enviarConclusao(projetoId: number, lote: string): Promise<
   }
 }
 
+/**
+ * v3.210.6: o WhatsApp recusou o envio (ex.: LT-32, HTTP 502 da Meta) mas o dossiê já foi entregue em mãos.
+ * Passa de PRONTO para ENVIADO SEM mandar nada — libera 🧾 Protocolo e 📦 Entregar.
+ */
+export async function liberarSemWhatsapp(projetoId: number, lote: string, obs: unknown, usuario: string | null, nomeUsuario: string | null) {
+  const d = (await listarDossies(projetoId)).find((x) => x.lote === lote);
+  if (!d) throw new PaErro('DOSSIE_NAO_ENCONTRADO', 'Dossiê não encontrado', 404);
+  if (d.status === 'AGUARDANDO_PAGAMENTO') throw new PaErro('AGUARDANDO_PAGAMENTO', `Dossiê travado: ${d.pendencia ?? 'pagamentos pendentes'}`, 409);
+  if (d.status !== 'PRONTO') return { lote, status: d.status, liberado: false };
+  const o = obs ? String(obs).trim().slice(0, 200) || null : null;
+  const quem = `em mãos · ${nomeUsuario ?? usuario ?? 'admin'}`.slice(0, 60);
+  const r = await exec(pool, "UPDATE pa_dossies SET status = 'ENVIADO', enviado_em = ?, enviado_por = ? WHERE projeto_id = ? AND lote = ? AND status = 'PRONTO'", [new Date(), quem, projetoId, lote]);
+  if (!r.affectedRows) return { lote, status: d.status, liberado: false };
+  await registrarEvento(pool, { projeto_id: projetoId, associado_id: d.associado_id, usuario, tipo: 'DOSSIE_LIBERADO_SEM_WHATSAPP', dados: { lote, obs: o } });
+  return { lote, status: 'ENVIADO' as StatusDossie, liberado: true };
+}
+
 /** Secretária marca a entrega física das vias impressas (só com a TRT paga) → mensagem de conclusão sai sozinha. */
 export async function marcarEntregue(projetoId: number, lote: string, obs: unknown, usuario: string | null, nomeUsuario: string | null) {
   const d = await one(pool, 'SELECT status, trt_paga_em FROM pa_dossies WHERE projeto_id = ? AND lote = ?', [projetoId, lote]);
