@@ -3152,6 +3152,19 @@ async function rCaixa(){
 
 // ─── Boletos (Asaas) ────────────────────────────────────────────────────
 let BOL = { aid: null, nome: '', lista: [] };
+// v3.210.7: no iPhone (app na tela inicial) abrir o PDF do boleto recarrega a página e o associado escolhido sumia.
+// Guarda associado + status no aparelho (3 h) e restaura ao voltar.
+const BOL_KEY = 'pa_boletos_sel';
+function bolSalvar(){ try { localStorage.setItem(BOL_KEY, JSON.stringify({ pid: S.pid, aid: BOL.aid, nome: BOL.nome, filtro: $('#bFiltro') ? $('#bFiltro').value : '', t: Date.now() })); } catch { /* ok */ } }
+function bolRestaurar(){
+  try {
+    const g = JSON.parse(localStorage.getItem(BOL_KEY) || 'null');
+    if (!g || g.pid !== S.pid || Date.now() - g.t > 3 * 3600e3) return;
+    if (!BOL.aid && g.aid) { BOL.aid = g.aid; BOL.nome = g.nome || ''; }
+    const f = $('#bFiltro');
+    if (f && g.filtro != null && [...f.options].some((o) => o.value === g.filtro)) f.value = g.filtro;
+  } catch { /* ok */ }
+}
 async function rBoletos(){
   try {
     const st = await api('/asaas/status');
@@ -3160,6 +3173,7 @@ async function rBoletos(){
       : chip('INEXISTENTE', 'Asaas não configurado (ASAAS_API_KEY)');
     if (!st.configurado && $('#bEmitir')) $('#bEmitir').disabled = true;
   } catch { $('#asaasStatus').textContent = ''; }
+  bolRestaurar();
   const listar = async () => {
     try {
       // v3.144.9: padrão esconde os cancelados (histórico fica em "Todos" / "CANCELADO").
@@ -3195,11 +3209,11 @@ async function rBoletos(){
       });
     } catch (e){ $('#bolBox').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   };
-  $('#bFiltro').onchange = listar;
+  $('#bFiltro').onchange = () => { bolSalvar(); listar(); };
   // v3.186.0: seletor de associado (toque → lista; digite → filtra; escolha → só os boletos dele, com 📲 Enviar)
   const inp = $('#bAssoc'), res = $('#bAssocRes');
   const mostrarSel = () => { $('#bAssocSel').innerHTML = BOL.aid ? `<span class="chip c-VALIDO" style="font-size:13px">Só: ${esc(BOL.nome)}</span> <button class="btn btn-ghost btn-sm" id="bAssocLimpar">✕ Todos</button>` : '';
-    if ($('#bAssocLimpar')) $('#bAssocLimpar').onclick = () => { BOL.aid = null; BOL.nome = ''; inp.value = ''; mostrarSel(); listar(); }; };
+    if ($('#bAssocLimpar')) $('#bAssocLimpar').onclick = () => { BOL.aid = null; BOL.nome = ''; inp.value = ''; bolSalvar(); mostrarSel(); listar(); }; };
   const abrirLista = () => {
     const q = semAcento(inp.value.trim());
     const mapa = new Map();
@@ -3208,7 +3222,7 @@ async function rBoletos(){
     const ls = [...mapa.values()].filter((a) => !q || semAcento(a.nome).includes(q) || String(a.lote) === q.replace(/\D/g, '').padStart(2, '0'))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, 80);
     res.innerHTML = ls.length ? ls.map((a) => `<button type="button" class="pg-op" data-bass="${a.id}"><b>${esc(a.nome)}</b> <span class="muted">· lote ${esc(a.lote)} · ${a.abertos ? a.abertos + ' boleto(s) em aberto' : 'sem boleto em aberto'}</span></button>`).join('') : '<div class="muted" style="padding:8px">Ninguém com esse nome nos boletos.</div>';
-    res.querySelectorAll('[data-bass]').forEach((b) => b.onmousedown = (ev) => { ev.preventDefault(); const a = mapa.get(Number(b.dataset.bass)); BOL.aid = a.id; BOL.nome = a.nome; inp.value = ''; res.innerHTML = ''; inp.blur(); mostrarSel(); listar(); });
+    res.querySelectorAll('[data-bass]').forEach((b) => b.onmousedown = (ev) => { ev.preventDefault(); const a = mapa.get(Number(b.dataset.bass)); BOL.aid = a.id; BOL.nome = a.nome; inp.value = ''; res.innerHTML = ''; inp.blur(); bolSalvar(); mostrarSel(); listar(); });
   };
   inp.onfocus = abrirLista; inp.oninput = abrirLista;
   inp.onblur = () => setTimeout(() => { res.innerHTML = ''; }, 150);
