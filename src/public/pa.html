@@ -3563,7 +3563,7 @@ async function rEquipe(){
         <div style="grid-column:1/-1"><label>O que a pessoa pode fazer</label>${permHtml(d.padroes.CAMPO, 'eqPerm')}</div>
       </div>
       <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="eqCriar" style="flex:0 0 auto">📲 Criar e enviar pelo WhatsApp</button><button class="btn btn-ghost" id="eqSoCriar" style="flex:0 0 auto">Só criar (mostrar a senha)</button></div>
-      <div class="muted" style="margin-top:6px">A pessoa recebe o link, o login (CPF) e uma senha provisória. <b>Topógrafo de campo</b>: Campo, Mapa (sem PDF) e coletora. <b>Agrimensor</b>: técnico (mapas, campo, dossiês, documentos), sem financeiro. <b>Secretária</b>: associados, financeiro, boletos, documentos, carteirinhas, dossiês e WhatsApp (sem alterar mapas nem campo). <b>Operador do escritório</b>: tudo, menos excluir. <b>Direção</b>: só leitura.</div>
+      <div class="muted" style="margin-top:6px">A pessoa recebe o link, o login (CPF) e uma senha provisória. <b>Topógrafo de campo</b>: Campo, Mapa (sem PDF) e coletora. <b>Agrimensor</b>: técnico (mapas, campo, dossiês, documentos), sem financeiro. <b>Secretária</b>: acesso total ao módulo PA (igual ao administrador: protocolo, envio de dossiê, assinatura, financeiro, exclusões). <b>Operador do escritório</b>: tudo, menos excluir. <b>Direção</b>: só leitura.</div>
       <div id="eqRes"></div></div>
     <div class="card"><h2 style="margin-top:0">Equipe (${d.equipe.length}) · ${d.equipe.filter((m) => m.acessos.online).length} online agora</h2>
       ${d.equipe.length ? d.equipe.map((m) => `<div class="eq-item${m.ativo ? '' : ' off'}" data-uid="${m.user_id}">

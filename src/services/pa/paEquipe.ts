@@ -43,7 +43,7 @@ export const PADRAO_POR_PERFIL: Record<string, Permissoes> = {
   AGRIMENSOR: so('ver_painel', 'ver_mapa', 'baixar_mapas', 'editar_mapas', 'ver_associados', 'documentos_oficiais', 'marcar_campo', 'programar_campo', 'baixar_coletora', 'dossies'),
   CAMPO: so('ver_mapa', 'marcar_campo', 'baixar_coletora'),
   // v3.216.0: secretária do escritório — atendimento, cobrança, documentos e entrega dos dossiês
-  SECRETARIA: so('ver_painel', 'ver_mapa', 'baixar_mapas', 'ver_associados', 'editar_associados', 'ver_financeiro', 'operar_financeiro', 'carteirinhas', 'documentos_oficiais', 'programar_campo', 'dossies', 'whatsapp'),
+  SECRETARIA: todas(true), // v3.217.1: permissão total (age como ADMIN no módulo PA)
   DIRECAO_ASSOCIACAO: so('ver_painel', 'ver_mapa', 'baixar_mapas', 'ver_associados', 'ver_financeiro', 'carteirinhas', 'documentos_oficiais'),
 };
 /** Padrão do funcionário de campo (mantido com o nome antigo). */
@@ -51,7 +51,7 @@ export const PERMISSOES_PADRAO: Permissoes = PADRAO_POR_PERFIL.CAMPO;
 export const PERFIS_EQUIPE: Record<string, string> = {
   CAMPO: 'Topógrafo de campo',
   AGRIMENSOR: 'Agrimensor',
-  SECRETARIA: 'Secretária',
+  SECRETARIA: 'Secretária (acesso total)',
   OPERADOR: 'Operador do escritório',
   DIRECAO_ASSOCIACAO: 'Direção da associação (só leitura)',
 };
@@ -80,7 +80,9 @@ export async function acessoPa(sub: string | null): Promise<AcessoPa> {
   let v = vazio;
   try {
     const r = await one(pool, 'SELECT p.perfil, p.permissoes, u.name FROM pa_usuarios_perfil p LEFT JOIN users u ON u.id = p.user_sub WHERE p.user_sub = ?', [sub]);
-    if (r) v = { perfil: r.perfil as PerfilPa, permissoes: lerPermissoes(r.permissoes, String(r.perfil)), nome: (r.name as string) ?? null };
+    // v3.217.1: Secretária tem permissão total no módulo PA (age como ADMIN; continua restrita ao módulo PA)
+    const ef = r ? (String(r.perfil) === 'SECRETARIA' ? 'ADMIN' : String(r.perfil)) : '';
+    if (r) v = { perfil: ef as PerfilPa, permissoes: lerPermissoes(r.permissoes, ef), nome: (r.name as string) ?? null };
   } catch { /* tabela/coluna ainda não migrada → sem override */ }
   cache.set(sub, { v, ate: Date.now() + 30_000 });
   return v;
