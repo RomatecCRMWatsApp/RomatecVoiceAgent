@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0B0F0D">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' https://romatecvoiceagent-production.up.railway.app https://server.arcgisonline.com http://localhost:* http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<title>RomatecMap</title>
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- ══════════ LOGIN ══════════ -->
+<section id="telaLogin" class="tela" hidden>
+  <header class="topo">
+    <div class="marca">
+      <img src="img/icone-192.png" alt="" width="44" height="44">
+      <div><b>RomatecMap</b><small>Mapa do seu lote</small></div>
+    </div>
+    <button id="btnSol" class="chip" type="button" aria-pressed="false">☀ Sol forte</button>
+  </header>
+
+  <div class="pills">
+    <span id="pillOffline" class="pill"><i></i><span>SEM LOTE SALVO</span></span>
+    <span id="pillGnss" class="pill"><i></i><span>GPS —</span></span>
+  </div>
+
+  <main class="cartao">
+    <h1>Entrar</h1>
+    <p class="leve">Use o CPF cadastrado na Romatec. Vamos mandar um código de 6 números no seu WhatsApp.</p>
+
+    <form id="formCpf" autocomplete="off" novalidate>
+      <label for="cpf">CPF</label>
+      <input id="cpf" class="campo mono" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="off">
+      <button id="btnCodigo" class="btn primario" type="submit">Receber código no WhatsApp</button>
+    </form>
+
+    <form id="formCodigo" autocomplete="one-time-code" novalidate hidden>
+      <p id="txtDestino" class="leve"></p>
+      <label for="codigo">Código de 6 números</label>
+      <input id="codigo" class="campo mono codigo" inputmode="numeric" placeholder="••••••" maxlength="6" autocomplete="one-time-code">
+      <button id="btnEntrar" class="btn primario" type="submit">Entrar</button>
+      <div class="linha">
+        <button id="btnReenviar" class="btn link" type="button" disabled>Reenviar código</button>
+        <button id="btnTrocarCpf" class="btn link" type="button">Trocar CPF</button>
+      </div>
+    </form>
+
+    <p id="msgLogin" class="msg" role="alert" hidden></p>
+  </main>
+
+  <button id="btnOffline" class="btn contorno largo" type="button" hidden>
+    <span>Continuar offline</span><small id="txtOffline"></small>
+  </button>
+
+  <footer class="rodape">Romatec Consultoria Total · Açailândia/MA<br>Dúvidas: (99) 99181-1246</footer>
+</section>
+
+<!-- ══════════ MAPA ══════════ -->
+<section id="telaMapa" class="tela" hidden>
+  <div id="mapa"></div>
+
+  <header class="barraMapa">
+    <img src="img/icone-192.png" alt="" width="34" height="34">
+    <div class="titulo"><b id="mTitulo">LT-—</b><small id="mSub">—</small></div>
+    <span id="pillGnss2" class="pill mini"><i></i><span>GPS</span></span>
+    <button id="btnMenu" class="redondo" type="button" aria-label="Menu">⋮</button>
+  </header>
+
+  <div class="botoesMapa">
+    <button id="btnEu" class="redondo grande" type="button" aria-label="Centralizar em mim">◎</button>
+    <button id="btnLote" class="redondo grande" type="button" aria-label="Ver o lote inteiro">▢</button>
+  </div>
+
+  <div id="painel" class="painel">
+    <div id="pStatus" class="status neutro"><b>Procurando o GPS…</b><small>Fique em lugar aberto, longe de telhado.</small></div>
+    <div class="grade">
+      <div><small>MARCO MAIS PERTO</small><b id="pMarco" class="mono">—</b></div>
+      <div><small>PRECISÃO</small><b id="pPrecisao" class="mono">—</b></div>
+      <div><small>ÁREA</small><b id="pArea" class="mono">—</b></div>
+      <div><small>PERÍMETRO</small><b id="pPerim" class="mono">—</b></div>
+    </div>
+    <div id="pCoord" class="coord mono">—</div>
+  </div>
+
+  <div id="menu" class="menu" hidden>
+    <button data-acao="offline" type="button">⬇ Baixar mapa para usar sem internet</button>
+    <button data-acao="organic" type="button">📍 Abrir no Organic Maps</button>
+    <button data-acao="atualizar" type="button">⟳ Atualizar meu lote</button>
+    <button data-acao="sol" type="button">☀ Sol forte (liga/desliga)</button>
+    <button data-acao="sair" type="button" class="perigo">Sair da conta</button>
+  </div>
+
+  <div id="aviso" class="aviso" hidden></div>
+</section>
+
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

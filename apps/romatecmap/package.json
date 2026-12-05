@@ -1,0 +1,25 @@
+{
+  "name": "romatecmap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RomatecMap — app Android do associado (mapa do lote offline com GPS)",
+  "scripts": {
+    "copiar-libs": "node scripts/copiar-libs.js",
+    "sync": "npm run copiar-libs && npx cap sync android",
+    "test": "node --test test/geo.test.js",
+    "icones": "node scripts/gerar-icones.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/geolocation": "^6.1.0",
+    "@capacitor/preferences": "^6.0.3",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/space-grotesk": "^5.3.0",
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}
