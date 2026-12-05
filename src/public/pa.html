@@ -547,6 +547,30 @@ async function baixar(path, nome){
 // v3.144.0: boleto com layout Romatec — abre o link público (o mesmo que vai no WhatsApp).
 // v3.211.1: PDF abre DENTRO do sistema (visualizador com ✕ Fechar). No iPhone (app na tela inicial) o PDF em
 // nova janela ficava sem voltar/fechar, a tela branca, e ao voltar a página recarregava e perdia o que estava aberto.
+// v3.211.3: KML/ZIP sem sair do sistema — no iPhone (app na tela inicial) ir direto ao arquivo trocava a tela do app
+// pela do arquivo, sem voltar. Agora baixa por trás e abre o "Compartilhar" (Google Earth, Organic Maps, WhatsApp, Arquivos).
+async function baixarArquivo(url, nomePadrao){
+  toast('Preparando o arquivo…');
+  let arq;
+  try {
+    const r = await fetch(url, { credentials: 'include' });
+    if (r.status === 401){ location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).erro || m; } catch { /* ok */ } throw new Error(m); }
+    const cd = r.headers.get('content-disposition') || '';
+    const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+    const blob = await r.blob();
+    arq = new File([blob], m ? decodeURIComponent(m[1]) : nomePadrao, { type: blob.type || 'application/octet-stream' });
+  } catch (e){ toast(e.message, true); return; }
+  const baixar = () => { const u = URL.createObjectURL(arq); const a = document.createElement('a'); a.href = u; a.download = arq.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+  const share = () => navigator.share({ files: [arq], title: arq.name });
+  if (!(navigator.canShare && navigator.canShare({ files: [arq] }))) { baixar(); toast('Arquivo baixado ✅'); return; }
+  try { await share(); return; } catch (e){ if (e && e.name === 'AbortError') return; }
+  // o iPhone perde o "toque" enquanto baixa: botão para compartilhar
+  let m = document.getElementById('cxManual'); if (!m){ m = document.createElement('div'); m.id = 'cxManual'; m.className = 'cx-manual'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="cx-in"><b>Arquivo pronto ✅</b><div class="muted" style="margin:6px 0">${esc(arq.name)}</div><div class="row" style="gap:6px"><button class="btn btn-primary" id="cxShare" style="flex:0 0 auto">📤 Abrir / compartilhar</button><button class="btn btn-ghost" id="cxFechar" style="flex:0 0 auto">Fechar</button></div></div>`;
+  m.querySelector('#cxShare').onclick = async () => { try { await share(); m.remove(); } catch (e2){ if (!e2 || e2.name !== 'AbortError') toast(e2.message, true); } };
+  m.querySelector('#cxFechar').onclick = () => m.remove();
+}
 function verPdf(url, nome){
   let u = String(url || '');
   try { const x = new URL(u, location.href); if (x.protocol !== 'blob:' && x.origin !== location.origin) u = x.pathname + x.search; } catch { /* relativo */ }
@@ -4121,9 +4145,9 @@ async function rDossiesTela(silencioso){
     const sel = $('#kmlSel'); if (!sel) return;
     sel.innerHTML = r.lotes.length ? r.lotes.map((l) => `<option value="${esc(l.lote)}">LT-${esc(l.lote)}${l.associado ? ' — ' + esc(l.associado) : ' — sem associado'}${l.lote_vila ? ' (vila ' + esc(l.lote_vila) + ')' : ''}</option>`).join('') : '<option value="">Nenhum lote na subdivisão</option>';
   }).catch((e) => { const sel = $('#kmlSel'); if (sel) sel.innerHTML = `<option value="">${esc(e.message)}</option>`; });
-  if ($('#kmlUm')) $('#kmlUm').onclick = () => { const l = $('#kmlSel').value; if (!l) return toast('Escolha o lote', true); window.location.href = `/api/pa/projetos/${S.pid}/dossies/${encodeURIComponent(l)}/lote.kml`; };
-  if ($('#kmlZip')) $('#kmlZip').onclick = () => { window.location.href = `/api/pa/projetos/${S.pid}/dossies/kml/todos.zip`; };
-  v.querySelectorAll('[data-dskml]').forEach((b) => b.onclick = () => { window.location.href = `/api/pa/projetos/${S.pid}/dossies/${encodeURIComponent(b.dataset.dskml)}/lote.kml`; });
+  if ($('#kmlUm')) $('#kmlUm').onclick = () => { const l = $('#kmlSel').value; if (!l) return toast('Escolha o lote', true); baixarArquivo(`/api/pa/projetos/${S.pid}/dossies/${encodeURIComponent(l)}/lote.kml`, `LT-${l}.kml`); };
+  if ($('#kmlZip')) $('#kmlZip').onclick = () => { baixarArquivo(`/api/pa/projetos/${S.pid}/dossies/kml/todos.zip`, 'KML-todos-os-lotes.zip'); };
+  v.querySelectorAll('[data-dskml]').forEach((b) => b.onclick = () => { baixarArquivo(`/api/pa/projetos/${S.pid}/dossies/${encodeURIComponent(b.dataset.dskml)}/lote.kml`, `LT-${b.dataset.dskml}.kml`); });
   v.querySelectorAll('[data-dskmlenv]').forEach((b) => b.onclick = async () => {
     if (!confirm(`Enviar o KML do LT-${b.dataset.dskmlenv} (mapa do lote para o Organic Maps) no WhatsApp do associado?`)) return;
     b.disabled = true; toast('Enviando o KML… (fila anti-bloqueio, até ~30 s)');
