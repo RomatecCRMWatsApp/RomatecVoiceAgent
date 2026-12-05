@@ -152,6 +152,11 @@
   .btn{border:0;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
   .btn-primary{background:var(--green);color:#fff}
   .btn-gold{background:var(--gold);color:var(--green)}
+  /* v3.215.0: dossiê já impresso — linha inteira em verde */
+  tr.ds-impresso > td{background:#E6F4EA}
+  tr.ds-impresso > td:first-child{box-shadow:inset 4px 0 0 #1E7A3A}
+  .ds-imp-info{color:#1E7A3A;font-weight:700;font-size:12px;margin-top:2px}
+  .ds-btn-impresso{background:#1E7A3A;color:#fff;border:1px solid #1E7A3A}
   .btn-ghost{background:#fff;color:var(--green);border:1px solid var(--gold)}
   .btn-danger{background:#fff;color:var(--red);border:1px solid var(--red)}
   .btn-sm{padding:6px 10px;font-size:12px}
@@ -4123,15 +4128,16 @@ async function rDossiesTela(silencioso){
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center"><input id="dsBusca" type="search" inputmode="search" autocomplete="off" placeholder="🔎 Buscar: nº do lote (ex.: 43) ou nome do associado" value="${esc(S.dossieBusca || '')}" style="flex:1 1 260px;min-width:200px;font-size:16px"><button class="btn btn-ghost btn-sm" id="dsBuscaLimpar" style="flex:0 0 auto">✕ Limpar</button><span class="muted" id="dsBuscaInfo"></span></div>
     <div class="card">${lista.length ? `<div class="tbl"><table><thead><tr><th>Lote</th><th>Associado</th><th>Medido</th><th class="right">Em aberto</th><th>Situação</th><th></th></tr></thead><tbody>
-      ${lista.map((d) => `<tr data-dslote="${esc(String(d.lote))}" data-dstxt="${esc(semAcento([d.nome, d.denominacao, d.numero, 'vila ' + (d.lote_vila || '')].join(' ')))}"><td><b>LT-${esc(d.lote)}</b><div class="muted">vila ${esc(d.lote_vila)}</div>${d.municipio ? `<div class="muted" style="${/^Itinga/i.test(d.municipio) ? 'color:#A05A00;font-weight:700' : ''}" title="Município pelo mapa de divisa${d.municipio_dividido ? ' — lote cortado pela divisa (maior área)' : ''}">📍 ${esc(d.municipio.replace(/\/MA$/, ''))}${d.municipio_cep ? ' · ' + esc(d.municipio_cep) : ''}${d.municipio_dividido ? ' ✂️' : ''}</div>` : ''}</td><td>${esc(d.nome)}<div class="muted">${esc(d.numero)}${d.denominacao ? ' · ' + esc(d.denominacao) : ''}</div></td>
+      ${lista.map((d) => `<tr${d.impresso_em ? ' class="ds-impresso"' : ''} data-dslote="${esc(String(d.lote))}" data-dstxt="${esc(semAcento([d.nome, d.denominacao, d.numero, 'vila ' + (d.lote_vila || '')].join(' ')))}"><td><b>LT-${esc(d.lote)}</b><div class="muted">vila ${esc(d.lote_vila)}</div>${d.municipio ? `<div class="muted" style="${/^Itinga/i.test(d.municipio) ? 'color:#A05A00;font-weight:700' : ''}" title="Município pelo mapa de divisa${d.municipio_dividido ? ' — lote cortado pela divisa (maior área)' : ''}">📍 ${esc(d.municipio.replace(/\/MA$/, ''))}${d.municipio_cep ? ' · ' + esc(d.municipio_cep) : ''}${d.municipio_dividido ? ' ✂️' : ''}</div>` : ''}</td><td>${esc(d.nome)}<div class="muted">${esc(d.numero)}${d.denominacao ? ' · ' + esc(d.denominacao) : ''}</div></td>
         <td class="nowrap">${d.medido_em ? hb(d.medido_em) + `<div class="muted">${esc(d.medidor || '')}</div>` : '—'}</td>
         <td class="right nowrap">${d.saldo > 0.009 ? brl(d.saldo) : chip('QUITADO')}<div class="muted">${d.marcos_pagos ? ICO_MARCO + ' marcos pagos' : d.marcos_lancados ? ICO_MARCO + ' marcos em aberto' : ICO_MARCO + ' marcos não lançados'}</div></td>
         <td>${chip(ST_DOSSIE[d.status][0], ST_DOSSIE[d.status][1])}${d.pendencia && d.status === 'AGUARDANDO_PAGAMENTO' ? `<div class="muted" style="color:var(--red)">🔒 ${esc(d.pendencia)}</div>` : ''}${d.status === 'PRONTO' && d.revisao_enviada_em ? `<div class="muted">📋 PDF enviado para você revisar ${hb(d.revisao_enviada_em)}</div>` : ''}${d.enviado_em ? `<div class="muted">enviado ${hb(d.enviado_em)}</div>` : ''}
           ${d.status === 'ENVIADO' || d.status === 'ENTREGUE' ? `<div class="muted">📄 TRT: ${d.trt_paga_em ? `✅ paga ${hb(d.trt_paga_em)}` : d.trt_emitida_em ? `emitida ${hb(d.trt_emitida_em)} — aguardando pagamento` : 'a emitir'}${d.trt_numero ? ' · nº ' + esc(d.trt_numero) : ''}</div>` : ''}
           ${d.protocolo ? `<div class="muted" style="${d.protocolo.confirmado_em ? 'color:#1E7A3A;font-weight:700' : d.protocolo.problema_em ? 'color:var(--red)' : ''}">🧾 ${d.protocolo.confirmado_em ? `vias físicas recebidas ✓ ${hb(d.protocolo.confirmado_em)} · ${esc(d.protocolo.numero)}` : d.protocolo.problema_em ? `problema relatado: ${esc(d.protocolo.problema_obs || '')}` : d.protocolo.enviado_em ? `protocolo enviado ${hb(d.protocolo.enviado_em)} — aguardando o ok` : `protocolo ${esc(d.protocolo.numero)} gerado`}</div>` : ''}
           ${d.via_desatualizada ? `<div class="muted" style="color:#A05A00;font-weight:700">⚠️ ${d.via_desatualizada_motivo === 'TRT' ? `via assinada sem a TRT nº ${esc(d.trt_numero || '')} — assine de novo para a TRT e o comprovante entrarem no dossiê` : `via assinada saiu como ${esc(d.via_assinada_municipio)} — assine de novo para reimprimir com ${esc(d.municipio)}`}</div>` : ''}
+          ${d.impresso_em ? `<div class="ds-imp-info">🖨️ <b>Impresso</b> por ${esc(d.impresso_por || '—')} em ${hb(d.impresso_em)}</div>` : ''}
           ${d.conclusao_enviada_em ? `<div class="muted">🙏 mensagem de conclusão enviada ${hb(d.conclusao_enviada_em)}</div>` : ''}${d.entregue_em ? `<div class="muted">entregue ${hb(d.entregue_em)} · ${esc(d.entregue_por || '')}${d.entregue_obs ? ' · ' + esc(d.entregue_obs) : ''}</div>` : ''}</td>
-        <td class="ds-acoes"><button class="btn btn-ghost btn-sm" data-dsver="${esc(d.lote)}" title="Ver o PDF do dossiê">👁 PDF</button><button class="btn btn-ghost btn-sm" data-dskml="${esc(d.lote)}" title="Baixar o KML do lote (abre no Organic Maps / Google Earth)">🗺️ KML</button>${admin && (d.status === 'ENVIADO' || d.status === 'ENTREGUE') && d.whatsapp_valido ? `<button class="btn btn-ghost btn-sm" data-dskmlenv="${esc(d.lote)}" title="Enviar o KML + passo a passo do Organic Maps no WhatsApp do associado">📲 KML${d.kml_enviado_em ? ' ✓' : ''}</button>` : ''}
+        <td class="ds-acoes"><button class="btn btn-ghost btn-sm" data-dsver="${esc(d.lote)}" title="Ver o PDF do dossiê">👁 PDF</button>${podeEscrever() && d.status !== 'AGUARDANDO_PAGAMENTO' ? `<button class="btn btn-sm ${d.impresso_em ? 'ds-btn-impresso' : 'btn-ghost'}" data-dsimp="${esc(d.lote)}" data-feito="${d.impresso_em ? 1 : 0}" title="${d.impresso_em ? 'Já marcado como impresso — toque para desfazer' : 'Marque depois de imprimir o dossiê (fica registrado quem e quando)'}">${d.impresso_em ? '🖨️ Impresso ✓' : '🖨️ Marcar impresso'}</button>` : ''}<button class="btn btn-ghost btn-sm" data-dskml="${esc(d.lote)}" title="Baixar o KML do lote (abre no Organic Maps / Google Earth)">🗺️ KML</button>${admin && (d.status === 'ENVIADO' || d.status === 'ENTREGUE') && d.whatsapp_valido ? `<button class="btn btn-ghost btn-sm" data-dskmlenv="${esc(d.lote)}" title="Enviar o KML + passo a passo do Organic Maps no WhatsApp do associado">📲 KML${d.kml_enviado_em ? ' ✓' : ''}</button>` : ''}
           ${admin && d.status === 'PRONTO' ? `<button class="btn btn-primary btn-sm" data-dsenv="${esc(d.lote)}" ${d.whatsapp_valido ? '' : 'disabled title="sem WhatsApp"'}>✅ Aprovar e enviar</button>` : ''}
           ${admin && d.status === 'PRONTO' ? `<button class="btn btn-ghost btn-sm" data-dslib="${esc(d.lote)}" title="O WhatsApp não enviou mas o dossiê já foi entregue em mãos: libera o protocolo e a entrega sem mandar nada">🤝 Já entreguei em mãos</button>` : ''}
           ${admin && d.status === 'ENVIADO' ? `<button class="btn btn-ghost btn-sm" data-dsenv="${esc(d.lote)}">🔁 Reenviar</button>` : ''}
@@ -4217,6 +4223,14 @@ async function rDossiesTela(silencioso){
       abrirPdf(`/projetos/${S.pid}/lista-presenca.pdf?${q}`);
     };
   }
+  // v3.215.0: marcar impresso (quem clicou e quando) — desfazer pede confirmação
+  v.querySelectorAll('[data-dsimp]').forEach((b) => b.onclick = async () => {
+    const lote = b.dataset.dsimp; const feito = b.dataset.feito === '1';
+    if (feito && !confirm(`Desmarcar o dossiê do LT-${lote} como impresso?`)) return;
+    b.disabled = true;
+    try { await api(`/projetos/${S.pid}/dossies/${encodeURIComponent(lote)}/impresso`, { json: { impresso: !feito } }); toast(feito ? `LT-${lote}: marcação de impresso desfeita` : `LT-${lote} marcado como impresso 🖨️`); rDossies(); }
+    catch (e){ toast(e.message, true); b.disabled = false; }
+  });
   v.querySelectorAll('[data-dsentrega]').forEach((b) => b.onclick = () => abrirEntrega(ds.find((x) => x.lote === b.dataset.dsentrega)));
   v.querySelectorAll('[data-dsprot]').forEach((b) => b.onclick = () => abrirProtocolo(ds.find((x) => x.lote === b.dataset.dsprot)));
   if ($('#protAbrir')) $('#protAbrir').onclick = () => abrirProtocolo(ds.find((x) => x.lote === $('#protSel').value));

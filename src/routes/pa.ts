@@ -736,6 +736,7 @@ router.post('/assinar-pdf', uploadMem.single('pdf'), h(async (req, res) => { exi
 router.post('/certificado', uploadMem.single('pfx'), h(async (req) => { exigirAdmin(req); return entrega.importarCertificadoPa((req as Request & { file?: Express.Multer.File }).file?.buffer, req.body?.senha, ctx(req).sub); }));
 // v3.210.6: dossiê entregue em mãos quando o WhatsApp falhou — libera protocolo e entrega sem enviar nada
 router.post('/projetos/:id/dossies/:lote/liberar', h(async (req) => { exigirAdmin(req); return dossie.liberarSemWhatsapp(id(req.params.id), String(req.params.lote).slice(0, 10), req.body?.obs, ctx(req).sub, ctx(req).nome); }));
+router.post('/projetos/:id/dossies/:lote/impresso', h(async (req) => { exigirEscrita(req); return dossie.marcarImpresso(id(req.params.id), String(req.params.lote).slice(0, 10), req.body?.impresso !== false, ctx(req).sub, ctx(req).nome); })); // v3.215.0
 router.post('/projetos/:id/dossies/:lote/entregue', h(async (req) => { exigirEscrita(req); return dossie.marcarEntregue(id(req.params.id), String(req.params.lote).slice(0, 10), req.body?.obs, ctx(req).sub, ctx(req).nome); }));
 // v3.188.0: lotes de produção (LT-NN) + capa do dossiê técnico do lote
 router.get('/projetos/:id/lotes-producao', h(async (req) => ({ lotes: await lotesProd.listarLotesProducao(id(req.params.id)) })));

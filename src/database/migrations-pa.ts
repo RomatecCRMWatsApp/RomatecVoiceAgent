@@ -504,6 +504,8 @@ export const PA_ALTERS: ReadonlyArray<{ label: string; sql: string }> = [
   { label: 'pa_projetos.campo_agenda_auto', sql: 'ALTER TABLE pa_projetos ADD COLUMN campo_agenda_auto TINYINT NOT NULL DEFAULT 1' },
   // v3.194.0: bloqueio de lote (o campo não marca os vértices exclusivos dele e ele não fecha)
   { label: 'pa_lotes_producao.bloqueio', sql: 'ALTER TABLE pa_lotes_producao ADD COLUMN bloqueado TINYINT NOT NULL DEFAULT 0, ADD COLUMN bloqueio_motivo VARCHAR(200) NULL, ADD COLUMN bloqueado_em DATETIME NULL, ADD COLUMN bloqueado_por VARCHAR(160) NULL' },
+  // v3.215.0: controle de impressão do dossiê (quem marcou e quando) — evita reimprimir
+  { label: 'pa_dossies.impresso', sql: 'ALTER TABLE pa_dossies ADD COLUMN impresso_em DATETIME NULL, ADD COLUMN impresso_por VARCHAR(160) NULL' },
   { label: 'cep PA Salete Moreno', sql: "UPDATE pa_projetos SET cep_padrao = '65930000' WHERE codigo = 'PA-SALETE-MORENO' AND cep_padrao IS NULL" },
 ];
 

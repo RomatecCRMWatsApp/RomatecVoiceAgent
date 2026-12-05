@@ -101,6 +101,7 @@ export async function listarDossies(projetoId: number) {
       tem_trt_doc: !!d.trt_doc_id, tem_comprovante_trt: !!d.comprovante_trt_doc_id, assinado_em: isoDateTime(d.assinado_em ?? null), trt_assinada_em: isoDateTime(d.trt_assinada_em ?? null), // v3.196.0
       vias_entregues_em: isoDateTime(d.vias_entregues_em ?? null), // v3.198.0: protocolo das vias físicas
       via_assinada_enviada_em: isoDateTime(d.via_assinada_enviada_em ?? null), // v3.203.0
+      impresso_em: isoDateTime(d.impresso_em ?? null), impresso_por: (d.impresso_por as string) ?? null, // v3.215.0
       whatsapp_cadastro: d.whatsapp_numero ? String(d.whatsapp_numero) : null,
       ...(() => { // v3.207.0
         const m = muns?.[chaveLote(String(d.lote))] ?? munPadrao;
@@ -509,6 +510,17 @@ export async function liberarSemWhatsapp(projetoId: number, lote: string, obs: u
   if (!r.affectedRows) return { lote, status: d.status, liberado: false };
   await registrarEvento(pool, { projeto_id: projetoId, associado_id: d.associado_id, usuario, tipo: 'DOSSIE_LIBERADO_SEM_WHATSAPP', dados: { lote, obs: o } });
   return { lote, status: 'ENVIADO' as StatusDossie, liberado: true };
+}
+
+/** v3.215.0: marca (ou desmarca) que o dossiê já foi impresso — quem clicou e quando, para não reimprimir. */
+export async function marcarImpresso(projetoId: number, lote: string, impresso: boolean, usuario: string | null, nomeUsuario: string | null) {
+  const d = await one(pool, 'SELECT associado_id, impresso_em FROM pa_dossies WHERE projeto_id = ? AND lote = ?', [projetoId, lote]);
+  if (!d) throw new PaErro('DOSSIE_NAO_ENCONTRADO', 'Dossiê não encontrado', 404);
+  const quem = String(nomeUsuario ?? usuario ?? 'equipe').slice(0, 160);
+  if (impresso) await exec(pool, 'UPDATE pa_dossies SET impresso_em = ?, impresso_por = ? WHERE projeto_id = ? AND lote = ?', [new Date(), quem, projetoId, lote]);
+  else await exec(pool, 'UPDATE pa_dossies SET impresso_em = NULL, impresso_por = NULL WHERE projeto_id = ? AND lote = ?', [projetoId, lote]);
+  await registrarEvento(pool, { projeto_id: projetoId, associado_id: num(d.associado_id), usuario, tipo: impresso ? 'DOSSIE_IMPRESSO' : 'DOSSIE_IMPRESSO_DESFEITO', dados: { lote, por: quem, antes: d.impresso_em ? isoDateTime(d.impresso_em) : null } });
+  return { lote, impresso, impresso_por: impresso ? quem : null };
 }
 
 /** Secretária marca a entrega física das vias impressas (só com a TRT paga) → mensagem de conclusão sai sozinha. */
