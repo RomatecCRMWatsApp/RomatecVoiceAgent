@@ -586,14 +586,17 @@ function verPdf(url, nome){
   document.documentElement.style.overflow = 'hidden';
   try { history.pushState(Object.assign({}, history.state, { pdfVer: 1 }), ''); } catch { /* ok */ }
 }
+// v3.213.2: fechar o PDF (✕ ou voltar do celular) desfaz só o passo do PDF no histórico — a navegação
+// das abas ignora esse "voltar" e a tela fica onde estava (antes caía no Painel e fechava a ficha aberta).
+let popDoPdf = false;
 function fecharPdf(viaHistorico){
   const ov = document.getElementById('pdfVer'); if (!ov) return;
   ov.remove(); document.documentElement.style.overflow = '';
-  if (!viaHistorico && history.state && history.state.pdfVer) { try { history.back(); } catch { /* ok */ } }
+  if (!viaHistorico && history.state && history.state.pdfVer) { popDoPdf = true; try { history.back(); } catch { popDoPdf = false; } }
 }
 window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data && ev.data.zayraPdf === 'fechar') fecharPdf(false); });
 // gesto de voltar do celular fecha o PDF em vez de sair da tela
-window.addEventListener('popstate', () => { if (document.getElementById('pdfVer')) fecharPdf(true); });
+window.addEventListener('popstate', () => { if (document.getElementById('pdfVer')) { popDoPdf = true; fecharPdf(true); } });
 async function abrirBoletoRomatec(btn){
   try {
     let url = btn.dataset.url;
@@ -763,6 +766,7 @@ function voltar(){
   if (S.hist.length) { try { history.back(); } catch { mostrar(S.hist.pop()); } }
 }
 window.addEventListener('popstate', () => {
+  if (popDoPdf) { popDoPdf = false; return; } // v3.213.2: foi só o PDF fechando — fica na aba/ficha atual
   if ($('#drawer').classList.contains('on')) fecharDrawer();
   const ant = S.hist.pop();
   if (ant) mostrar(ant); else atualizarVoltar();
