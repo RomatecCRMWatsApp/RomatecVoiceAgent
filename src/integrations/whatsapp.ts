@@ -389,7 +389,10 @@ export async function sendDocument(to: string, docBase64: string, fileName: stri
   const mime = mimeMap[ext] || 'application/octet-stream';
   if (usarPonte(phone)) { // v3.202.0
     const b64 = docBase64.startsWith('data:') ? docBase64.replace(/^data:[^;]+;base64,/, '') : docBase64;
-    const r = await enviarPelaPonte({ telefone: phone, tipo: 'documento', arquivoBase64: b64, mime, nomeArquivo: fileName });
+    // v3.211.4: a Meta só aceita documento PDF/Office/texto — KML/CSV iam como "(#100) Param file must be…" (LT-31).
+    // Vai como text/plain com o nome .kml: no celular abre igual no Organic Maps / Google Earth.
+    const mimeMeta = ['kml', 'csv', 'gpx', 'xml', 'json'].includes(ext) ? 'text/plain' : mime;
+    const r = await enviarPelaPonte({ telefone: phone, tipo: 'documento', arquivoBase64: b64, mime: mimeMeta, nomeArquivo: fileName });
     void logOutbound(phone, `[DOC] ${fileName}`, r.waId).catch(() => {});
     return { messageId: r.waId, phone };
   }
