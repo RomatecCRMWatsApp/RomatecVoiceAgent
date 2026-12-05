@@ -87,6 +87,28 @@ function kmlDoContexto(c: Contexto, lote: string): { kml: string; nome: string; 
   const link = cv ? linkOrganicMaps(cv.lat, cv.lon, `LT-${lote}${ben ? ' ' + ben.nome.split(/\s+/)[0] : ''}`) : null;
   return { link, kml: kmlDoLote({ lote, titulo, descricao, vertices }), nome: `LT-${lote}${ben ? '_' + slug(ben.nome) : ''}_${slug(p.nome.replace(/Projeto de Assentamento/i, 'PA')).replace(/^Pa_/, 'PA_')}.kml` };
 }
+/** v3.213.0: geometria do lote para a tela "Meu lote" (mapa com GPS) — vértices com o código do marco, área e município. */
+export async function geometriaLote(projetoId: number, lote: string) {
+  const c = await contexto(projetoId);
+  const pc = c.sub?.parcelas.find((x) => x.lote === lote);
+  if (!pc) throw new PaErro('LOTE_NAO_ENCONTRADO', `LT-${lote} não está na subdivisão`, 404);
+  const vertices = pc.perimetro.vertices.map((v) => {
+    let melhor: { nome: string; dist: number } | null = null;
+    for (const m of c.marcos) { const dist = Math.hypot(m.E - v.E, m.N - v.N); if (dist <= TOL_VERTICE_M && (!melhor || dist < melhor.dist)) melhor = { nome: m.nome, dist }; }
+    return { nome: melhor?.nome ?? v.nome, lat: v.lat, lon: v.lon };
+  });
+  const ben = c.ben[lote] ?? null;
+  const ml = c.muns?.[chaveLote(lote)];
+  const cv = centroVertices(vertices);
+  // vizinhos: só o contorno (sem nome/área), para o associado se localizar
+  const vizinhos = (c.sub?.parcelas ?? []).filter((x) => x.lote !== lote).map((x) => ({ lote: x.lote, anel: x.perimetro.vertices.map((v) => [Number(v.lat.toFixed(7)), Number(v.lon.toFixed(7))] as [number, number]) }));
+  return {
+    lote, projeto: c.p.nome, municipio: ml ? ml.nome : `${c.p.municipio}/${c.p.uf}`,
+    associado: ben?.nome ?? null, chacara: ben?.denominacao ?? null, area_ha: pc.perimetro.area_ha, perimetro_m: (pc.perimetro as { perimetro_m?: number }).perimetro_m ?? null,
+    vertices, centro: cv, vizinhos,
+    organic: cv ? linkOrganicMaps(cv.lat, cv.lon, `LT-${lote}${ben ? ' ' + ben.nome.split(/\s+/)[0] : ''}`) : null,
+  };
+}
 export async function kmlLote(projetoId: number, lote: string): Promise<{ kml: string; nome: string; link: string | null }> {
   return kmlDoContexto(await contexto(projetoId), lote);
 }
