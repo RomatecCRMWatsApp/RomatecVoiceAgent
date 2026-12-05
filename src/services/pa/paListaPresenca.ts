@@ -32,20 +32,22 @@ export function dataPorExtenso(iso: string): string {
   return `${DIAS[dt.getUTCDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a}`;
 }
 
-interface Linha { lote: string; numero: string; nome: string; terra: string | null; apto: boolean | null; bloqueado?: boolean }
+interface Linha { lote: string; vila?: string | null; numero: string; nome: string; terra: string | null; apto: boolean | null; bloqueado?: boolean }
 
 async function linhas(projetoId: number, comApto: boolean): Promise<Linha[]> {
-  const r = await rows(pool, `SELECT a.id, a.numero, a.nome, a.denominacao_terra, lt.numero AS lote
-    FROM pa_associados a JOIN pa_lotes lt ON lt.id = a.lote_id
-    WHERE a.projeto_id = ? AND a.ativo = 1 ORDER BY CAST(lt.numero AS UNSIGNED), lt.numero`, [projetoId]);
+  // v3.211.2: LT = parcela do associado (lote de produção); pa_lotes.numero é o lote da VILA (vai em letra miúda)
+  const r = await rows(pool, `SELECT a.id, a.numero, a.nome, a.denominacao_terra, a.parcela, lt.numero AS vila
+    FROM pa_associados a LEFT JOIN pa_lotes lt ON lt.id = a.lote_id
+    WHERE a.projeto_id = ? AND a.ativo = 1 ORDER BY a.parcela IS NULL, CAST(a.parcela AS UNSIGNED), a.parcela, a.nome`, [projetoId]);
   // v3.211.1: lote bloqueado (associado que saiu dos serviços da Romatec) → linha tarjada em preto, sem assinatura
   const bloq = await associadosBloqueados(projetoId);
+  const lt = (v: unknown) => (v == null || String(v).trim() === '' ? '—' : String(v).trim().padStart(2, '0'));
   const out: Linha[] = [];
   for (const x of r) {
-    if (bloq.has(num(x.id))) { out.push({ lote: String(x.lote), numero: String(x.numero), nome: String(x.nome), terra: null, apto: null, bloqueado: true }); continue; }
+    if (bloq.has(num(x.id))) { out.push({ lote: lt(x.parcela), vila: x.vila ? String(x.vila) : null, numero: String(x.numero), nome: String(x.nome), terra: null, apto: null, bloqueado: true }); continue; }
     let apto: boolean | null = null;
     if (comApto) { const f = await financeiro(num(x.id)); apto = f.saldo <= 0.009 && f.marcos.pagos; }
-    out.push({ lote: String(x.lote), numero: String(x.numero), nome: String(x.nome), terra: (x.denominacao_terra as string) ?? null, apto });
+    out.push({ lote: lt(x.parcela), vila: x.vila ? String(x.vila) : null, numero: String(x.numero), nome: String(x.nome), terra: (x.denominacao_terra as string) ?? null, apto });
   }
   return out;
 }
@@ -59,7 +61,7 @@ export function htmlLista(p: { nome: string; codigo: string; municipio: string; 
   const tr = (l: Linha | null, i: number) => l && l.bloqueado
     ? `<tr class="bq"><td class="n">${i}</td><td class="lt">LT-${esc(l.lote)}</td><td class="nm" colspan="${o.apto ? 4 : 3}">FORA DOS SERVIÇOS DA ROMATEC</td></tr>`
     : l
-    ? `<tr><td class="n">${i}</td><td class="lt">LT-${esc(l.lote)}<small>${esc(l.numero)}</small></td><td class="nm"><b>${esc(l.nome)}</b>${l.terra ? `<small>${esc(l.terra)}</small>` : ''}</td>${o.apto ? `<td class="ap">${l.apto ? '<span class="ok">SIM</span>' : '<span class="nao">—</span>'}</td>` : ''}<td class="as"></td><td class="cx"><i></i></td></tr>`
+    ? `<tr><td class="n">${i}</td><td class="lt">LT-${esc(l.lote)}<small>${l.vila ? `vila ${esc(l.vila)}` : esc(l.numero)}</small></td><td class="nm"><b>${esc(l.nome)}</b>${l.terra ? `<small>${esc(l.terra)}</small>` : ''}</td>${o.apto ? `<td class="ap">${l.apto ? '<span class="ok">SIM</span>' : '<span class="nao">—</span>'}</td>` : ''}<td class="as"></td><td class="cx"><i></i></td></tr>`
     : `<tr><td class="n">${i}</td><td class="lt"></td><td class="nm"><small>Nome:</small></td>${o.apto ? '<td class="ap"></td>' : ''}<td class="as"></td><td class="cx"><i></i></td></tr>`;
   const paginas: string[] = [];
   for (let k = 0; k < todos.length; k += POR) {
