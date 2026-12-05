@@ -152,6 +152,11 @@
   .btn{border:0;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
   .btn-primary{background:var(--green);color:#fff}
   .btn-gold{background:var(--gold);color:var(--green)}
+  /* v3.217.0: associado FORA dos serviços da Romatec (lote bloqueado) — linha em preto em todas as abas */
+  tr.fora-srv > td{background:#1C1C18 !important;color:#F2F2F2 !important}
+  tr.fora-srv > td .muted, tr.fora-srv > td a{color:#BDBDB5 !important}
+  tr.fora-srv > td:first-child{box-shadow:inset 4px 0 0 #E5484D}
+  .fora-tag{display:block;width:fit-content;margin-top:3px;background:#E5484D;color:#fff;font-size:10px;font-weight:800;letter-spacing:.4px;padding:2px 6px;border-radius:4px;white-space:nowrap}
   /* v3.215.0: dossiê já impresso — linha inteira em verde */
   tr.ds-impresso > td{background:#E6F4EA}
   tr.ds-impresso > td:first-child{box-shadow:inset 4px 0 0 #1E7A3A}
@@ -754,6 +759,47 @@ async function boot(){
     if (qs.get('associado')) abrirAssociado(Number(qs.get('associado')));
   } catch (e){ $('#v-painel').innerHTML = `<div class="card empty">Erro ao carregar: ${esc(e.message)}</div>`; }
 }
+// v3.217.0: associados FORA dos serviços (lote bloqueado) — marcados em preto em qualquer lista/tabela do sistema.
+// Marca pela linha: código PASM do associado, nome completo ou o lote (LT-NN quando a linha fala de um lote só).
+S.fora = []; S.foraEm = 0; S.foraPid = null;
+async function carregarFora(forcar){
+  if (!S.pid) { S.fora = []; return; }
+  if (!forcar && S.foraPid === S.pid && Date.now() - S.foraEm < 60000) return;
+  try { S.fora = (await api(`/projetos/${S.pid}/fora-servico`)).fora || []; S.foraPid = S.pid; S.foraEm = Date.now(); } catch { /* sem acesso: não marca */ }
+  marcarForaServico();
+}
+const normNome = (t) => semAcentoFora(String(t || '')).replace(/\s+/g, ' ').trim().toUpperCase();
+function semAcentoFora(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function ehFora(txt){
+  if (!S.fora.length) return null;
+  const t = normNome(txt);
+  for (const f of S.fora) {
+    if (f.numero && new RegExp('(^|[^A-Z0-9])' + f.numero.replace(/[-]/g, '\\-') + '(?![0-9])').test(t)) return f;
+    if (f.nome && f.nome.length > 8 && t.includes(normNome(f.nome))) return f;
+  }
+  const lts = Array.from(new Set((t.match(/\bLT-?\s?0*(\d+)(?!\d)/g) || []).map((x) => String(Number(x.replace(/\D/g, ''))))));
+  if (lts.length === 1) return S.fora.find((f) => String(Number(f.lote)) === lts[0]) || null;
+  return null;
+}
+let foraAgendado = false;
+function marcarForaServico(){
+  if (foraAgendado) return; foraAgendado = true;
+  requestAnimationFrame(() => {
+    foraAgendado = false;
+    if (!S.fora.length) return;
+    document.querySelectorAll('.wrap tr:not(.fora-ok), .wrap option:not(.fora-ok), #drawer tr:not(.fora-ok)').forEach((el) => {
+      el.classList.add('fora-ok');
+      if (el.closest('thead')) return;
+      const f = ehFora(el.textContent);
+      if (!f) return;
+      if (el.tagName === 'OPTION') { el.textContent = '⛔ ' + el.textContent + ' — FORA DOS SERVIÇOS'; return; }
+      el.classList.add('fora-srv');
+      const td = el.querySelector('td'); if (td && !td.querySelector('.fora-tag')) { const tag = document.createElement('div'); tag.className = 'fora-tag'; tag.textContent = '⛔ FORA DOS SERVIÇOS DA ROMATEC'; tag.title = f.motivo || 'Lote bloqueado — associado fora dos serviços da Romatec'; td.appendChild(tag); }
+    });
+  });
+}
+new MutationObserver(() => marcarForaServico()).observe(document.body, { childList: true, subtree: true });
+
 function safeGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
 function safeSet(k, v){ try { localStorage.setItem(k, v); } catch { /* sem storage */ } }
 
@@ -778,6 +824,7 @@ window.addEventListener('popstate', () => {
 });
 function mostrar(aba){
   S.aba = aba;
+  carregarFora(); // v3.217.0
   setTimeout(atualizarVoltar, 0);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === aba));
   document.querySelectorAll('.wrap > section').forEach((s) => s.classList.toggle('hide', s.id !== 'v-' + aba));
@@ -3581,7 +3628,7 @@ const dossieEnviado = (l) => l.dossie === 'ENVIADO' || l.dossie === 'ENTREGUE';
 const COR_BLOQ = '#111111';
 const corLoteCampo = (d, l) => l.bloqueado ? COR_BLOQ : l.fechado ? (dossieEnviado(l) ? COR_DOSSIE_ENV : COR_MEDIDO) : faixaCampo(d, l).cor;
 const pagTxt = (l) => !l.pagamento ? 'sem associado' : !l.pagamento.parcelas ? 'sem parcelas' : l.pagamento.quitado ? '★ quitado' : `${l.pagamento.pct.toLocaleString('pt-BR')}% pago (${l.pagamento.pagas}/${l.pagamento.parcelas})`;
-const quitadosAMedir = (d) => d.lotes.filter((l) => !l.fechado && l.pagamento && l.pagamento.quitado);
+const quitadosAMedir = (d) => d.lotes.filter((l) => !l.fechado && !l.bloqueado && l.pagamento && l.pagamento.quitado); // v3.217.0: fora dos serviços não entra
 // ─── v3.169.0: locação dos marcos no mapa (aba Campo) ─
 let MAPA_CP = {};
 const CP = { lote: '', ponto: null };
@@ -3858,7 +3905,7 @@ async function rLocacao(box){
   const podeMarcar = S.eu.perfil !== 'DIRECAO_ASSOCIACAO' && pode('marcar_campo');
   const optLote = (l) => `<option value="${esc(l.lote)}" ${CP.lote === l.lote ? 'selected' : ''}>${l.prioridade ? '#' + l.prioridade + ' · ' : ''}${l.pagamento && l.pagamento.quitado ? '★ ' : ''}LT-${esc(l.lote)} · ${l.fechado ? '✅ MEDIDO' : `${l.marcados}/${l.exigidos.length} marcos · ${pagTxt(l)}`}${l.associado ? ' · ' + esc(l.associado.nome) : ''}</option>`;
   const grupo = (t, ls) => ls.length ? `<optgroup label="${esc(t)} (${ls.length})">${ls.map(optLote).join('')}</optgroup>` : '';
-  const qAM = quitadosAMedir(d), abertos = d.lotes.filter((l) => !l.fechado && !(l.pagamento && l.pagamento.quitado)), medidos = d.lotes.filter((l) => l.fechado);
+  const qAM = quitadosAMedir(d), abertos = d.lotes.filter((l) => !l.fechado && !l.bloqueado && !(l.pagamento && l.pagamento.quitado)), medidos = d.lotes.filter((l) => l.fechado);
   const contaFaixa = (id) => d.lotes.filter((l) => l.faixa === id);
   box.innerHTML = `${S.eu && S.eu.perfil === 'ADMIN' ? `<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px" class="muted">Funcionários de campo: cadastre, escolha o perfil e libere o que cada um pode fazer.</span><button class="btn btn-gold btn-sm" id="cpEquipe" style="flex:0 0 auto">👷 Equipe e permissões</button> <button class="btn btn-ghost btn-sm" id="cpColetora" style="flex:0 0 auto">📥 Coletora e caderneta</button></div>` : `<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px" class="muted">Arquivos para a coletora (CSV, TXT, DXF) e a caderneta de campo.</span><button class="btn btn-ghost btn-sm" id="cpColetora" style="flex:0 0 auto">📥 Coletora e caderneta</button></div>`}
     <div id="cpProg"></div>
@@ -4033,7 +4080,7 @@ function cartaoLoteCampo(d, l){
     let motivo = '';
     if (!lo.bloqueado) { motivo = prompt(`Bloquear o LT-${lo.lote}?\n\nO campo não vai conseguir marcar os vértices só dele, e ele não fecha como medido. Os marcos divididos com vizinhos continuam liberados.\n\n💰 FINANCEIRO: os boletos em aberto são CANCELADOS no Asaas, as parcelas e a taxa de marcos não pagas são canceladas e o associado sai do Extrato e da lista de devedores (desbloquear devolve as parcelas; os boletos você gera de novo).\n\nMotivo (opcional — aparece para a equipe):`, ''); if (motivo === null) return; }
     else if (!confirm(`Desbloquear o LT-${lo.lote}? Ele volta a poder ser medido e entra na agenda, e as parcelas canceladas no bloqueio voltam para o financeiro (os boletos precisam ser gerados de novo).`)) return;
-    try { const r = await api(`/projetos/${S.pid}/campo/lotes/${encodeURIComponent(lo.lote)}/bloqueio`, { json: { bloquear: !lo.bloqueado, motivo } }); const f = r.financeiro || {}; // v3.205.0
+    try { const r = await api(`/projetos/${S.pid}/campo/lotes/${encodeURIComponent(lo.lote)}/bloqueio`, { json: { bloquear: !lo.bloqueado, motivo } }); carregarFora(true); const f = r.financeiro || {}; // v3.205.0 · v3.217.0: atualiza a marcação
       toast(lo.bloqueado ? `LT-${lo.lote} desbloqueado 🔓${f.parcelas_restauradas ? ` · ${f.parcelas_restauradas} parcela(s) de volta no financeiro` : ''}` : `LT-${lo.lote} bloqueado 🔒${f.associado ? ` · ${f.boletos_cancelados || 0} boleto(s) e ${f.parcelas_canceladas || 0} parcela(s) cancelados` : ''}${f.erros && f.erros.length ? ' · ⚠️ ' + f.erros[0] : ''}`, !!(f.erros && f.erros.length)); S.painel = S.assoc = null; rLocacao($('#cpBox')); }
     catch (e){ toast(e.message, true); }
   };

@@ -57,6 +57,14 @@ export async function associadosBloqueados(projetoId: number): Promise<Set<numbe
   return new Set(r.map((x) => num(x.id)));
 }
 
+/** v3.217.0: quem está FORA dos serviços da Romatec (lote bloqueado) — a tela marca em preto em todas as abas. */
+export async function foraDosServicos(projetoId: number): Promise<Array<{ lote: string; associado_id: number | null; nome: string | null; numero: string | null; motivo: string | null }>> {
+  const r = await rows(pool, `SELECT p.codigo, p.bloqueio_motivo, a.id, a.nome, a.numero FROM pa_lotes_producao p
+      LEFT JOIN pa_associados a ON a.projeto_id = p.projeto_id AND (p.codigo = CONCAT('LT-', a.parcela) OR p.codigo = CONCAT('LT-', LPAD(a.parcela, 2, '0')))
+    WHERE p.projeto_id = ? AND p.bloqueado = 1 ORDER BY p.codigo`, [projetoId]).catch(() => []);
+  return r.map((x) => ({ lote: String(x.codigo).replace(/^LT-/i, ''), associado_id: x.id == null ? null : num(x.id), nome: (x.nome as string) ?? null, numero: (x.numero as string) ?? null, motivo: (x.bloqueio_motivo as string) ?? null }));
+}
+
 /** Boot: aplica a regra aos lotes que já estavam bloqueados antes da v3.205.0 (idempotente). */
 export async function aplicarBloqueiosExistentes(): Promise<number> {
   const bl = await rows(pool, 'SELECT projeto_id, codigo FROM pa_lotes_producao WHERE bloqueado = 1').catch(() => []);

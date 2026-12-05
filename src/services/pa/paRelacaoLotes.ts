@@ -9,7 +9,7 @@ import { buscarSubdivisao } from './paMapas';
 import { marcaArquivos } from './marcaProjeto';
 import { PaErro } from './erros';
 
-export interface LinhaRelacao { lote: string; area_ha: number | null; nome: string | null; cpf: string | null; numero: string | null; lote_vila: string | null }
+export interface LinhaRelacao { lote: string; area_ha: number | null; nome: string | null; cpf: string | null; numero: string | null; lote_vila: string | null; fora?: boolean }
 export interface Relacao { linhas: LinhaRelacao[]; semLote: Array<{ nome: string; numero: string; lote_vila: string | null }> }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
@@ -40,8 +40,8 @@ export function htmlRelacao(p: Projeto, r: Relacao, hoje: Date = new Date()): st
   const assoc = (p.associacao_nome || `Associação do ${p.nome}`).toUpperCase();
   const vinc = r.linhas.filter((l) => l.nome).length;
   const pend = r.linhas.length - vinc;
-  const linhas = r.linhas.map((l) => `<tr${l.nome ? '' : ' class="pd"'}><td class="c"><b>${esc(l.lote)}</b></td><td class="c">${ha(l.area_ha)}</td><td class="c"><b>${esc(l.lote_vila ?? '')}</b></td>
-    <td>${l.nome ? esc(l.nome) : '<b>A CONFIRMAR</b> — nome: ____________________________'}</td><td class="c">${l.nome ? esc(cpfMascarado(l.cpf)) : ''}</td>    <td class="c ck">(&nbsp;&nbsp;) Sim&nbsp; (&nbsp;&nbsp;) Não</td></tr>`).join('');
+  const linhas = r.linhas.map((l) => `<tr${l.fora ? ' class="fr"' : l.nome ? '' : ' class="pd"'}><td class="c"><b>${esc(l.lote)}</b></td><td class="c">${ha(l.area_ha)}</td><td class="c"><b>${esc(l.lote_vila ?? '')}</b></td>
+    <td>${l.fora ? '<span class="frt">FORA DOS SERVIÇOS DA ROMATEC</span> ' : ''}${l.nome ? esc(l.nome) : '<b>A CONFIRMAR</b> — nome: ____________________________'}</td><td class="c">${l.nome ? esc(cpfMascarado(l.cpf)) : ''}</td>    <td class="c ck">(&nbsp;&nbsp;) Sim&nbsp; (&nbsp;&nbsp;) Não</td></tr>`).join('');
   const semLote = r.semLote.length
     ? `<h3>Associados ativos sem lote definido na relação recebida</h3><table><thead><tr><th style="width:18mm">Lote vila</th><th>Associado(a)</th><th style="width:44mm">Lote de produção (diretoria)</th></tr></thead><tbody>
       ${r.semLote.map((a) => `<tr><td class="c">${esc(a.lote_vila ?? '')}</td><td>${esc(a.nome)}</td><td></td></tr>`).join('')}</tbody></table>` : '';
@@ -63,6 +63,7 @@ export function htmlRelacao(p: Projeto, r: Relacao, hoje: Date = new Date()): st
     th { background: #0C3320; color: #fff; padding: 1.5mm 1mm; border: .25mm solid #0C3320; font-size: 8pt; }
     td { border: .25mm solid #999; padding: 1.1mm 1.4mm; font-size: 8.4pt; }
     tr:nth-child(even) td { background: #f6f3ea; } tr.pd td { background: #fff3cd; }
+    tr.fr td { background: #1C1C18 !important; color: #fff; } .frt { background: #E5484D; color: #fff; font-size: 6.8pt; font-weight: 700; padding: .3mm 1mm; border-radius: .6mm; }
     td.c { text-align: center; } td.ck { white-space: nowrap; font-size: 7.8pt; }
     thead { display: table-header-group; } tr { page-break-inside: avoid; }
     .decl { page-break-inside: avoid; margin-top: 6mm; }
@@ -98,6 +99,10 @@ export async function pdfRelacaoLotes(projetoId: number, usuario: string | null)
     sub.parcelas.map((x) => ({ lote: x.lote, area_ha: x.perimetro.area_ha })).sort((a, b) => a.lote.localeCompare(b.lote, 'pt-BR', { numeric: true })),
     as.map((a) => ({ nome: String(a.nome), cpf: String(a.cpf ?? ''), numero: String(a.numero ?? ''), parcela: a.parcela == null ? null : String(a.parcela), lote_vila: a.lote_vila == null ? null : String(a.lote_vila) })),
   );
+  // v3.217.0: lote bloqueado (associado fora dos serviços da Romatec) sai tarjado em preto
+  const { foraDosServicos } = await import('./paBloqueioFinanceiro');
+  const fora = new Set((await foraDosServicos(projetoId)).map((f) => String(Number(f.lote))));
+  for (const l of r.linhas) if (fora.has(String(Number(l.lote)))) l.fora = true;
   const { htmlToPdf } = await import('../../pdf/htmlToPdf');
   const pdf = await htmlToPdf(htmlRelacao(p, r), {
     format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',

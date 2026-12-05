@@ -50,13 +50,13 @@ export function montarRelatorio(dia: string, lotes: LoteBoletim[], dossies: Map<
   const amanha = new Set(d1 ? plano[d1] : []);
   const em_medicao = lotes.filter((l) => !l.fechado && l.marcados > 0 && (doDia ? doDiaSet.has(l.lote) : !!l.pagamento?.quitado) && !amanha.has(l.lote)).sort((a, b) => numLote(a.lote, b.lote)).map((l) => ({ ...linha(l), marcados: l.marcados, exigidos: l.exigidos.length }));
   const dias = Object.keys(plano).filter((d) => d > dia).sort();
-  const vivo = (lt: string) => { const l = por.get(lt); return !!l && !l.fechado; };
+  const bloq = (l: LoteBoletim) => !!(l as { bloqueado?: boolean }).bloqueado; // v3.217.0: fora dos serviços sai da programação/previsão/quitados
+  const vivo = (lt: string) => { const l = por.get(lt); return !!l && !l.fechado && !bloq(l); };
   // programação do próximo dia: todos os lotes do dia (o grupo precisa saber quem será medido)
   const proximo = d1 ? { dia: d1, itens: plano[d1].filter(vivo).map((lt) => { const l = por.get(lt)!; return { ...linha(l), continua: l.marcados > 0 && (doDia ? doDiaSet.has(lt) : true) ? `continua — ${l.marcados}/${l.exigidos.length} marcos` : null }; }) } : null;
   // previsão: nominal só para QUITADOS (quem tem parcela em aberto aparece só na contagem — LGPD/constrangimento)
   const previsao = dias.map((d) => ({ dia: d, itens: plano[d].filter(vivo).map((lt) => por.get(lt)!).filter((l) => l.pagamento?.quitado).map(linha) })).filter((p) => p.itens.length);
-  const quitados = lotes.filter((l) => !l.fechado && l.pagamento?.quitado);
-  const bloq = (l: LoteBoletim) => !!(l as { bloqueado?: boolean }).bloqueado;
+  const quitados = lotes.filter((l) => !l.fechado && !bloq(l) && l.pagamento?.quitado);
   const abertos = lotes.filter((l) => !l.fechado && l.associado && !l.pagamento?.quitado && !bloq(l));
   const atraso = abertos.filter((l) => (l.pagamento?.atrasadas ?? 0) > 0);
   const diaDe = (f: (l: LoteBoletim) => boolean) => dias.find((d) => plano[d].some((lt) => { const l = por.get(lt); return !!l && !l.fechado && f(l); })) ?? null;
