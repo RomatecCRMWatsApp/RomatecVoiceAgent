@@ -79,7 +79,7 @@ body.sol .barraMapa { background: #fff; }
 .titulo small { display: block; color: var(--leve); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .redondo { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--borda); background: var(--sup); color: var(--texto); font-size: 20px; font-weight: 700; display: grid; place-items: center; }
 .redondo.grande { width: 50px; height: 50px; font-size: 24px; box-shadow: var(--sombra); }
-.botoesMapa { position: absolute; z-index: 800; right: 10px; bottom: calc(var(--base) + 210px); display: flex; flex-direction: column; gap: 10px; }
+.botoesMapa { position: absolute; z-index: 800; right: 10px; bottom: calc(var(--base) + 250px); display: flex; flex-direction: column; gap: 10px; }
 
 .painel { position: absolute; z-index: 800; left: 8px; right: 8px; bottom: calc(var(--base) + 8px); background: var(--sup); border: 1px solid var(--borda); border-radius: 16px; padding: 10px; box-shadow: var(--sombra); }
 .status { border-radius: 11px; padding: 10px 12px; margin-bottom: 8px; }
@@ -106,4 +106,4 @@ body.sol .barraMapa { background: #fff; }
 .leaflet-tooltip.semCaixa { background: none; border: 0; box-shadow: none; padding: 0; }
 .leaflet-tooltip.semCaixa::before { display: none; }
 .leaflet-control-attribution { font-size: 9px; }
-.leaflet-bottom.leaflet-right { bottom: calc(var(--base) + 196px); }
+.leaflet-bottom.leaflet-right { bottom: calc(var(--base) + 236px); }
