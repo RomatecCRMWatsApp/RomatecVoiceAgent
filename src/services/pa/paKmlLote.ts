@@ -132,10 +132,11 @@ export function textoKml(nome: string, lote: string, link?: string | null): stri
     '1️⃣ Instale o aplicativo gratuito *Organic Maps*:',
     `• Android: ${LINK_ORGANIC_ANDROID}`,
     `• iPhone: ${LINK_ORGANIC_IPHONE}`,
-    '2️⃣ Ainda com internet, abra o Organic Maps e baixe o mapa da região (Maranhão).',
+    '2️⃣ Ainda com internet, abra o Organic Maps e baixe o mapa do *Maranhão* (sem isso o mapa fica preto).',
     '3️⃣ Toque no arquivo *.kml* que vem a seguir e escolha *abrir com Organic Maps*.',
     '4️⃣ O *contorno do seu lote* e os *marcos* aparecem no mapa. Com o GPS ligado, você caminha pelo perímetro e confere as divisas, mesmo sem sinal.',
-    ...(link ? ['', `📍 *Atalho:* com o Organic Maps instalado, toque aqui para abrir o mapa já no seu lote: ${link}`] : []),
+    // v3.212.1: o link ge0 do Organic Maps só carrega um ponto — deixar claro que a divisa vem no .kml
+    ...(link ? ['', `📍 *Atalho:* este link marca só o *ponto do meio* do lote (a divisa vem no arquivo .kml): ${link}`] : []),
     '',
     '_Romatec Consultoria Total_',
   ].join('\n');

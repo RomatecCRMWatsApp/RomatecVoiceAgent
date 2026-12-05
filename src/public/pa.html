@@ -4151,7 +4151,8 @@ async function rDossiesTela(silencioso){
     const l = $('#kmlSel').value; if (!l) return toast('Escolha o lote', true);
     try {
       const { link } = await api(`/projetos/${S.pid}/dossies/${encodeURIComponent(l)}/organic`);
-      const texto = `📍 Mapa do LT-${l} no Organic Maps (abre direto no lote): ${link}`;
+      // v3.212.1: o link do Organic Maps só leva UM ponto (centro do lote); a divisa vem no arquivo .kml
+      const texto = `📍 Centro do LT-${l} no Organic Maps: ${link}\n\n⚠️ Esse link marca só o ponto do meio do lote. Para ver a *divisa (poligonal) e os marcos*, toque no arquivo *.kml* do lote e escolha *abrir com Organic Maps*.\nSe o mapa ficar preto, baixe antes o mapa do *Maranhão* dentro do Organic Maps (precisa de internet só uma vez).`;
       if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e){ if (e && e.name === 'AbortError') return; } }
       await copiar(texto);
     } catch (e){ toast(e.message, true); }
