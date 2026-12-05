@@ -4100,7 +4100,7 @@ async function rDossiesTela(silencioso){
         <button class="btn btn-gold btn-sm" id="lpPdf" style="margin-top:8px">📋 Gerar lista de presença (PDF)</button></details>
       ${(() => { const n = ds.filter((d) => (d.status === 'ENVIADO' || d.status === 'ENTREGUE') && !d.kml_enviado_em && d.whatsapp_valido).length; return admin && n ? `<div class="cp-aviso p" style="margin-top:8px">🗺️ <b>${n} associado(s)</b> já receberam o dossiê mas ainda <b>não receberam o KML</b> do lote (Organic Maps). <button class="btn btn-gold btn-sm" id="dsKmlTodos" style="margin-left:6px">📲 Enviar o KML para eles</button></div>` : ''; })()}
       <div id="kmlBox" class="cp-aviso" style="margin-top:8px;background:#EEF4F8;border-color:#3D7FC1">🗺️ <b>KML de qualquer lote</b> (Organic Maps / Google Earth) — baixe antes do dossiê para enviar a quem precisar.
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><select id="kmlSel" style="flex:1 1 220px;min-width:180px"><option value="">Carregando os lotes…</option></select><button class="btn btn-primary btn-sm" id="kmlUm" style="flex:0 0 auto">⬇️ Baixar KML do lote</button><button class="btn btn-gold btn-sm" id="kmlZip" style="flex:0 0 auto">📦 Todos os lotes (ZIP)</button></div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><select id="kmlSel" style="flex:1 1 220px;min-width:180px"><option value="">Carregando os lotes…</option></select><button class="btn btn-primary btn-sm" id="kmlUm" style="flex:0 0 auto">⬇️ Baixar KML do lote</button><button class="btn btn-ghost btn-sm" id="kmlLink" style="flex:0 0 auto" title="Link que abre o Organic Maps já no lote — cole no WhatsApp">📍 Link Organic Maps</button><button class="btn btn-gold btn-sm" id="kmlZip" style="flex:0 0 auto">📦 Todos os lotes (ZIP)</button></div></div>
       ${(() => { // v3.198.2: protocolo um por um — seletor na ordem em que o dossiê foi enviado (finalizado → pago → enviado)
         const eleg = ds.filter((d) => d.status === 'ENVIADO' || d.status === 'ENTREGUE').sort((x, y) => String(x.enviado_em || '9').localeCompare(String(y.enviado_em || '9')) || x.lote.localeCompare(y.lote, 'pt-BR', { numeric: true }));
         if (!admin || !eleg.length) return '';
@@ -4146,6 +4146,16 @@ async function rDossiesTela(silencioso){
     sel.innerHTML = r.lotes.length ? r.lotes.map((l) => `<option value="${esc(l.lote)}">LT-${esc(l.lote)}${l.associado ? ' — ' + esc(l.associado) : ' — sem associado'}${l.lote_vila ? ' (vila ' + esc(l.lote_vila) + ')' : ''}</option>`).join('') : '<option value="">Nenhum lote na subdivisão</option>';
   }).catch((e) => { const sel = $('#kmlSel'); if (sel) sel.innerHTML = `<option value="">${esc(e.message)}</option>`; });
   if ($('#kmlUm')) $('#kmlUm').onclick = () => { const l = $('#kmlSel').value; if (!l) return toast('Escolha o lote', true); baixarArquivo(`/api/pa/projetos/${S.pid}/dossies/${encodeURIComponent(l)}/lote.kml`, `LT-${l}.kml`); };
+  // v3.212.0: link do Organic Maps no lote → compartilhar (WhatsApp) ou copiar
+  if ($('#kmlLink')) $('#kmlLink').onclick = async () => {
+    const l = $('#kmlSel').value; if (!l) return toast('Escolha o lote', true);
+    try {
+      const { link } = await api(`/projetos/${S.pid}/dossies/${encodeURIComponent(l)}/organic`);
+      const texto = `📍 Mapa do LT-${l} no Organic Maps (abre direto no lote): ${link}`;
+      if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e){ if (e && e.name === 'AbortError') return; } }
+      await copiar(texto);
+    } catch (e){ toast(e.message, true); }
+  };
   if ($('#kmlZip')) $('#kmlZip').onclick = () => { baixarArquivo(`/api/pa/projetos/${S.pid}/dossies/kml/todos.zip`, 'KML-todos-os-lotes.zip'); };
   v.querySelectorAll('[data-dskml]').forEach((b) => b.onclick = () => { baixarArquivo(`/api/pa/projetos/${S.pid}/dossies/${encodeURIComponent(b.dataset.dskml)}/lote.kml`, `LT-${b.dataset.dskml}.kml`); });
   v.querySelectorAll('[data-dskmlenv]').forEach((b) => b.onclick = async () => {

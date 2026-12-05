@@ -23,3 +23,17 @@ describe('KML do lote', () => {
     expect(t).toMatch(/Organic Maps/);
   });
 });
+
+describe('v3.212.0 — link do Organic Maps (ge0)', () => {
+  it('bate com o vetor de teste do próprio app (0,0, zoom 19)', async () => {
+    const { linkOrganicMaps } = await import('./paKmlLote');
+    expect(linkOrganicMaps(0, 0, 'Name', 19)).toBe('https://omaps.app/8wAAAAAAAA/Name');
+  });
+  it('lote no Maranhão: 10 caracteres de código, nome com _ e texto do KML com o atalho', async () => {
+    const { linkOrganicMaps, textoKml } = await import('./paKmlLote');
+    const l = linkOrganicMaps(-4.93, -47.5, 'LT-31 Maria');
+    expect(l).toMatch(/^https:\/\/omaps\.app\/[A-Za-z0-9_-]{10}\/LT-31_Maria$/);
+    expect(textoKml('MARIA', '31', l)).toContain(l);
+    expect(textoKml('MARIA', '31')).not.toContain('omaps.app');
+  });
+});

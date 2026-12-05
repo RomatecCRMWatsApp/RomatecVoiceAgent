@@ -657,6 +657,14 @@ router.get('/projetos/:id/dossies/:lote/lote.kml', h(async (req, res) => {
   res.setHeader('Content-Type', 'application/vnd.google-earth.kml+xml; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="${k.nome}"`); res.end(k.kml);
   return undefined;
 }));
+// v3.212.0: link do Organic Maps que abre o app já no lote (para mandar no WhatsApp)
+router.get('/projetos/:id/dossies/:lote/organic', h(async (req) => {
+  exigirEscrita(req);
+  const lote = String(req.params.lote).slice(0, 10);
+  const k = await kmlLote.kmlLote(id(req.params.id), lote);
+  if (!k.link) throw new PaErro('SEM_COORDENADAS', `LT-${lote} sem coordenadas para o link`, 404);
+  return { lote, link: k.link };
+}));
 // v3.197.0: KML de qualquer lote da subdivisão (antes do dossiê) — lista e ZIP com todos
 router.get('/projetos/:id/dossies/kml/lotes', h(async (req) => ({ lotes: await kmlLote.lotesKml(id(req.params.id)) })));
 router.get('/projetos/:id/dossies/kml/todos.zip', h(async (req, res) => {

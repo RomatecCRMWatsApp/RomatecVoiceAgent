@@ -17,6 +17,32 @@ const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 const slug = (s: string) => s.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 export interface VerticeKml { nome: string; lat: number; lon: number }
+
+// v3.212.0: link curto do Organic Maps (formato ge0 do próprio app: https://omaps.app/<zoom+coord>/<nome>) —
+// um toque no WhatsApp abre o app já no lote, sem precisar abrir o arquivo .kml.
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+export function linkOrganicMaps(lat: number, lon: number, nome: string, zoom = 17): string {
+  const MAX = 2 ** 30 - 1;
+  const z = zoom <= 4 ? 0 : zoom >= 19.75 ? 63 : Math.floor((zoom - 4) * 4);
+  const latX = ((lat + 90) / 180) * MAX;
+  const latI = latX < 0 ? 0 : latX > MAX ? MAX : Math.floor(latX + 0.5);
+  let lo = lon; while (lo >= 180) lo -= 360; while (lo < -180) lo += 360;
+  const lonX = ((lo + 180) / 360) * (MAX + 1) + 0.5;
+  const lonI = lonX <= 0 || lonX >= MAX + 1 ? 0 : Math.floor(lonX);
+  let cod = B64[z];
+  for (let i = 0, sh = 27; i < 9; i++, sh -= 3) {
+    const a = Math.floor(latI / 2 ** sh) & 7; const b = Math.floor(lonI / 2 ** sh) & 7;
+    cod += B64[((a >> 2) & 1) << 5 | ((b >> 2) & 1) << 4 | ((a >> 1) & 1) << 3 | ((b >> 1) & 1) << 2 | (a & 1) << 1 | (b & 1)];
+  }
+  const n = encodeURIComponent(String(nome).trim().replace(/_/g, ' ').replace(/\s+/g, '_')).replace(/%5F/gi, '_');
+  return `https://omaps.app/${cod}${n ? '/' + n : ''}`;
+}
+/** Centro do lote (média dos vértices — basta para abrir o mapa no lugar certo). */
+export function centroVertices(vs: Array<{ lat: number; lon: number }>): { lat: number; lon: number } | null {
+  const ok = vs.filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lon));
+  if (!ok.length) return null;
+  return { lat: ok.reduce((s, v) => s + v.lat, 0) / ok.length, lon: ok.reduce((s, v) => s + v.lon, 0) / ok.length };
+}
 /** KML do lote (pura — testável). */
 export function kmlDoLote(o: { lote: string; titulo: string; descricao: string; vertices: VerticeKml[] }): string {
   const c = (v: VerticeKml) => `${v.lon.toFixed(8)},${v.lat.toFixed(8)},0`;
@@ -42,7 +68,7 @@ async function contexto(projetoId: number): Promise<Contexto> {
   const muns = await municipiosDosLotesMapa(projetoId).catch(() => null); // v3.207.0
   return { p, sub, ben, marcos: (d?.pontos ?? []).filter((x) => x.origem === 'LOTE'), muns };
 }
-function kmlDoContexto(c: Contexto, lote: string): { kml: string; nome: string } {
+function kmlDoContexto(c: Contexto, lote: string): { kml: string; nome: string; link: string | null } {
   const { p, sub, marcos } = c;
   const pc = sub?.parcelas.find((x) => x.lote === lote);
   if (!pc) throw new PaErro('LOTE_NAO_ENCONTRADO', `LT-${lote} não está na subdivisão`, 404);
@@ -57,9 +83,11 @@ function kmlDoContexto(c: Contexto, lote: string): { kml: string; nome: string }
   const titulo = `LT-${lote}${ben ? ` — ${ben.nome}` : ''}`;
   const ml = c.muns?.[chaveLote(lote)];
   const descricao = `${p.nome} · ${ml ? ml.nome : `${p.municipio}/${p.uf}`}${ml?.cep ? ` · CEP ${ml.cep}` : ''} · ${area} ha · ${vertices.length} vértices${ben?.denominacao ? ` · ${ben.denominacao}` : ''} · SIRGAS 2000 · Romatec Consultoria Total`;
-  return { kml: kmlDoLote({ lote, titulo, descricao, vertices }), nome: `LT-${lote}${ben ? '_' + slug(ben.nome) : ''}_${slug(p.nome.replace(/Projeto de Assentamento/i, 'PA')).replace(/^Pa_/, 'PA_')}.kml` };
+  const cv = centroVertices(vertices);
+  const link = cv ? linkOrganicMaps(cv.lat, cv.lon, `LT-${lote}${ben ? ' ' + ben.nome.split(/\s+/)[0] : ''}`) : null;
+  return { link, kml: kmlDoLote({ lote, titulo, descricao, vertices }), nome: `LT-${lote}${ben ? '_' + slug(ben.nome) : ''}_${slug(p.nome.replace(/Projeto de Assentamento/i, 'PA')).replace(/^Pa_/, 'PA_')}.kml` };
 }
-export async function kmlLote(projetoId: number, lote: string): Promise<{ kml: string; nome: string }> {
+export async function kmlLote(projetoId: number, lote: string): Promise<{ kml: string; nome: string; link: string | null }> {
   return kmlDoContexto(await contexto(projetoId), lote);
 }
 
@@ -95,7 +123,7 @@ export async function nomeZipKml(projetoId: number): Promise<string> {
 
 export const LINK_ORGANIC_ANDROID = 'https://play.google.com/store/apps/details?id=app.organicmaps';
 export const LINK_ORGANIC_IPHONE = 'https://apps.apple.com/app/id1567437057';
-export function textoKml(nome: string, lote: string): string {
+export function textoKml(nome: string, lote: string, link?: string | null): string {
   const p0 = nome.trim().split(/\s+/)[0] ?? '';
   const primeiro = p0.charAt(0).toUpperCase() + p0.slice(1).toLowerCase();
   return [
@@ -107,6 +135,7 @@ export function textoKml(nome: string, lote: string): string {
     '2️⃣ Ainda com internet, abra o Organic Maps e baixe o mapa da região (Maranhão).',
     '3️⃣ Toque no arquivo *.kml* que vem a seguir e escolha *abrir com Organic Maps*.',
     '4️⃣ O *contorno do seu lote* e os *marcos* aparecem no mapa. Com o GPS ligado, você caminha pelo perímetro e confere as divisas, mesmo sem sinal.',
+    ...(link ? ['', `📍 *Atalho:* com o Organic Maps instalado, toque aqui para abrir o mapa já no seu lote: ${link}`] : []),
     '',
     '_Romatec Consultoria Total_',
   ].join('\n');
@@ -114,9 +143,9 @@ export function textoKml(nome: string, lote: string): string {
 
 /** Envia o KML ao associado (texto + arquivo) e marca no dossiê. */
 export async function enviarKmlLote(projetoId: number, lote: string, numero: string, nome: string, usuario: string | null) {
-  const { kml, nome: arq } = await kmlLote(projetoId, lote);
+  const { kml, nome: arq, link } = await kmlLote(projetoId, lote);
   const wa = await import('./paWhatsapp');
-  await wa.enviarDocumentoNumero(numero, Buffer.from(kml, 'utf8'), arq, textoKml(nome, lote));
+  await wa.enviarDocumentoNumero(numero, Buffer.from(kml, 'utf8'), arq, textoKml(nome, lote, link));
   await exec(pool, 'UPDATE pa_dossies SET kml_enviado_em = NOW() WHERE projeto_id = ? AND lote = ?', [projetoId, lote]).catch(() => undefined);
   await registrarEvento(pool, { projeto_id: projetoId, associado_id: null, usuario, tipo: 'DOSSIE_KML_ENVIADO', dados: { lote, arquivo: arq } });
   return { lote, arquivo: arq };
