@@ -4121,8 +4121,9 @@ async function rDossiesTela(silencioso){
         <button class="btn btn-sm ${!f ? 'btn-primary' : 'btn-ghost'}" data-dsf="">Todos (${ds.length})</button>
         ${Object.entries(ST_DOSSIE).map(([k, [, t]]) => `<button class="btn btn-sm ${f === k ? 'btn-primary' : 'btn-ghost'}" data-dsf="${k}">${t} (${n(k)})</button>`).join('')}
       </div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center"><input id="dsBusca" type="search" inputmode="search" autocomplete="off" placeholder="🔎 Buscar: nº do lote (ex.: 43) ou nome do associado" value="${esc(S.dossieBusca || '')}" style="flex:1 1 260px;min-width:200px;font-size:16px"><button class="btn btn-ghost btn-sm" id="dsBuscaLimpar" style="flex:0 0 auto">✕ Limpar</button><span class="muted" id="dsBuscaInfo"></span></div>
     <div class="card">${lista.length ? `<div class="tbl"><table><thead><tr><th>Lote</th><th>Associado</th><th>Medido</th><th class="right">Em aberto</th><th>Situação</th><th></th></tr></thead><tbody>
-      ${lista.map((d) => `<tr><td><b>LT-${esc(d.lote)}</b><div class="muted">vila ${esc(d.lote_vila)}</div>${d.municipio ? `<div class="muted" style="${/^Itinga/i.test(d.municipio) ? 'color:#A05A00;font-weight:700' : ''}" title="Município pelo mapa de divisa${d.municipio_dividido ? ' — lote cortado pela divisa (maior área)' : ''}">📍 ${esc(d.municipio.replace(/\/MA$/, ''))}${d.municipio_cep ? ' · ' + esc(d.municipio_cep) : ''}${d.municipio_dividido ? ' ✂️' : ''}</div>` : ''}</td><td>${esc(d.nome)}<div class="muted">${esc(d.numero)}${d.denominacao ? ' · ' + esc(d.denominacao) : ''}</div></td>
+      ${lista.map((d) => `<tr data-dslote="${esc(String(d.lote))}" data-dstxt="${esc(semAcento([d.nome, d.denominacao, d.numero, 'vila ' + (d.lote_vila || '')].join(' ')))}"><td><b>LT-${esc(d.lote)}</b><div class="muted">vila ${esc(d.lote_vila)}</div>${d.municipio ? `<div class="muted" style="${/^Itinga/i.test(d.municipio) ? 'color:#A05A00;font-weight:700' : ''}" title="Município pelo mapa de divisa${d.municipio_dividido ? ' — lote cortado pela divisa (maior área)' : ''}">📍 ${esc(d.municipio.replace(/\/MA$/, ''))}${d.municipio_cep ? ' · ' + esc(d.municipio_cep) : ''}${d.municipio_dividido ? ' ✂️' : ''}</div>` : ''}</td><td>${esc(d.nome)}<div class="muted">${esc(d.numero)}${d.denominacao ? ' · ' + esc(d.denominacao) : ''}</div></td>
         <td class="nowrap">${d.medido_em ? hb(d.medido_em) + `<div class="muted">${esc(d.medidor || '')}</div>` : '—'}</td>
         <td class="right nowrap">${d.saldo > 0.009 ? brl(d.saldo) : chip('QUITADO')}<div class="muted">${d.marcos_pagos ? ICO_MARCO + ' marcos pagos' : d.marcos_lancados ? ICO_MARCO + ' marcos em aberto' : ICO_MARCO + ' marcos não lançados'}</div></td>
         <td>${chip(ST_DOSSIE[d.status][0], ST_DOSSIE[d.status][1])}${d.pendencia && d.status === 'AGUARDANDO_PAGAMENTO' ? `<div class="muted" style="color:var(--red)">🔒 ${esc(d.pendencia)}</div>` : ''}${d.status === 'PRONTO' && d.revisao_enviada_em ? `<div class="muted">📋 PDF enviado para você revisar ${hb(d.revisao_enviada_em)}</div>` : ''}${d.enviado_em ? `<div class="muted">enviado ${hb(d.enviado_em)}</div>` : ''}
@@ -4143,6 +4144,22 @@ async function rDossiesTela(silencioso){
     <div class="card" id="capasBox"><div class="muted">Carregando capas…</div></div>`;
   rCapasDossie();
   v.querySelectorAll('[data-dsf]').forEach((b) => b.onclick = () => { S.dossieFiltro = b.dataset.dsf; rDossies(); });
+  // v3.214.0: busca do dossiê por nº do lote ou nome — filtra a lista na hora, sem recarregar (e continua valendo depois de cada ação)
+  const filtrarDossies = () => {
+    const q = String($('#dsBusca').value || '').trim(); S.dossieBusca = q;
+    const qn = semAcento(q).replace(/^lt[\s-]*/, '');
+    const num = /^\d+$/.test(qn) ? String(Number(qn)) : null;
+    let vis = 0;
+    v.querySelectorAll('tr[data-dslote]').forEach((tr) => {
+      const ok = !q || (num !== null ? String(Number(String(tr.dataset.dslote).replace(/\D/g, '')) || tr.dataset.dslote) === num : tr.dataset.dstxt.includes(qn));
+      tr.style.display = ok ? '' : 'none'; if (ok) vis++;
+    });
+    $('#dsBuscaInfo').textContent = q ? (vis ? `${vis} encontrado(s)` : (S.dossieFiltro ? 'nenhum nesta situação — toque em Todos' : 'nenhum dossiê com essa busca')) : '';
+  };
+  $('#dsBusca').oninput = filtrarDossies;
+  $('#dsBusca').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#dsBusca').blur(); const tr = Array.from(v.querySelectorAll('tr[data-dslote]')).find((x) => x.style.display !== 'none'); if (tr) tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+  $('#dsBuscaLimpar').onclick = () => { $('#dsBusca').value = ''; filtrarDossies(); $('#dsBusca').focus(); };
+  if (S.dossieBusca) filtrarDossies();
   v.querySelectorAll('[data-dsver]').forEach((b) => b.onclick = () => abrirPdf(`/projetos/${S.pid}/dossies/${encodeURIComponent(b.dataset.dsver)}.pdf`));
   // v3.193.0: KML do lote (Organic Maps, sem internet)
   // v3.197.0: KML de qualquer lote da subdivisão + ZIP com todos
