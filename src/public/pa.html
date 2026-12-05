@@ -3674,7 +3674,8 @@ function textosConvocacao(lotes, dia, tecnico, hora, fone, pa){
 }
 function convocacaoDia(lotes, dia){
   const box = $('#pgConvBox'); if (!box) return;
-  if (!lotes.length) { toast('Nenhum lote na programação deste dia', true); return; }
+  // v3.213.1: sem lote no dia (reunião, aviso geral) → abre a caixa de texto livre em vez de travar
+  if (!lotes.length) { toast('Sem lote no dia — abrindo o áudio de aviso com texto livre'); avisoLivre(); return; }
   let tec = ''; try { tec = localStorage.getItem('pgTecnico') || ''; } catch { /* ok */ }
   const pa = (((S.projetos || []).find((p) => p.id === S.pid) || {}).nome || 'PA Salete Moreno').replace(/^Projeto de Assentamento/i, 'PA');
   box.innerHTML = `<div class="card" style="margin-top:10px;border-left:5px solid var(--gold)"><b>📢 Convocação — ${lotes.length} lote(s) de ${dbr(dia)}</b>
