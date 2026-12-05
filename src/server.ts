@@ -262,6 +262,7 @@ app.use('/api/gestao-obra/inventario', inventarioObraRouter); // v3.97.0 — Inv
 app.use('/api/diarios-obra', diarioObraRouter); // v3.125.0 — Diário de Obra (visitas técnicas)
 app.use('/api/prontuarios', prontuarioRouter); // v3.126.0 — Prontuário do Escritório (Multi-Serviços)
 app.use('/api/zayra/arbitragem', arbitragemRouter); // v3.129.0 — ZAYRA: divisão de capital (Dutching/Arbitragem)
+app.use('/api/romatecmap', express.json({ limit: '20kb' }), require('./routes/romatecMap').default); // v3.213.0 — app RomatecMap (associado)
 app.use('/api/pa', paRouter); // v3.142.0 — Gestão de PA / Loteamentos
 app.use('/webhook/asaas-pa', paWebhookAsaasRouter); // v3.143.0 — público, autenticado por asaas-access-token
 app.use('/pa/boleto', paBoletoPublicoRouter); // v3.144.0 — público por token aleatório (boleto do próprio associado)
