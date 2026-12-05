@@ -426,6 +426,18 @@ app.get('/sw.js', (_req: Request, res: Response) => {
   }
 });
 
+// v3.211.1: pdf.js (já vem com o pdf-parse) para o visualizador de PDF dentro do app — no iPhone (app na tela
+// inicial) o PDF aberto em nova janela não tinha botão de voltar/fechar e a tela ficava branca.
+try {
+  const dirPdfjs = path.dirname(require.resolve('pdfjs-dist/legacy/build/pdf.min.mjs'));
+  app.use('/vendor/pdfjs', express.static(dirPdfjs, {
+    setHeaders: (res, f) => {
+      if (f.endsWith('.mjs')) res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    },
+  }));
+} catch (e) { console.warn('[pdfjs] não encontrado:', (e as Error).message); }
+
 // Static files com Cache-Control inteligente:
 // HTML/SW/manifest = no-cache (browser revalida a cada request com ETag)
 // Imagens/outros = 1h (suficiente — ETag também garante consistência)

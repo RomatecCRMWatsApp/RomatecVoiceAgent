@@ -545,13 +545,37 @@ async function baixar(path, nome){
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 // v3.144.0: boleto com layout Romatec — abre o link público (o mesmo que vai no WhatsApp).
+// v3.211.1: PDF abre DENTRO do sistema (visualizador com ✕ Fechar). No iPhone (app na tela inicial) o PDF em
+// nova janela ficava sem voltar/fechar, a tela branca, e ao voltar a página recarregava e perdia o que estava aberto.
+function verPdf(url, nome){
+  let u = String(url || '');
+  try { const x = new URL(u, location.href); if (x.protocol !== 'blob:' && x.origin !== location.origin) u = x.pathname + x.search; } catch { /* relativo */ }
+  document.getElementById('pdfVer')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'pdfVer';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#2b2b2b';
+  const f = document.createElement('iframe');
+  f.title = 'PDF'; f.style.cssText = 'width:100%;height:100%;border:0;display:block';
+  f.src = `/pdf.html?src=${encodeURIComponent(u)}${nome ? '&nome=' + encodeURIComponent(nome) : ''}`;
+  ov.appendChild(f);
+  document.body.appendChild(ov);
+  document.documentElement.style.overflow = 'hidden';
+  try { history.pushState(Object.assign({}, history.state, { pdfVer: 1 }), ''); } catch { /* ok */ }
+}
+function fecharPdf(viaHistorico){
+  const ov = document.getElementById('pdfVer'); if (!ov) return;
+  ov.remove(); document.documentElement.style.overflow = '';
+  if (!viaHistorico && history.state && history.state.pdfVer) { try { history.back(); } catch { /* ok */ } }
+}
+window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data && ev.data.zayraPdf === 'fechar') fecharPdf(false); });
+// gesto de voltar do celular fecha o PDF em vez de sair da tela
+window.addEventListener('popstate', () => { if (document.getElementById('pdfVer')) fecharPdf(true); });
 async function abrirBoletoRomatec(btn){
-  const janela = window.open('about:blank', '_blank');
   try {
     let url = btn.dataset.url;
     if (!url) { url = (await api(`/boletos/${btn.dataset.romatec}/link`, { method: 'POST' })).url_romatec; btn.dataset.url = url; }
-    if (janela) janela.location.href = url; else window.open(url, '_blank');
-  } catch (e){ if (janela) janela.close(); toast(e.message, true); }
+    verPdf(url);
+  } catch (e){ toast(e.message, true); }
 }
 // v3.144.4: foto 3x4 (documento FOTO_3X4 mais recente com arquivo) — leitura auditada no servidor.
 async function carregarFoto(docs){
@@ -577,8 +601,9 @@ async function copiar(txt){
 async function abrirDoc(id){
   try {
     const r = await api('/documentos/' + id);
-    const url = URL.createObjectURL(await r.blob());
-    window.open(url, '_blank');
+    const b = await r.blob();
+    const url = URL.createObjectURL(b);
+    if (b.type === 'application/pdf') verPdf(url); else window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 120000);
   } catch (e){ toast(e.message, true); }
 }
@@ -1398,19 +1423,7 @@ async function compartilharPdf(caminho, bt){
   }
 }
 async function abrirPdf(caminho){
-  const url = '/api/pa' + caminho;
-  const janela = window.open(url, '_blank');
-  if (janela) return;
-  // bloqueador de pop-up: baixa com o nome certo
-  try {
-    const r = await api(caminho);
-    const cd = r.headers.get('content-disposition') || '';
-    const m = /filename="?([^";]+)"?/i.exec(cd);
-    const blob = await r.blob();
-    const u = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = u; a.download = m ? m[1] : 'documento.pdf'; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 60000);
-  } catch (e){ toast(e.message, true); }
+  verPdf('/api/pa' + caminho); // v3.211.1: visualizador dentro do sistema
 }
 
 async function rMemorialVila(){
@@ -1995,14 +2008,14 @@ function previaCarteirinha(ids){
 }
 async function gerarPdfCarteirinhas(ids, n){
   if (n > 1 && !confirm(`Gerar o PDF com ${n} carteirinha(s)? Pode levar alguns segundos.`)) return;
-  const janela = window.open('about:blank', '_blank');
+  const janela = null; // v3.211.1: abre no visualizador (verPdf)
   toast('Gerando PDF…');
   try {
     const r = await fetch(`/api/pa/projetos/${S.pid}/carteirinhas.pdf${ids ? '?ids=' + ids.join(',') : ''}`, { credentials: 'include' });
     if (r.status === 401){ location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return; }
     if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).erro || m; } catch { /* ok */ } throw new Error(m); }
     const url = URL.createObjectURL(await r.blob());
-    if (janela) janela.location.href = url; else window.open(url, '_blank');
+    verPdf(url);
     setTimeout(() => URL.revokeObjectURL(url), 120000);
     const agora = new Date().toISOString();
     CART.lista.forEach((a) => { if (!ids || ids.includes(a.id)) { const o = CART.imp[a.id] || (CART.imp[a.id] = { n: impCart(a), ultima: null }); o.n++; o.ultima = agora; a.carteirinha_emitida_em = agora; } });
@@ -2040,13 +2053,13 @@ function rDocumentosOficiais(){
   v.querySelectorAll('[data-doc-of]').forEach((b) => b.onclick = () => (b.dataset.docOf === 'concessao' ? formConcessao() : formAta()));
   // v3.156.0: relação lote → associado em PDF, com campo de conferência e assinatura da diretoria
   $('#docRelLotes').onclick = async () => {
-    const janela = window.open('about:blank', '_blank'); toast('Gerando a relação…');
+    const janela = null; // v3.211.1: abre no visualizador (verPdf) toast('Gerando a relação…');
     try {
       const r = await fetch(`/api/pa/projetos/${S.pid}/relacao-lotes.pdf`, { credentials: 'include' });
       if (r.status === 401){ location.href = '/login?next=' + encodeURIComponent(location.pathname); return; }
       if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).erro || m; } catch { /* ok */ } throw new Error(m); }
       const url = URL.createObjectURL(await r.blob());
-      if (janela) janela.location.href = url; else window.open(url, '_blank');
+      verPdf(url);
       setTimeout(() => URL.revokeObjectURL(url), 120000);
     } catch (e){ if (janela) janela.close(); toast(e.message, true); }
   };
@@ -2098,13 +2111,13 @@ async function formConcessao(){
     if (!body.outra.nome.trim()) return toast('Informe o nome da outra pessoa', true);
     try { localStorage.setItem('pa_concessao_' + S.pid, JSON.stringify(body)); } catch { /* ok */ }
     const bt = ev.currentTarget; bt.disabled = true;
-    const janela = window.open('about:blank', '_blank'); toast('Gerando o termo…');
+    const janela = null; // v3.211.1: abre no visualizador (verPdf) toast('Gerando o termo…');
     try {
       const r = await fetch(`/api/pa/projetos/${S.pid}/concessao.pdf`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (r.status === 401){ location.href = '/login?next=' + encodeURIComponent(location.pathname); return; }
       if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).erro || m; } catch { /* ok */ } throw new Error(m); }
       const url = URL.createObjectURL(await r.blob());
-      if (janela) janela.location.href = url; else window.open(url, '_blank');
+      verPdf(url);
       setTimeout(() => URL.revokeObjectURL(url), 120000);
     } catch (e){ if (janela) janela.close(); toast(e.message, true); }
     bt.disabled = false;
@@ -2139,12 +2152,12 @@ function formAta(){
     return new URLSearchParams(Object.entries(d).filter(([, v]) => v && String(v).trim())).toString();
   };
   $('#atPdf').onclick = async () => {
-    const janela = window.open('about:blank', '_blank'); toast('Gerando a ata…');
+    const janela = null; // v3.211.1: abre no visualizador (verPdf) toast('Gerando a ata…');
     try {
       const r = await fetch(`/api/pa/projetos/${S.pid}/ata-assembleia.pdf?${params()}`, { credentials: 'include' });
       if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).erro || m; } catch { /* ok */ } throw new Error(m); }
       const url = URL.createObjectURL(await r.blob());
-      if (janela) janela.location.href = url; else window.open(url, '_blank');
+      verPdf(url);
       setTimeout(() => URL.revokeObjectURL(url), 120000);
     } catch (e){ if (janela) janela.close(); toast(e.message, true); }
   };

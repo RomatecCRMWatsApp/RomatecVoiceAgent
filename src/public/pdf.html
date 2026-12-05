@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C3320">
+<title>PDF — ZAYRA</title>
+<!-- v3.211.1: visualizador de PDF dentro do app (pdf.js). No iPhone, PDF em nova janela não tinha voltar/fechar. -->
+<style>
+  :root { --verde: #0C3320; --ouro: #C9A84C; --fundo: #2b2b2b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); font-family: -apple-system, system-ui, Arial, sans-serif; }
+  #barra { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
+    padding: calc(env(safe-area-inset-top) + 8px) 10px 8px; background: var(--verde); color: #fff; }
+  #barra button { flex: 0 0 auto; border: 1.5px solid var(--ouro); background: transparent; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 15px; font-weight: 700; }
+  #barra button.ouro { background: var(--ouro); color: var(--verde); }
+  #titulo { flex: 1 1 auto; min-width: 0; font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pags { padding: calc(env(safe-area-inset-top) + 64px) 6px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #pags canvas { width: 100%; max-width: 1000px; height: auto; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  #msg { color: #eee; text-align: center; padding: 40px 16px; font-size: 15px; }
+  #msg button { margin-top: 12px; padding: 10px 16px; border-radius: 10px; border: 0; background: var(--ouro); color: var(--verde); font-weight: 700; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="fechar" aria-label="Fechar">✕ Fechar</button>
+  <div id="titulo">Carregando…</div>
+  <button id="compartilhar" class="ouro" hidden>📤</button>
+  <button id="baixar" hidden aria-label="Baixar">⬇️</button>
+</div>
+<div id="pags"><div id="msg">Carregando o PDF…</div></div>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const src = q.get('src') || '';
+  const voltar = q.get('voltar') || '/';
+  const $ = (s) => document.querySelector(s);
+  // só abre endereço do próprio sistema
+  const url = (() => { try { const u = new URL(src, location.origin); return u.origin === location.origin ? u.href : null; } catch { return null; } })();
+
+  function fechar(){
+    if (window.parent !== window) { window.parent.postMessage({ zayraPdf: 'fechar' }, location.origin); return; }
+    if (history.length > 1) history.back(); else location.replace(voltar);
+  }
+  $('#fechar').onclick = fechar;
+
+  let arquivo = null;
+  async function carregar(){
+    if (!url) { $('#msg').textContent = 'Endereço de PDF inválido.'; return; }
+    let r;
+    try { r = await fetch(url, { credentials: 'include' }); }
+    catch { $('#msg').innerHTML = 'Sem internet para abrir o PDF.<br><button id="tentar">Tentar de novo</button>'; $('#tentar').onclick = carregar; return; }
+    if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    if (!r.ok) {
+      let m = `Não abriu (HTTP ${r.status})`;
+      try { const j = await r.json(); if (j && (j.erro || j.message)) m = j.erro || j.message; } catch { /* não é json */ }
+      $('#msg').innerHTML = `${m.replace(/</g, '&lt;')}<br><button id="tentar">Tentar de novo</button>`; $('#tentar').onclick = carregar; return;
+    }
+    const cd = r.headers.get('content-disposition') || '';
+    const nm = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+    const nome = nm ? decodeURIComponent(nm[1]) : (q.get('nome') || 'documento.pdf');
+    $('#titulo').textContent = nome;
+    document.title = nome;
+    const buf = await r.arrayBuffer();
+    arquivo = new File([buf], nome, { type: 'application/pdf' });
+    $('#baixar').hidden = false;
+    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) $('#compartilhar').hidden = false;
+    try {
+      const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+      const box = $('#pags'); box.innerHTML = '';
+      const larg = Math.min(window.innerWidth - 12, 1000);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      for (let i = 1; i <= doc.numPages; i++) {
+        const pg = await doc.getPage(i);
+        const v1 = pg.getViewport({ scale: 1 });
+        const vp = pg.getViewport({ scale: (larg / v1.width) * dpr });
+        const c = document.createElement('canvas');
+        c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+        box.appendChild(c);
+        await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      }
+    } catch (e) {
+      // sem pdf.js: abre o próprio PDF (o navegador mostra), a barra continua aqui em cima
+      const u = URL.createObjectURL(arquivo);
+      $('#pags').innerHTML = `<iframe src="${u}" style="width:100%;height:calc(100vh - 80px);border:0;background:#fff"></iframe>`;
+    }
+  }
+  $('#baixar').onclick = () => {
+    if (!arquivo) return;
+    const u = URL.createObjectURL(arquivo); const a = document.createElement('a');
+    a.href = u; a.download = arquivo.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  };
+  $('#compartilhar').onclick = async () => {
+    try { await navigator.share({ files: [arquivo], title: arquivo.name }); }
+    catch (e) { if (!e || e.name !== 'AbortError') alert('Não consegui compartilhar: ' + (e && e.message)); }
+  };
+  carregar();
+</script>
+</body>
+</html>

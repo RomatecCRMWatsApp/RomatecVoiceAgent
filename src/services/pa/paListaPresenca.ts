@@ -6,6 +6,7 @@ import { buscarProjeto } from './paRepo';
 import { marcaArquivos } from './marcaProjeto';
 import { arquivoBrand } from './paAta';
 import { financeiro } from './paDossie';
+import { associadosBloqueados } from './paBloqueioFinanceiro';
 
 export interface OpcoesLista { titulo: string; data: string | null; hora: string | null; local: string | null; apto: boolean; extras: number }
 
@@ -31,14 +32,17 @@ export function dataPorExtenso(iso: string): string {
   return `${DIAS[dt.getUTCDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a}`;
 }
 
-interface Linha { lote: string; numero: string; nome: string; terra: string | null; apto: boolean | null }
+interface Linha { lote: string; numero: string; nome: string; terra: string | null; apto: boolean | null; bloqueado?: boolean }
 
 async function linhas(projetoId: number, comApto: boolean): Promise<Linha[]> {
   const r = await rows(pool, `SELECT a.id, a.numero, a.nome, a.denominacao_terra, lt.numero AS lote
     FROM pa_associados a JOIN pa_lotes lt ON lt.id = a.lote_id
     WHERE a.projeto_id = ? AND a.ativo = 1 ORDER BY CAST(lt.numero AS UNSIGNED), lt.numero`, [projetoId]);
+  // v3.211.1: lote bloqueado (associado que saiu dos serviços da Romatec) → linha tarjada em preto, sem assinatura
+  const bloq = await associadosBloqueados(projetoId);
   const out: Linha[] = [];
   for (const x of r) {
+    if (bloq.has(num(x.id))) { out.push({ lote: String(x.lote), numero: String(x.numero), nome: String(x.nome), terra: null, apto: null, bloqueado: true }); continue; }
     let apto: boolean | null = null;
     if (comApto) { const f = await financeiro(num(x.id)); apto = f.saldo <= 0.009 && f.marcos.pagos; }
     out.push({ lote: String(x.lote), numero: String(x.numero), nome: String(x.nome), terra: (x.denominacao_terra as string) ?? null, apto });
@@ -52,7 +56,9 @@ export function htmlLista(p: { nome: string; codigo: string; municipio: string; 
   const folhas = Math.max(1, Math.ceil(todos.length / POR));
   const quando = [o.data ? dataPorExtenso(o.data) : null, o.hora ? `às ${o.hora.replace(':', 'h')}` : null].filter(Boolean).join(' ');
   const cab = `<div class="cab">${imgs.bras ? `<img class="bras" src="${imgs.bras}">` : '<span></span>'}<div class="ct"><div class="a1">${esc((p.associacao_nome || p.nome).toUpperCase())}</div><div class="a2">${esc(p.municipio)}/${esc(p.uf)} · ROMATEC CONSULTORIA TOTAL</div></div>${imgs.logo ? `<img class="logo" src="${imgs.logo}">` : '<span></span>'}</div><div class="faixa"></div>`;
-  const tr = (l: Linha | null, i: number) => l
+  const tr = (l: Linha | null, i: number) => l && l.bloqueado
+    ? `<tr class="bq"><td class="n">${i}</td><td class="lt">LT-${esc(l.lote)}</td><td class="nm" colspan="${o.apto ? 4 : 3}">FORA DOS SERVIÇOS DA ROMATEC</td></tr>`
+    : l
     ? `<tr><td class="n">${i}</td><td class="lt">LT-${esc(l.lote)}<small>${esc(l.numero)}</small></td><td class="nm"><b>${esc(l.nome)}</b>${l.terra ? `<small>${esc(l.terra)}</small>` : ''}</td>${o.apto ? `<td class="ap">${l.apto ? '<span class="ok">SIM</span>' : '<span class="nao">—</span>'}</td>` : ''}<td class="as"></td><td class="cx"><i></i></td></tr>`
     : `<tr><td class="n">${i}</td><td class="lt"></td><td class="nm"><small>Nome:</small></td>${o.apto ? '<td class="ap"></td>' : ''}<td class="as"></td><td class="cx"><i></i></td></tr>`;
   const paginas: string[] = [];
@@ -86,6 +92,7 @@ export function htmlLista(p: { nome: string; codigo: string; municipio: string; 
     .ok { color: #0C6B2E; font-weight: 800; font-size: 8pt; } .nao { color: #999; }
     .cx i { display: inline-block; width: 5mm; height: 5mm; border: .35mm solid #333; border-radius: .6mm; }
     .rod { display: flex; gap: 12mm; margin-top: 12mm; font-size: 8.5pt; text-align: center; page-break-inside: avoid; } .rod > div { flex: 1; } .rod .ln { border-top: .3mm solid #111; margin-bottom: 1mm; }
+    tr.bq td { background: #111 !important; color: #fff; border-color: #111; font-weight: 800; letter-spacing: .5pt; font-size: 8pt; }
     .obs { font-size: 7.5pt; color: #555; margin-top: 3mm; }
   </style></head><body>${paginas.join('')}</body></html>`;
 }
@@ -102,6 +109,6 @@ export async function pdfListaPresenca(projetoId: number, o: OpcoesLista, usuari
     footerTemplate: `<div style="width:100%;font-size:7pt;font-family:Arial;color:#777;padding:0 12mm;display:flex;justify-content:space-between"><span>Lista de presença — ${esc(p.nome)} · gerado pelo sistema ZAYRA · Romatec Consultoria Total</span><span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span></div>`,
     margin: { top: '12mm', right: '12mm', bottom: '14mm', left: '12mm' },
   });
-  await registrarEvento(pool, { projeto_id: projetoId, usuario, tipo: 'LISTA_PRESENCA', dados: { data: o.data, associados: ls.length, aptos: ls.filter((l) => l.apto).length } });
+  await registrarEvento(pool, { projeto_id: projetoId, usuario, tipo: 'LISTA_PRESENCA', dados: { data: o.data, associados: ls.length, bloqueados: ls.filter((l) => l.bloqueado).length, aptos: ls.filter((l) => l.apto).length } });
   return { pdf, nome: `LISTA-PRESENCA-${p.codigo}${o.data ? '-' + o.data : ''}.pdf` };
 }
