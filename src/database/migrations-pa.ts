@@ -441,7 +441,8 @@ export const PA_ALTERS: ReadonlyArray<{ label: string; sql: string }> = [
   // v3.169.0: marcos oficiais (planilha de quantitativo) + perfil CAMPO com permissões
   { label: 'pa_projetos.marcos_json', sql: 'ALTER TABLE pa_projetos ADD COLUMN marcos_json JSON NULL' },
   // v3.180.0: + AGRIMENSOR no mesmo MODIFY (roda a cada boot — um MODIFY só, para um não desfazer o outro)
-  { label: 'pa_usuarios_perfil +CAMPO +AGRIMENSOR', sql: "ALTER TABLE pa_usuarios_perfil MODIFY perfil ENUM('ADMIN','OPERADOR','DIRECAO_ASSOCIACAO','CAMPO','AGRIMENSOR') NOT NULL" },
+  // v3.216.0: + SECRETARIA no mesmo MODIFY
+  { label: 'pa_usuarios_perfil +CAMPO +AGRIMENSOR +SECRETARIA', sql: "ALTER TABLE pa_usuarios_perfil MODIFY perfil ENUM('ADMIN','OPERADOR','DIRECAO_ASSOCIACAO','CAMPO','AGRIMENSOR','SECRETARIA') NOT NULL" },
   { label: 'pa_usuarios_perfil.permissoes', sql: 'ALTER TABLE pa_usuarios_perfil ADD COLUMN permissoes JSON NULL, ADD COLUMN criado_por VARCHAR(64) NULL' },
   // v3.168.0: taxa de marcos de concreto (um boleto por associado)
   { label: 'pa_lancamentos.tipo +MARCO', sql: "ALTER TABLE pa_lancamentos MODIFY tipo ENUM('SINAL','BOLETO','AVISTA','AJUSTE','MARCO') NOT NULL" },

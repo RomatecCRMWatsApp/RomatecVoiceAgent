@@ -42,6 +42,8 @@ export const PADRAO_POR_PERFIL: Record<string, Permissoes> = {
   OPERADOR: todas(true),
   AGRIMENSOR: so('ver_painel', 'ver_mapa', 'baixar_mapas', 'editar_mapas', 'ver_associados', 'documentos_oficiais', 'marcar_campo', 'programar_campo', 'baixar_coletora', 'dossies'),
   CAMPO: so('ver_mapa', 'marcar_campo', 'baixar_coletora'),
+  // v3.216.0: secretária do escritório — atendimento, cobrança, documentos e entrega dos dossiês
+  SECRETARIA: so('ver_painel', 'ver_mapa', 'baixar_mapas', 'ver_associados', 'editar_associados', 'ver_financeiro', 'operar_financeiro', 'carteirinhas', 'documentos_oficiais', 'programar_campo', 'dossies', 'whatsapp'),
   DIRECAO_ASSOCIACAO: so('ver_painel', 'ver_mapa', 'baixar_mapas', 'ver_associados', 'ver_financeiro', 'carteirinhas', 'documentos_oficiais'),
 };
 /** Padrão do funcionário de campo (mantido com o nome antigo). */
@@ -49,6 +51,7 @@ export const PERMISSOES_PADRAO: Permissoes = PADRAO_POR_PERFIL.CAMPO;
 export const PERFIS_EQUIPE: Record<string, string> = {
   CAMPO: 'Topógrafo de campo',
   AGRIMENSOR: 'Agrimensor',
+  SECRETARIA: 'Secretária',
   OPERADOR: 'Operador do escritório',
   DIRECAO_ASSOCIACAO: 'Direção da associação (só leitura)',
 };
