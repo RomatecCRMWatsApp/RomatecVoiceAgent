@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RomatecMap: tela de abertura — fundo escuro com o ícone do pino no centro (sem esticar) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/rm_fundo"/>
+    <item><bitmap android:gravity="center" android:src="@drawable/splash_logo"/></item>
+</layer-list>

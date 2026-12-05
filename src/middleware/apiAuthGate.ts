@@ -61,6 +61,12 @@ export const ROTAS_PUBLICAS_API: readonly RotaPublica[] = [
     match: /^\/assinatura(\/|$)/,
     motivo: 'módulo de Assinatura do RT (fila de aprovação ICP-Brasil A1 · PAdES): autentica por Bearer ASSINATURA_RT_TOKEN com timingSafeEqual (middleware próprio), não pelo cookie zayra_auth',
   },
+  {
+    // v3.213.0
+    match: /^\/romatecmap\/(codigo|entrar|meu-lote)$/,
+    metodos: ['GET', 'POST', 'OPTIONS'],
+    motivo: 'app RomatecMap (associado, Android): login por CPF + código de 6 dígitos no WhatsApp cadastrado e token HMAC próprio (Bearer) conferido em src/routes/romatecMap.ts; o associado não tem o cookie zayra_auth',
+  },
 ];
 
 /**

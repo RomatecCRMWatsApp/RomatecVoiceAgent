@@ -1,0 +1,7 @@
+{
+  "appId": "br.com.romatec.map",
+  "appName": "RomatecMap",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

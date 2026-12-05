@@ -1,0 +1,78 @@
+# RomatecMap (app Android do associado): gera o APK de teste a cada mudança em apps/romatecmap
+# e publica na Release "romatecmap-teste" — baixar no celular pelo link fixo:
+# https://github.com/RomatecCRMWatsApp/RomatecVoiceAgent/releases/download/romatecmap-teste/RomatecMap.apk
+name: RomatecMap APK
+
+on:
+  push:
+    paths:
+      - 'apps/romatecmap/**'
+      - '.github/workflows/romatecmap-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: romatecmap-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/romatecmap
+    env:
+      RM_VERSION_CODE: ${{ github.run_number }}
+      RM_VERSION_NAME: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/romatecmap/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Dependências
+        run: npm ci
+
+      - name: Testes (contas do GPS)
+        run: npm test
+
+      - name: Copiar telas para o Android
+        run: npm run sync
+
+      - name: Gerar APK
+        working-directory: apps/romatecmap/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/RomatecMap.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/RomatecMap-$RM_VERSION_NAME.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RomatecMap-${{ env.RM_VERSION_NAME }}
+          path: RomatecMap-${{ env.RM_VERSION_NAME }}.apk
+
+      - name: Publicar na Release romatecmap-teste
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="APK de teste do RomatecMap $RM_VERSION_NAME (branch ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}). Instalar: baixe o RomatecMap.apk no celular Android e permita 'instalar apps desconhecidos'."
+          if gh release view romatecmap-teste >/dev/null 2>&1; then
+            gh release edit romatecmap-teste --title "RomatecMap $RM_VERSION_NAME (teste)" --notes "$NOTAS" --prerelease
+          else
+            gh release create romatecmap-teste --target "$GITHUB_SHA" --title "RomatecMap $RM_VERSION_NAME (teste)" --notes "$NOTAS" --prerelease
+          fi
+          gh release upload romatecmap-teste RomatecMap.apk "RomatecMap-$RM_VERSION_NAME.apk" --clobber
