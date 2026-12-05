@@ -777,7 +777,8 @@ function ehFora(txt){
     if (f.numero && new RegExp('(^|[^A-Z0-9])' + f.numero.replace(/[-]/g, '\\-') + '(?![0-9])').test(t)) return f;
     if (f.nome && f.nome.length > 8 && t.includes(normNome(f.nome))) return f;
   }
-  const lts = Array.from(new Set((t.match(/\bLT-?\s?0*(\d+)(?!\d)/g) || []).map((x) => String(Number(x.replace(/\D/g, ''))))));
+  // v3.217.2: só "LT-NN" (com hífen) é lote de produção; "LT 22" sem hífen é o lote da VILA (boletos) — não marca
+  const lts = Array.from(new Set((t.match(/\bLT-0*(\d+)(?!\d)/g) || []).map((x) => String(Number(x.replace(/\D/g, ''))))));
   if (lts.length === 1) return S.fora.find((f) => String(Number(f.lote)) === lts[0]) || null;
   return null;
 }
