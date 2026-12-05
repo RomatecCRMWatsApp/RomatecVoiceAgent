@@ -208,7 +208,7 @@ async function associadosDoProjeto(projetoId: number): Promise<Associado[]> {
   }));
 }
 
-function arquivoBrand(nome: string | null): Buffer | null {
+export function arquivoBrand(nome: string | null): Buffer | null {
   if (!nome) return null;
   const f = [path.resolve(__dirname, '../../public/brand/pa', nome), path.resolve(process.cwd(), 'src/public/brand/pa', nome), path.resolve(process.cwd(), 'dist/public/brand/pa', nome)].find((c) => existsSync(c));
   return f ? readFileSync(f) : null;

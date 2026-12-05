@@ -4055,6 +4055,12 @@ async function rDossiesTela(silencioso){
   v.innerHTML = `<div class="card"><h2 style="margin-top:0">📦 Dossiês de pronta entrega</h2>
       <div class="muted" style="margin-bottom:6px">O dossiê libera com o <b>lote medido</b> + <b>contrato quitado</b> + <b>taxa de marcos paga</b>. O sistema monta sozinho: <b>capa</b>, sumário e prazos, <b>mapa e memorial (tradicional)</b>, <b>planta e memorial (SIGEF)</b>, <b>contrato assinado</b>, <b>termo de quitação com extrato</b> (contrato + marcos), <b>carteirinha</b> e <b>capa final</b> com os próximos passos.</div>
       <div class="muted">Quando o dossiê fica pronto, o PDF vai <b>primeiro para o seu WhatsApp</b> para revisar. Confira no 👁 PDF e toque em <b>✅ Aprovar e enviar</b>: o associado recebe o PDF com o aviso para comparecer ao escritório (solicitar a TRT, pagar e pegar as vias impressas).</div>
+      <details id="lpBox" class="cp-aviso" style="margin-top:8px"><summary style="cursor:pointer">📋 <b>Lista de presença</b> — reunião / cerimônia de entrega (PDF para imprimir)</summary>
+        <div class="grid3" style="margin-top:6px"><div><label for="lpData">Data</label><input type="date" id="lpData"></div><div><label for="lpHora">Hora</label><input id="lpHora" value="14:30" placeholder="14:30"></div><div><label for="lpExtras">Linhas em branco</label><input id="lpExtras" type="number" min="0" max="40" value="10"></div></div>
+        <label for="lpTitulo" style="margin-top:6px">Título</label><input id="lpTitulo" value="Reunião Extraordinária — Cerimônia de Entrega da Documentação Técnica">
+        <label for="lpLocal" style="margin-top:6px">Local</label><input id="lpLocal" value="Acampamento Salete Moreno — local das reuniões">
+        <label style="margin-top:6px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="lpApto" checked style="width:auto"> Coluna “Apto a receber” (contrato + marcos quitados — sem valores)</label>
+        <button class="btn btn-gold btn-sm" id="lpPdf" style="margin-top:8px">📋 Gerar lista de presença (PDF)</button></details>
       ${(() => { const n = ds.filter((d) => (d.status === 'ENVIADO' || d.status === 'ENTREGUE') && !d.kml_enviado_em && d.whatsapp_valido).length; return admin && n ? `<div class="cp-aviso p" style="margin-top:8px">🗺️ <b>${n} associado(s)</b> já receberam o dossiê mas ainda <b>não receberam o KML</b> do lote (Organic Maps). <button class="btn btn-gold btn-sm" id="dsKmlTodos" style="margin-left:6px">📲 Enviar o KML para eles</button></div>` : ''; })()}
       <div id="kmlBox" class="cp-aviso" style="margin-top:8px;background:#EEF4F8;border-color:#3D7FC1">🗺️ <b>KML de qualquer lote</b> (Organic Maps / Google Earth) — baixe antes do dossiê para enviar a quem precisar.
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><select id="kmlSel" style="flex:1 1 220px;min-width:180px"><option value="">Carregando os lotes…</option></select><button class="btn btn-primary btn-sm" id="kmlUm" style="flex:0 0 auto">⬇️ Baixar KML do lote</button><button class="btn btn-gold btn-sm" id="kmlZip" style="flex:0 0 auto">📦 Todos os lotes (ZIP)</button></div></div>
@@ -4132,6 +4138,15 @@ async function rDossiesTela(silencioso){
     catch (e){ toast(e.message, true); b.disabled = false; }
   });
   // v3.196.0: entrega — TRT + comprovante → posicionar assinaturas → assinar (A1) → imprimir → arquivar/entregue
+  // v3.211.0: lista de presença da reunião / cerimônia de entrega
+  if ($('#lpData')) {
+    const am = new Date(Date.now() + 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    if (!$('#lpData').value) $('#lpData').value = am;
+    $('#lpPdf').onclick = () => {
+      const q = new URLSearchParams({ data: $('#lpData').value, hora: $('#lpHora').value.trim(), titulo: $('#lpTitulo').value.trim(), local: $('#lpLocal').value.trim(), extras: $('#lpExtras').value || '10', apto: $('#lpApto').checked ? '1' : '0' });
+      abrirPdf(`/projetos/${S.pid}/lista-presenca.pdf?${q}`);
+    };
+  }
   v.querySelectorAll('[data-dsentrega]').forEach((b) => b.onclick = () => abrirEntrega(ds.find((x) => x.lote === b.dataset.dsentrega)));
   v.querySelectorAll('[data-dsprot]').forEach((b) => b.onclick = () => abrirProtocolo(ds.find((x) => x.lote === b.dataset.dsprot)));
   if ($('#protAbrir')) $('#protAbrir').onclick = () => abrirProtocolo(ds.find((x) => x.lote === $('#protSel').value));

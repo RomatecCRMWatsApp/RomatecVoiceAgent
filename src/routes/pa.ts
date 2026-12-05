@@ -508,6 +508,12 @@ router.get('/projetos/:id/ata-assembleia.pdf', h(async (req, res) => {
   enviarPdf(res, await ata.pdfAta(id(req.params.id), ata.lerDadosAta(req.query as Record<string, unknown>), ctx(req).sub));
   return undefined;
 }));
+// v3.211.0: lista de presença (reunião / cerimônia de entrega dos dossiês) — todos os associados ativos por lote
+router.get('/projetos/:id/lista-presenca.pdf', h(async (req, res) => {
+  const { pdfListaPresenca, lerOpcoesLista } = await import('../services/pa/paListaPresenca');
+  enviarPdf(res, await pdfListaPresenca(id(req.params.id), lerOpcoesLista(req.query as Record<string, unknown>), ctx(req).sub));
+  return undefined;
+}));
 // v3.182.0: link público do mapa dos lotes (para o grupo dos associados)
 // v3.184.0: link do mapa no WhatsApp individual de cada associado (fila com intervalo, como a pesquisa)
 async function destinatariosMapa(pid: number) {
