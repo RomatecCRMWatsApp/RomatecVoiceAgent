@@ -48,6 +48,7 @@ import { fotoUsuario, salvarFotoUsuario, removerFotoUsuario } from '../services/
 import { baseValida } from '../services/pa/mapaTiles';
 import * as dossie from '../services/pa/paDossie';
 import * as kmlLote from '../services/pa/paKmlLote';
+import * as qgis from '../services/pa/paQgis';
 import * as protocolo from '../services/pa/paProtocoloEntrega';
 import * as prancha from '../services/pa/paPrancha';
 import * as entrega from '../services/pa/paEntrega';
@@ -665,6 +666,19 @@ router.get('/projetos/:id/dossies/:lote/organic', h(async (req) => {
   const k = await kmlLote.kmlLote(id(req.params.id), lote);
   if (!k.link) throw new PaErro('SEM_COORDENADAS', `LT-${lote} sem coordenadas para o link`, 404);
   return { lote, link: k.link };
+}));
+// v3.218.0: Pacote QGIS (lotes + marcos + camadas em GeoJSON + script PyQGIS) — abrir no QGIS / Claude Desktop com QGIS MCP
+router.get('/projetos/:id/qgis.zip', h(async (req, res) => {
+  const pid = id(req.params.id);
+  const nome = await qgis.nomeZipQgis(pid);
+  const c = ctx(req);
+  const comFin = c.perfil !== 'DIRECAO_ASSOCIACAO' && !!c.permissoes?.ver_financeiro;
+  // valida antes de abrir o ZIP (erro vira JSON, não arquivo corrompido)
+  if (!(await kmlLote.lotesKml(pid)).length) throw new PaErro('SEM_LOTES', 'Envie primeiro o DXF da subdivisão (lotes) para gerar o pacote QGIS', 404);
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="${nome}"`);
+  await qgis.pacoteQgisZip(pid, comFin, res);
+  return undefined;
 }));
 // v3.197.0: KML de qualquer lote da subdivisão (antes do dossiê) — lista e ZIP com todos
 router.get('/projetos/:id/dossies/kml/lotes', h(async (req) => ({ lotes: await kmlLote.lotesKml(id(req.params.id)) })));
