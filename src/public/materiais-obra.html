@@ -19,6 +19,7 @@
   header .k{color:#c9a84c}
   header select{background:rgba(8,26,17,.55);color:#fff;border:1px solid rgba(216,180,92,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
   header select option{color:#1C1C18;background:#fff}
+  header .hlink{color:#e8cf8a;font-size:12px;text-decoration:none;border:1px solid rgba(216,180,92,.45);border-radius:999px;padding:4px 10px;background:rgba(8,26,17,.45)}
   header select:focus{outline:none;border-color:#c9a84c;box-shadow:0 0 0 2px rgba(201,168,76,.45)}
   header .k{color:var(--gold-soft);letter-spacing:2px;text-transform:uppercase;font-size:10px}
   header h1{margin:2px 0 8px;font-size:18px}
@@ -87,6 +88,7 @@
   <canvas id="aurora" class="aurora-faixa" aria-hidden="true"></canvas>
   <div class="k">Romatec · Gestão de Obra</div>
   <h1>Materiais da Obra</h1>
+  <div class="row" style="margin:0 0 8px;gap:6px"><a href="/obras" class="hlink">← Gestão de Obras</a><a href="/materiais" target="_blank" rel="noopener" class="hlink">🔗 Portal dos parceiros</a></div>
   <select id="selObra"><option value="">Carregando obras…</option></select>
 </header>
 <nav id="abas">
@@ -134,6 +136,15 @@ async function api(caminho, opts = {}) {
   return j;
 }
 function abrir(caminho) { window.open(B + caminho, '_blank', 'noopener'); }
+// v3.224.0: "Ver como" — abre o portal com a tela exata do empreendedor/vendedor (só leitura, 2 h).
+// A aba abre antes do pedido (iPhone bloqueia janela aberta depois de um await).
+async function verComo(pid) {
+  const w = window.open('about:blank', '_blank');
+  try { const r = await api(`/participantes/${pid}/ver`, { method: 'POST' }); if (w) w.location.href = r.url; else location.href = r.url; }
+  catch (e) { if (w) w.close(); toast(e.message, true); }
+}
+const botoesVer = (ps) => ps.map((p) => `<button class="btn btn-ghost btn-sm" data-ver="${p.id}">👁️ Ver como ${p.tipo === 'empreendedor' ? 'empreendedor' : 'vendedor'}: ${esc(String(p.nome).split(' ')[0])}</button>`).join('');
+const ligarVer = (raiz) => raiz.querySelectorAll('[data-ver]').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); verComo(Number(b.dataset.ver)); }; });
 function modal(html) { $('#modalIn').innerHTML = html; $('#modal').hidden = false; }
 function fecharModal() { $('#modal').hidden = true; $('#modalIn').innerHTML = ''; }
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') fecharModal(); });
@@ -174,15 +185,20 @@ async function abaReq() {
   if (!S.obra) return semObra();
   const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
   try {
-    const { requisicoes, resumo } = await api('/requisicoes?obra_id=' + S.obra);
+    const [{ requisicoes, resumo }, { participantes }] = await Promise.all([api('/requisicoes?obra_id=' + S.obra), api('/participantes')]);
+    const daObra = participantes.filter((p) => p.status !== 'bloqueado' && (p.tipo === 'vendedor' || p.obras.includes(S.obra)));
     const conf = requisicoes.filter((q) => q.status === 'retirada').length;
     c.innerHTML = `<div class="kpis"><div class="kpi"><b>${brl(resumo.gasto)}</b><small>já retirado (notas)</small></div><div class="kpi"><b>${brl(resumo.a_acertar)}</b><small>a acertar com lojas</small></div>
       <div class="kpi"><b>${(resumo.por_status.aguardando_aprovacao || {}).q || 0}</b><small>aguardando empreendedor</small></div><div class="kpi"><b>${conf}</b><small>notas para conferir</small></div></div>
+      <div class="card"><h2 style="margin-top:0">👁️ Telas do empreendedor e da loja</h2>
+        <p class="muted" style="margin-top:0">Eles entram em <b>${esc(location.origin)}/materiais</b> com o CPF + código no WhatsApp. Toque para ver exatamente o que cada um vê (só olhar — quem autoriza e envia nota são eles).</p>
+        <div class="row">${botoesVer(daObra) || '<span class="muted">Ninguém cadastrado ainda — cadastre o empreendedor e o vendedor na aba <b>🔑 Acessos</b>.</span>'}</div></div>
       <div class="row" style="margin-bottom:8px"><button class="btn btn-primary" onclick="S.aba='nova';mostrar()">➕ Nova requisição</button></div>
       ${requisicoes.map((q) => `<div class="card req" data-id="${q.id}"><div class="row" style="justify-content:space-between"><span class="n">${esc(q.numero)}</span><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
         <div class="muted">🏪 ${esc(q.loja_nome)} · 👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota <b>' + brl(q.nota_valor) + '</b>' : ''}${q.acerto_id ? ' · 💰 acertada' : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
         <div class="muted">${dh(q.criado_em)}${q.aprovado_por_nome ? ' · ✍️ ' + esc(q.aprovado_por_nome) : ''}</div></div>`).join('') || '<div class="card muted">Nenhuma requisição nesta obra ainda.</div>'}`;
     $$('.req', c).forEach((d) => { d.onclick = () => detalhe(Number(d.dataset.id)); });
+    ligarVer(c);
   } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
 }
 
@@ -190,7 +206,9 @@ const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinad
 async function detalhe(idr) {
   modal('<div class="muted">Carregando…</div>');
   let q;
-  try { q = (await api('/requisicoes/' + idr)).requisicao; } catch (e) { modal(`<div class="alerta">${esc(e.message)}</div>`); return; }
+  let parts = [];
+  try { const [a, b] = await Promise.all([api('/requisicoes/' + idr), api('/participantes').catch(() => ({ participantes: [] }))]); q = a.requisicao; parts = b.participantes; } catch (e) { modal(`<div class="alerta">${esc(e.message)}</div>`); return; }
+  const verAqui = parts.filter((p) => p.status !== 'bloqueado' && ((p.tipo === 'empreendedor' && p.obras.includes(Number(q.obra_id))) || (p.tipo === 'vendedor' && Number(p.loja_id) === Number(q.loja_id))));
   const temEnt = q.itens.some((i) => i.qtd_fornecida != null);
   const msgs = q.eventos.filter((e) => e.tipo === 'MENSAGEM'), evs = q.eventos.filter((e) => e.tipo !== 'MENSAGEM');
   const bt = [];
@@ -210,6 +228,7 @@ async function detalhe(idr) {
     ${q.nota_enviada_em ? `<h3>🧾 Nota</h3><div>NF <b>${esc(q.nota_numero || 's/n')}</b> · ${dt(q.nota_data)} · <b>${brl(q.nota_valor)}</b> · retirou <b>${esc(q.retirado_por_nome)}</b> · enviada por ${esc(q.nota_enviada_por)} em ${dh(q.nota_enviada_em)}</div>
       <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="abrir('/requisicoes/${q.id}/nota')">📎 Ver nota</button>` : ''}
     <div class="row" style="margin-top:12px">${bt.join('')}<button class="btn btn-ghost btn-sm" onclick="abrir('/requisicoes/${q.id}/autorizacao.pdf')">📄 Autorização PDF</button>${['aguardando_aprovacao', 'recusada'].includes(q.status) ? '<button class="btn btn-ghost btn-sm" id="bEditar">✏️ Editar itens</button>' : ''}</div>
+    ${verAqui.length ? `<div class="row" style="margin-top:8px">${botoesVer(verAqui)}</div>` : ''}
     <h3>💬 Conversa (empreendedor e loja recebem no WhatsApp)</h3>
     <div class="chat">${msgs.map((m) => `<div class="m${m.ator === 'gestao' ? ' g' : ''}"><small>${esc(m.ator_nome || 'Romatec')} · ${dh(m.criado_em)}</small>${esc(m.detalhe)}</div>`).join('') || '<div class="muted">Sem mensagens.</div>'}</div>
     <div class="row"><input id="txtMsg" placeholder="Mensagem…" style="flex:1"><button class="btn btn-primary btn-sm" id="bMsg">Enviar</button></div>
@@ -223,6 +242,7 @@ async function detalhe(idr) {
       try { const r = await api(`/requisicoes/${q.id}/acao`, { method: 'POST', body: { acao: ac, obs } }); toast('Feito ✅' + (r.avisados ? ` · ${r.avisados} aviso(s) no WhatsApp` : '')); detalhe(q.id); abaReq(); } catch (e) { toast(e.message, true); }
     };
   });
+  ligarVer($('#modalIn'));
   if ($('#bInv')) $('#bInv').onclick = async () => { try { const r = await api(`/requisicoes/${q.id}/inventario`, { method: 'POST' }); toast(`Lançada no inventário ✅ (${r.itens} itens)`); detalhe(q.id); } catch (e) { toast(e.message, true); } };
   if ($('#bEditar')) $('#bEditar').onclick = () => editarItens(q);
   $('#bMsg').onclick = async () => { const texto = $('#txtMsg').value.trim(); if (!texto) return; try { const r = await api(`/requisicoes/${q.id}/mensagem`, { method: 'POST', body: { texto } }); toast(`Enviada ✅ (${r.avisados} no WhatsApp)`); detalhe(q.id); } catch (e) { toast(e.message, true); } };
@@ -351,7 +371,8 @@ async function abaPessoas() {
           ${['convidado', 'aguardando_liberacao'].includes(p.status) ? `<button class="btn btn-ghost btn-sm" data-conv="${p.id}">📲 Reenviar link</button>` : ''}
           ${p.status === 'bloqueado' ? `<button class="btn btn-ghost btn-sm" data-lib="${p.id}">Reativar</button>` : ''}
           ${p.status !== 'bloqueado' ? `<button class="btn btn-danger btn-sm" data-blq="${p.id}">Bloquear</button>` : ''}
-          <button class="btn btn-ghost btn-sm" data-edp="${p.id}">Editar</button></div></div>`).join('')}`;
+          <button class="btn btn-ghost btn-sm" data-edp="${p.id}">Editar</button>${p.status !== 'bloqueado' ? `<button class="btn btn-ghost btn-sm" data-ver="${p.id}">👁️ Ver a tela dele</button>` : ''}</div></div>`).join('')}`;
+    ligarVer(c);
     $('#bEmp').onclick = () => formPessoa({ tipo: 'empreendedor', obras: S.obra ? [S.obra] : [] });
     $('#bVend').onclick = () => formPessoa({ tipo: 'vendedor' });
     $$('[data-edp]').forEach((b) => { b.onclick = () => formPessoa(participantes.find((x) => x.id === Number(b.dataset.edp))); });

@@ -45,6 +45,32 @@ export function lerSessao(t: string, agoraMs = Date.now()): number {
   return Number(m[1]);
 }
 
+// v3.224.0: modo "Ver como" do gestor — chave própria (outro prefixo no HMAC), curta (2 h) e SÓ LEITURA.
+// Serve para a Romatec ver exatamente a tela do empreendedor/vendedor; quem autoriza, assina e envia nota são eles.
+const assinarVer = (base: string) => createHmac('sha256', segredo()).update(`materiais-ver|${base}`).digest('base64url').slice(0, 32);
+export function gerarVisualizacao(pid: number, agoraMs = Date.now(), horas = 2): string {
+  const base = `${pid}.${Math.floor(agoraMs / 1000) + horas * 3600}`;
+  return `v.${base}.${assinarVer(base)}`;
+}
+export function lerVisualizacao(t: string, agoraMs = Date.now()): number | null {
+  const m = /^v\.(\d{1,9})\.(\d{9,11})\.([\w-]{32})$/.exec(String(t ?? ''));
+  if (!m) return null;
+  const ok = timingSafeEqual(Buffer.from(assinarVer(`${m[1]}.${m[2]}`)), Buffer.from(m[3])) && Number(m[2]) * 1000 >= agoraMs;
+  if (!ok) throw new RegraErro('NAO_AUTENTICADO', 'A visualização venceu — abra de novo pelo painel da Romatec.', 401);
+  return Number(m[1]);
+}
+const bearer = (req: Request) => { const a = String(req.headers.authorization ?? ''); return a.startsWith('Bearer ') ? a.slice(7).trim() : ''; };
+const emVisualizacao = (req: Request) => bearer(req).startsWith('v.');
+
+// Na visualização nada é gravado: autorizar, recusar, liberar, nota e mensagem ficam com o próprio participante.
+router.use('/api', (req, res, next) => {
+  if (req.method !== 'GET' && emVisualizacao(req)) {
+    res.status(403).json({ erro: 'Modo visualização: você está vendo a tela dele. Só ele pode autorizar, liberar ou enviar a nota.', codigo: 'SO_VISUALIZACAO' });
+    return;
+  }
+  next();
+});
+
 const ip = (req: Request) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim().slice(0, 64);
 const soDig = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 function h(fn: (req: Request, res: Response) => Promise<unknown>) {
@@ -62,8 +88,14 @@ function h(fn: (req: Request, res: Response) => Promise<unknown>) {
   };
 }
 async function participante(req: Request): Promise<repo.Participante> {
-  const a = String(req.headers.authorization ?? '');
-  const pid = lerSessao(a.startsWith('Bearer ') ? a.slice(7).trim() : '');
+  const t = bearer(req);
+  const ver = lerVisualizacao(t);
+  if (ver != null) {
+    const pv = await repo.obterParticipante(ver);
+    if (!pv) throw new RegraErro('NAO_AUTENTICADO', 'Participante não encontrado.', 401);
+    return pv; // visualização vale mesmo antes da liberação (para conferir a tela que ele vai ver)
+  }
+  const pid = lerSessao(t);
   const p = await repo.obterParticipante(pid);
   if (!p || p.status !== 'ativo') throw new RegraErro('NAO_AUTENTICADO', 'Seu acesso não está ativo — fale com a Romatec.', 401);
   return p;
@@ -152,7 +184,7 @@ router.get('/api/eu', h(async (req) => {
   const obras = p.tipo === 'empreendedor' ? await repo.obrasDoParticipante(p.id) : [];
   const todas = obras.length ? (await repo.listarObras()).filter((o) => obras.includes(Number(o.id))) : [];
   const loja = p.loja_id ? await repo.obterLoja(p.loja_id) : null;
-  return { id: p.id, tipo: p.tipo, nome: p.nome, loja: loja?.nome ?? null, obras: todas.map((o) => ({ id: o.id, nome: o.nome })) };
+  return { id: p.id, tipo: p.tipo, nome: p.nome, loja: loja?.nome ?? null, obras: todas.map((o) => ({ id: o.id, nome: o.nome })), visualizacao: emVisualizacao(req), status: p.status };
 }));
 
 router.get('/api/requisicoes', h(async (req) => {

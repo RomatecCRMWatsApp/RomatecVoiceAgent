@@ -122,6 +122,7 @@
   .kpi{background:#fff;border-top:3px solid var(--green2);border-radius:10px;padding:10px;text-align:center}
   .kpi b{display:block;font-size:16px;color:var(--green)}
   .kpi small{font-size:11px;color:var(--muted)}
+  #faixaVer{background:#C9A84C;color:#0C3320;font-size:13px;line-height:1.35;padding:9px 14px;text-align:center}
   .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:12px 16px;border-radius:10px;font-size:14px;z-index:90;max-width:92%;box-shadow:0 6px 18px rgba(0,0,0,.3)}
   .toast.err{background:var(--danger)}
   .voltar{background:none;border:0;color:var(--green);font-weight:700;font-size:14px;padding:4px 0 10px;cursor:pointer}
@@ -200,7 +201,11 @@ const dh = (d) => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', mont
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sem storage */ } } };
 function toast(t, erro) { const el = $('#toast'); el.textContent = t; el.className = 'toast' + (erro ? ' err' : ''); el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 3800); }
 
-const S = { token: ls.get('mat_token'), eu: null, lista: [], filtro: 'pendentes', cpf: '' };
+// v3.224.0: "Ver como" do gestor — chave de visualização (só leitura, 2 h) chega no #ver=… e fica só nesta aba
+const ss = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* sem storage */ } } };
+const _ver = /^#ver=(v\.[\w.-]+)$/.exec(location.hash);
+if (_ver) { ss.set('mat_ver', _ver[1]); history.replaceState(null, '', location.pathname + location.search); }
+const S = { token: ss.get('mat_ver') || ls.get('mat_token'), ver: !!ss.get('mat_ver'), eu: null, lista: [], filtro: 'pendentes', cpf: '' };
 
 async function api(caminho, opts = {}) {
   const headers = { 'Content-Type': 'application/json' };
@@ -281,7 +286,10 @@ function entrarComo(t, nome) {
   ceu.estado('sucesso'); $('#login').classList.add('sucesso');
   setTimeout(iniciar, 1500);
 }
-function sair() { S.token = null; S.eu = null; ls.set('mat_token', null); mostrarLogin(); }
+function sair() {
+  if (S.ver) { ss.set('mat_ver', null); S.ver = false; S.token = ls.get('mat_token'); S.eu = null; $('#faixaVer')?.remove(); window.close(); if (S.token) { iniciar(); return; } mostrarLogin(); return; }
+  S.token = null; S.eu = null; ls.set('mat_token', null); mostrarLogin();
+}
 $('#bSair').onclick = sair;
 
 // ── APP ──────────────────────────────────────────────────────────────────────
@@ -292,6 +300,12 @@ async function iniciar() {
   if (mostrarLogin.ceu) { mostrarLogin.ceu.parar(); mostrarLogin.ceu = null; ceu = { estado() {} }; }
   $('#hNome').textContent = S.eu.nome;
   $('#hPapel').textContent = S.eu.tipo === 'empreendedor' ? `Empreendedor · ${S.eu.obras.map((o) => o.nome).join(', ') || 'sem obra vinculada'}` : `Vendedor · ${S.eu.loja || ''}`;
+  if (S.eu.visualizacao && !$('#faixaVer')) {
+    const f = document.createElement('div'); f.id = 'faixaVer'; f.setAttribute('role', 'status');
+    f.innerHTML = `👁️ <b>Modo visualização</b> — você está vendo a tela de <b>${esc(S.eu.nome)}</b> (${S.eu.tipo === 'empreendedor' ? 'empreendedor' : 'vendedor'})${S.eu.status !== 'ativo' ? ' · acesso ainda não liberado' : ''}. Os botões mostram o que ele faz; só ele pode autorizar, liberar ou enviar a nota.`;
+    $('#app').insertBefore(f, $('#app').firstChild);
+    $('#bSair').textContent = 'Fechar';
+  }
   rota();
 }
 window.addEventListener('hashchange', rota);

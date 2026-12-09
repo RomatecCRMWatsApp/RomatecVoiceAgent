@@ -7,6 +7,7 @@ import { requireAuth, type AuthedRequest } from '../middleware/auth';
 import * as repo from '../services/materiais/materiaisObraRepo';
 import * as av from '../services/materiais/materiaisAvisos';
 import { validarItens, lerNumero, lerArquivoDataUrl, RegraErro } from '../services/materiais/materiaisRegras';
+import { gerarVisualizacao } from './materiaisPortal';
 import { htmlAutorizacao, htmlQuantitativo, pdfDeHtml, type DadosAutorizacao, type DadosQuantitativoPdf } from '../services/materiais/materiaisPdf';
 
 const router = Router();
@@ -66,6 +67,14 @@ router.post('/participantes/:id/convite', h(async (req) => {
 router.post('/participantes/:id/liberar', h(async (req) => {
   const p = await repo.liberarParticipante(id(req.params.id), true, usuario(req).nome, null);
   return { ok: true, envio: await av.enviar(p.whatsapp, av.textoLiberado(p)) };
+}));
+// v3.224.0: "Ver como" — abre o portal com a tela exata do empreendedor/vendedor, só leitura, por 2 h.
+// O token vai no #hash (não passa por log de servidor nem pelo Referer).
+router.post('/participantes/:id/ver', h(async (req) => {
+  const p = await repo.obterParticipante(id(req.params.id));
+  if (!p) throw new RegraErro('NAO_ENCONTRADO', 'Pessoa não encontrada.', 404);
+  console.log(`[materiais] visualização: ${usuario(req).nome ?? usuario(req).sub} vendo como ${p.tipo} #${p.id}`);
+  return { url: `/materiais/#ver=${gerarVisualizacao(p.id)}`, nome: p.nome, tipo: p.tipo };
 }));
 router.post('/participantes/:id/bloquear', h(async (req) => {
   await repo.liberarParticipante(id(req.params.id), false, usuario(req).nome, String(req.body?.motivo ?? ''));
