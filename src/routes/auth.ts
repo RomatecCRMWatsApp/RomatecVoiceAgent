@@ -13,12 +13,14 @@
 // Cada attempt (sucesso OU falha) loga em auth_logs sem senha. Motivo_falha
 // preenchido pra debugging (usuario_nao_existe, senha_invalida, locked, etc).
 
+import crypto from 'crypto';
 import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import pool from '../database/connection';
 import {
   verifyPassword,
+  hashPassword,
   issueJWT,
   blacklistJti,
   buildAuthCookieOptions,
@@ -26,6 +28,7 @@ import {
   type AuthRole,
 } from '../services/auth';
 import { requireAuth, type AuthedRequest } from '../middleware/auth';
+import { sendReply } from '../integrations/whatsapp';
 
 const router = Router();
 
@@ -347,6 +350,102 @@ router.delete('/me/pin', requireAuth, async (req: Request, res: Response) => {
     res.json({ ok: true, message: 'PIN removido' });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// ─── v3.223.0: Esqueci a senha (link de 30 min pelo WhatsApp do cadastro) ────────────
+// /api/auth/* já é rota pública no apiAuthGate (ROTAS_PUBLICAS_API).
+
+const esqueciLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Muitos pedidos deste aparelho. Aguarde 15 minutos.' },
+});
+
+// Endereço público do link (mesma ordem do reciboPdf.getBaseUrl, sem carregar módulos de PDF no login)
+const baseUrlPublica = (): string => (process.env.PUBLIC_BASE_URL || process.env.BASE_URL || process.env.APP_URL
+  || 'https://romatecvoiceagent-production.up.railway.app').replace(/\/+$/, '');
+const RESET_MINUTOS = 30;
+const MSG_ESQUECI = 'Se o login estiver cadastrado com WhatsApp, o link para criar uma senha nova chega em instantes. Ele vale por 30 minutos.';
+const hashToken = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
+
+router.post('/esqueci-senha', esqueciLimiter, async (req: Request, res: Response) => {
+  const ip = (req.ip || req.headers['x-forwarded-for'] || 'desconhecido').toString().slice(0, 45);
+  const login = String((req.body || {}).login || '').trim();
+  if (login.length < 3) {
+    res.status(400).json({ error: 'Informe o e-mail, o celular ou o CPF.' });
+    return;
+  }
+  try {
+    const user = await buscarUserPorLogin(login);
+    if (user && user.phone) {
+      // invalida links anteriores ainda não usados
+      await pool.execute(`UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL`, [user.id]);
+      const token = crypto.randomBytes(32).toString('hex');
+      await pool.execute(
+        `INSERT INTO password_resets (user_id, token_hash, expires_at, ip) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ${RESET_MINUTOS} MINUTE), ?)`,
+        [user.id, hashToken(token), ip],
+      );
+      const primeiro = String(user.name || '').trim().split(/\s+/)[0] || 'tudo bem';
+      const link = `${baseUrlPublica()}/redefinir-senha.html?t=${token}`;
+      await sendReply(
+        user.phone,
+        `Olá, ${primeiro}! Você pediu para criar uma senha nova na ZAYRA (Romatec).\n\nToque no link para criar a senha (vale por ${RESET_MINUTOS} minutos):\n${link}\n\nSe não foi você, ignore esta mensagem.`,
+        { referencia: 'esqueci-senha' },
+      ).catch(err => console.error('[auth] esqueci-senha: falha no WhatsApp:', (err as Error).message));
+    }
+  } catch (err) {
+    console.error('[auth] esqueci-senha:', (err as Error).message);
+  }
+  // resposta sempre igual: não revela quem tem cadastro
+  res.json({ ok: true, mensagem: MSG_ESQUECI });
+});
+
+router.post('/redefinir-senha', esqueciLimiter, async (req: Request, res: Response) => {
+  const body = (req.body || {}) as { token?: string; senha?: string };
+  const token = String(body.token || '');
+  const senha = String(body.senha || '');
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    res.status(400).json({ error: 'Link inválido. Peça um novo em "Esqueci minha senha".' });
+    return;
+  }
+  if (senha.length < 8) {
+    res.status(400).json({ error: 'A senha precisa ter pelo menos 8 caracteres.' });
+    return;
+  }
+  try {
+    const [rows] = await pool.execute<RowDataPacket[]>(
+      `SELECT id, user_id FROM password_resets
+        WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()
+        ORDER BY id DESC LIMIT 1`,
+      [hashToken(token)],
+    );
+    const reset = rows[0];
+    if (!reset) {
+      res.status(400).json({ error: 'Este link venceu ou já foi usado. Peça um novo em "Esqueci minha senha".' });
+      return;
+    }
+    const hash = await hashPassword(senha);
+    // marca o link como usado ANTES de trocar a senha (não pode ser usado duas vezes)
+    const [upd] = await pool.execute<ResultSetHeader>(
+      `UPDATE password_resets SET used_at = NOW() WHERE id = ? AND used_at IS NULL`,
+      [reset.id],
+    );
+    if (upd.affectedRows !== 1) {
+      res.status(400).json({ error: 'Este link já foi usado. Peça um novo em "Esqueci minha senha".' });
+      return;
+    }
+    await pool.execute(
+      `UPDATE users SET password_hash = ?, failed_login_attempts = 0, locked_until = NULL, updated_at = NOW()
+        WHERE id = ? AND deleted_at IS NULL`,
+      [hash, reset.user_id],
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[auth] redefinir-senha:', (err as Error).message);
+    res.status(500).json({ error: 'Erro interno. Tente novamente.' });
   }
 });
 

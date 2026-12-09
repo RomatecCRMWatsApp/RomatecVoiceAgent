@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#020806">
+<meta name="robots" content="noindex">
+<title>Esqueci minha senha · ZAYRA · Romatec</title>
+<link rel="icon" type="image/png" href="/logo_R-removebg-preview.png">
+<style>
+  :root {
+    --bg: #020806;
+    --text: #edf6ef;
+    --text-muted: rgba(237, 246, 239, 0.68);
+    --neon: #00ff88;
+    --gold: #c9a84c;
+    --gold-light: #e8cf8a;
+    --danger: #ffb4a8;
+    --vidro: rgba(8, 26, 17, 0.46);
+    --borda: rgba(216, 180, 92, 0.30);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow-x: clip; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: max(env(safe-area-inset-top), 20px) max(env(safe-area-inset-right), 16px)
+             max(env(safe-area-inset-bottom), 20px) max(env(safe-area-inset-left), 16px);
+  }
+  /* aurora: canvas fixo atrás de tudo */
+  .aurora-fundo {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 0; filter: blur(2px) saturate(1.15);
+  }
+  .clarao {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(255,245,210,.55), rgba(120,255,200,.18) 45%, transparent 75%);
+    transition: opacity .7s ease;
+  }
+  body.sucesso .clarao { opacity: 1; }
+  .login-card {
+    position: relative; z-index: 2;
+    background: var(--vidro);
+    border: 1px solid var(--borda);
+    border-radius: 20px;
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 400px;
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    animation: surge .5s ease-out both;
+  }
+  .login-card.tremendo { border-color: rgba(235, 90, 70, 0.6); animation: balanca .45s ease-in-out; }
+  body.sucesso .login-card { display: none; }
+  @keyframes balanca { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-10px) } 40% { transform: translateX(9px) } 60% { transform: translateX(-6px) } 80% { transform: translateX(4px) } }
+  @keyframes surge { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
+  .bem-vindo {
+    position: relative; z-index: 2; display: none; text-align: center;
+    animation: surge .7s ease-out both;
+  }
+  body.sucesso .bem-vindo { display: block; }
+  .bem-vindo strong {
+    display: block; font-family: Georgia, 'Times New Roman', serif; font-weight: 600;
+    font-size: clamp(30px, 8vw, 40px); line-height: 1.15; color: #fff;
+    text-shadow: 0 2px 24px rgba(0,0,0,.45);
+  }
+  .bem-vindo span { display: block; margin-top: 8px; font-size: 14px; color: rgba(255,255,255,.8); }
+  .logo-wrap { text-align: center; margin-bottom: 20px; }
+  .logo-wrap img {
+    width: 64px; height: 64px; object-fit: contain;
+    filter: drop-shadow(0 0 12px rgba(201, 168, 76, 0.35));
+  }
+  .logo-wrap h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 24px; color: var(--gold-light); font-weight: 600; margin-top: 8px;
+  }
+  .logo-wrap p { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block; font-size: 13px; font-weight: 600; color: var(--gold); margin-bottom: 6px;
+  }
+  .field input {
+    width: 100%; padding: 12px 14px;
+    border: 1px solid rgba(216, 180, 92, 0.35);
+    border-radius: var(--radius);
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff; font-size: 16px; font-family: inherit; min-height: 46px;
+  }
+  .field input::placeholder { color: rgba(255,255,255,.4); }
+  .field input:focus { outline: none; border-color: var(--gold); }
+  .field input:focus-visible { box-shadow: 0 0 0 2px rgba(201, 168, 76, 0.45); }
+  .field input:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-entrar {
+    width: 100%; padding: 14px;
+    background: var(--gold); color: #0c3320;
+    border: none; border-radius: var(--radius);
+    font-size: 16px; font-weight: 700; cursor: pointer;
+    margin-top: 6px; min-height: 48px;
+    transition: filter .15s ease, transform .15s ease;
+  }
+  .btn-entrar:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-entrar:active:not(:disabled) { transform: translateY(1px); }
+  .btn-entrar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .btn-entrar:disabled { opacity: 0.6; cursor: not-allowed; }
+  .esqueci {
+    display: block; text-align: center; margin-top: 16px;
+    font-size: 14px; color: var(--text-muted); text-decoration: underline;
+  }
+  .esqueci:hover, .esqueci:focus-visible { color: var(--gold-light); }
+  .esqueci:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+  .erro {
+    background: rgba(235, 72, 60, 0.12); border: 1px solid rgba(235, 90, 70, 0.4);
+    color: var(--danger); padding: 10px 14px; border-radius: var(--radius);
+    font-size: 14px; margin-bottom: 14px; display: none;
+  }
+  .erro.show { display: block; }
+  .footer {
+    position: relative; z-index: 2; text-align: center; margin-top: 20px;
+    font-size: 12px; color: rgba(255,255,255,.55);
+  }
+  .ok-box { background: rgba(46,224,160,.12); border: 1px solid rgba(46,224,160,.35); color: #bff5dc;
+    padding: 12px 14px; border-radius: var(--radius); font-size: 14px; margin-bottom: 14px; display: none; }
+  .ok-box.show { display: block; }
+  .dica { font-size: 13px; color: var(--text-muted); margin: -4px 0 16px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) {
+    .login-card, .login-card.tremendo, .bem-vindo { animation: none !important; }
+    .clarao { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="aurora" class="aurora-fundo" aria-hidden="true"></canvas>
+  <div class="clarao" aria-hidden="true"></div>
+  <div class="bem-vindo" role="status" aria-live="polite"><strong id="bemVindoTxt">Senha criada!</strong><span>Abrindo o login…</span></div>
+  <form class="login-card" id="form" novalidate>
+    <div class="logo-wrap">
+      <img src="/logo_R-removebg-preview.png" alt="Romatec">
+      <h1>Esqueci minha senha</h1>
+      <p>Enviamos um link pelo WhatsApp do seu cadastro</p>
+    </div>
+    <div class="erro" id="erroBox" role="alert" aria-live="polite"></div>
+    <div class="ok-box" id="okBox" role="status" aria-live="polite"></div>
+    <div class="field">
+      <label for="login">E-mail, celular ou CPF</label>
+      <input type="text" id="login" name="login" placeholder="o mesmo que você usa para entrar" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    </div>
+    <button type="submit" class="btn-entrar" id="btn">Receber o link no WhatsApp</button>
+    <a href="/login" class="esqueci">Voltar para o login</a>
+  </form>
+  <p class="footer">Romatec Consultoria Total · acesso seguro</p>
+<script src="/js/aurora.js"></script>
+<script>
+const ceu = window.Aurora ? Aurora.iniciar(document.getElementById('aurora')) : { estado: function () {} };
+const form = document.getElementById('form');
+const erroBox = document.getElementById('erroBox');
+const okBox = document.getElementById('okBox');
+function mostrarErro(msg) {
+  okBox.classList.remove('show');
+  erroBox.textContent = msg; erroBox.classList.add('show');
+  ceu.estado('erro');
+  form.classList.remove('tremendo'); void form.offsetWidth; form.classList.add('tremendo');
+}
+function limpar() {
+  erroBox.textContent = ''; erroBox.classList.remove('show');
+  okBox.classList.remove('show'); form.classList.remove('tremendo');
+  ceu.estado('normal');
+}
+const inputLogin = document.getElementById('login');
+const btn = document.getElementById('btn');
+const pre = new URLSearchParams(location.search).get('login');
+if (pre) inputLogin.value = pre;
+form.addEventListener('submit', async (e) => {
+  e.preventDefault(); limpar();
+  const login = inputLogin.value.trim();
+  if (login.length < 3) { mostrarErro('Informe o e-mail, o celular ou o CPF.'); return; }
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const resp = await fetch('/api/auth/esqueci-senha', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login }), credentials: 'same-origin' });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) { mostrarErro(data.error || 'Não foi possível agora. Tente de novo.'); }
+    else { okBox.textContent = data.mensagem || 'Se o login estiver cadastrado, o link chega no WhatsApp em instantes.'; okBox.classList.add('show'); ceu.estado('sucesso'); setTimeout(() => ceu.estado('normal'), 1800); }
+  } catch (err) { mostrarErro('Erro de conexão. Verifique sua internet.'); }
+  btn.disabled = false; btn.textContent = 'Receber o link no WhatsApp';
+});
+window.addEventListener('DOMContentLoaded', () => inputLogin.focus());
+</script>
+</body>
+</html>

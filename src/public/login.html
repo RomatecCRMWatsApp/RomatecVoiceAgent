@@ -201,7 +201,7 @@
 
     <button type="submit" class="btn-entrar" id="btnEntrar">Entrar</button>
 
-    <a href="#" class="esqueci" id="linkEsqueci">Esqueci minha senha</a>
+    <a href="/esqueci-senha.html" class="esqueci" id="linkEsqueci">Esqueci minha senha</a>
 
   </form>
   <p class="footer">Romatec Consultoria Total · acesso seguro</p>
@@ -291,11 +291,11 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
-// "Esqueci minha senha" — placeholder na PR A. Implementacao real na PR de
-// reset (futura). Apenas mostra mensagem amigavel por ora.
+// "Esqueci minha senha": abre a tela de recuperação levando o login já digitado
 linkEsqueci.addEventListener('click', (e) => {
   e.preventDefault();
-  alert('Recuperação de senha: contate o administrador (José Romário) por enquanto. Fluxo automático será liberado em release próxima.');
+  const l = inputLogin.value.trim();
+  window.location.href = '/esqueci-senha.html' + (l ? '?login=' + encodeURIComponent(l) : '');
 });
 
 // v3.24.18: relogio digital atualiza a cada segundo + data por extenso
