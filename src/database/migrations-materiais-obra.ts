@@ -49,6 +49,31 @@ export async function runMateriaisObraMigrations(): Promise<void> {
     );
   } catch (e) { console.warn('[materiais-migrations] loja inicial:', (e as Error).message); }
 
+  // v3.224.2: obras 91-VAZ (Lt 07) e 92-VAZ (Lt 09), Qd 16 — só dados públicos da placa/alvará.
+  // Valor do contrato e cronograma financeiro o gestor lança no painel (repo é público). Não duplica.
+  const obrasSeed: Array<{ cod: string; lote: string; mat: string; dist: string; extra: string }> = [
+    { cod: '91-VAZ', lote: '07', mat: '34.203', dist: '24,00', extra: ' Alvará 785/2026 (aprovado 19/11/2026, válido até 19/11/2028, cód. obra 563, cód. imóvel 30649). ART MA20261126746.' },
+    { cod: '92-VAZ', lote: '09', mat: '34.205', dist: '33,00', extra: '' },
+  ];
+  for (const o of obrasSeed) {
+    try {
+      await pool.query(
+        `INSERT INTO romatec_obras (nome, tipo, cliente, endereco, cidade, area_m2, status, responsavel_tecnico, data_inicio, data_previsao, observacoes)
+         SELECT ?, 'residencial', 'DACITY EMPREENDIMENTOS', ?, 'Açailândia/MA', 62.50, 'em_andamento',
+                'Eng. Civil Tarcísio Vaz Gomes — CREA-MA 1122298781MA', '2026-11-16', '2027-02-06', ?
+           FROM DUAL WHERE NOT EXISTS (
+             SELECT 1 FROM romatec_obras WHERE nome LIKE ? OR (endereco LIKE '%Quadra 16%' AND endereco LIKE ?))`,
+        [
+          `${o.cod} · Casa Qd 16 Lt ${o.lote}`,
+          `Rua João Mineiro, Quadra 16, Lote ${o.lote} — Lot. Juscelino Kubitschek de Oliveira (a ${o.dist} m da esquina com a Av. Raimundo Sampaio)`,
+          `Residencial unifamiliar térrea, Modelo 01 (2 dormitórios, 1 banheiro). Terreno 135,00 m² (9,00 × 15,00 m), área de projeto 62,50 m², pé-direito 3,40 m. Matrícula ${o.mat}. Proprietária: VAZ EMPREENDIMENTOS LTDA-EPP (CNPJ 49.177.966/0001-98).${o.extra} Empreitada de mão de obra — 12 semanas, obras em paralelo.`,
+          `%${o.cod}%`,
+          `%Lote ${o.lote}%`,
+        ],
+      );
+    } catch (e) { console.warn(`[materiais-migrations] obra ${o.cod}:`, (e as Error).message); }
+  }
+
   // Participantes externos com login: EMPREENDEDOR (dono da obra, autoriza e assina) e VENDEDOR (loja).
   // Gestor cadastra → link de cadastro no WhatsApp → pessoa completa → gestor LIBERA → entra com CPF + código.
   await exec(`
