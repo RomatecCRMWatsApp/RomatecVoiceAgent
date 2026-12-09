@@ -44,6 +44,14 @@ describe('regras no banco e no portal', () => {
     expect(portal).toContain("finalidade: 'obra' })");
     expect(portal).toContain("q.finalidade === 'empresa') throw new RegraErro('SEM_ACESSO'");
   });
+  it('v3.228.0: uso da empresa tem acerto separado com a loja (AC-EMP)', () => {
+    expect(repo).toContain('AC-EMP-');
+    expect(repo).toContain("WHERE loja_id = ? AND finalidade = 'empresa' AND id IN");
+    expect(repo).toContain("w.push('a.finalidade = ?')");
+    const html = readFileSync(join(__dirname, '../public/materiais-obra.html'), 'utf8');
+    expect(html).toContain('data-acf="empresa"');
+    expect(html).toContain("/acertos/previa?finalidade=empresa");
+  });
   it('tela tem a opção de uso da empresa', () => {
     const html = readFileSync(join(__dirname, '../public/materiais-obra.html'), 'utf8');
     expect(html).toContain('value="empresa"');

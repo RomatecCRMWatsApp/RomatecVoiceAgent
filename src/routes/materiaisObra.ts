@@ -198,12 +198,21 @@ router.get('/requisicoes/:id/autorizacao.pdf', h(async (req, res) => {
 }));
 
 // ── Acerto com a loja ────────────────────────────────────────────────────────
-router.get('/acertos', h(async (req) => ({ acertos: await repo.listarAcertos({ obra_id: req.query.obra_id ? id(req.query.obra_id) : undefined }) })));
-router.get('/acertos/previa', h(async (req) => repo.previaAcerto(id(req.query.obra_id), id(req.query.loja_id))));
+// v3.228.0: ?finalidade=empresa → acertos das compras de uso da empresa (todas as obras, separados)
+const finAc = (v: unknown): 'obra' | 'empresa' => (v === 'empresa' ? 'empresa' : 'obra');
+router.get('/acertos', h(async (req) => {
+  const fin = finAc(req.query.finalidade);
+  return { acertos: await repo.listarAcertos({ obra_id: fin === 'obra' && req.query.obra_id ? id(req.query.obra_id) : undefined, finalidade: fin }) };
+}));
+router.get('/acertos/previa', h(async (req) => {
+  const fin = finAc(req.query.finalidade);
+  return repo.previaAcerto(fin === 'empresa' ? 0 : id(req.query.obra_id), id(req.query.loja_id), fin);
+}));
 router.post('/acertos', h(async (req) => {
   const b = req.body ?? {};
   const comp = b.comprovante ? lerArquivoDataUrl(b.comprovante, b.comprovante_nome) : null;
-  return repo.criarAcerto(id(b.obra_id), id(b.loja_id), { ids: Array.isArray(b.ids) ? b.ids.map(Number) : [], pago_em: b.pago_em ?? null, forma: b.forma ?? null, observacao: b.observacao ?? null, comprovante: comp }, usuario(req));
+  const fin = finAc(b.finalidade);
+  return repo.criarAcerto(fin === 'empresa' ? 0 : id(b.obra_id), id(b.loja_id), { ids: Array.isArray(b.ids) ? b.ids.map(Number) : [], pago_em: b.pago_em ?? null, forma: b.forma ?? null, observacao: b.observacao ?? null, comprovante: comp, finalidade: fin }, usuario(req));
 }));
 router.post('/acertos/:id/pago', h(async (req) => {
   const b = req.body ?? {};

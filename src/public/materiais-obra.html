@@ -301,7 +301,7 @@ async function abaNova() {
         <label class="btn btn-ghost btn-sm" style="text-transform:none"><input type="radio" name="nFin" value="obra" checked style="width:auto"> 🏗️ Para a obra</label>
         <label class="btn btn-ghost btn-sm" style="text-transform:none"><input type="radio" name="nFin" value="empresa" style="width:auto"> 🏢 Uso da empresa (equipe Romatec)</label>
       </div>
-      <div class="alerta" id="nFinEmp" hidden style="background:#eef6ff;border-color:#93c5fd;color:#1e3a8a">🏢 <b>Uso da empresa:</b> ferramenta ou material para a equipe da Romatec. Vai <b>direto para o vendedor</b> da loja (sem passar pelo empreendedor), <b>não entra</b> no quantitativo, no inventário nem no acerto da obra — a cobrança é com a Romatec. A obra fica só como referência de local.</div>
+      <div class="alerta" id="nFinEmp" hidden style="background:#eef6ff;border-color:#93c5fd;color:#1e3a8a">🏢 <b>Uso da empresa:</b> ferramenta ou material para a equipe da Romatec. Vai <b>direto para o vendedor</b> da loja (sem passar pelo empreendedor), <b>não entra</b> no quantitativo, no inventário nem no acerto da obra — a cobrança entra no <b>acerto separado da empresa</b> (aba 💰 Acertos › 🏢 Uso da empresa). A obra fica só como referência de local.</div>
       <div id="nFinObra">${empAtivo.length ? `<div class="muted">Vai para autorização de: <b>${empAtivo.map((x) => esc(x.nome)).join(', ')}</b> (WhatsApp + portal).</div>` : `<div class="alerta">Esta obra ainda não tem empreendedor com acesso liberado. Cadastre na aba <b>🔑 Acessos</b> — a requisição fica aguardando até ele entrar.</div>`}</div>
       <label>Loja</label><select id="nLoja">${S.lojas.map((x) => `<option value="${x.id}">${esc(x.nome)}${Number(x.vendedores) ? '' : ' (sem vendedor com acesso)'}</option>`).join('') || '<option value="">Cadastre uma loja na aba 🏪 Lojas</option>'}</select>
       <label>Quem pode retirar (toque para marcar)</label>
@@ -502,15 +502,21 @@ function formLoja(l) {
 
 // ═════════ ACERTOS ═════════
 async function abaAcertos() {
-  if (!S.obra) return semObra();
+  const emp = S.acFin === 'empresa'; // v3.228.0: acerto separado das compras de uso da empresa
+  if (!S.obra && !emp) return semObra();
   const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
   try {
-    const [{ lojas }, { acertos }] = await Promise.all([api('/lojas'), api('/acertos?obra_id=' + S.obra)]);
-    c.innerHTML = `<div class="card"><h2>💰 Novo acerto com a loja</h2><label>Loja</label><select id="aLoja"><option value="">Escolha…</option>${lojas.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</select><div id="aPrev"></div></div>
+    const [{ lojas }, { acertos }] = await Promise.all([api('/lojas'), api(emp ? '/acertos?finalidade=empresa' : '/acertos?obra_id=' + S.obra)]);
+    c.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px">
+        <button class="btn ${emp ? 'btn-ghost' : 'btn-primary'} btn-sm" data-acf="obra">🏗️ Acertos desta obra</button>
+        <button class="btn ${emp ? 'btn-primary' : 'btn-ghost'} btn-sm" data-acf="empresa">🏢 Uso da empresa (Romatec)</button></div>
+      ${emp ? '<div class="alerta" style="background:#eef6ff;border-color:#93c5fd;color:#1e3a8a">🏢 Acerto <b>separado</b> com a loja só das compras de <b>uso da empresa</b>, de todas as obras. Não entra no custo de nenhuma obra.</div>' : ''}
+      <div class="card"><h2>💰 Novo acerto com a loja${emp ? ' — uso da empresa' : ''}</h2><label>Loja</label><select id="aLoja"><option value="">Escolha…</option>${lojas.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</select><div id="aPrev"></div></div>
       <h2>Acertos feitos</h2>${acertos.map((a) => `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(a.numero)} · ${esc(a.loja_nome)}</b><span class="pill ${a.pago_em ? 'p-conferida' : 'p-retirada'}">${a.pago_em ? 'Pago ' + dt(a.pago_em) : 'Pagamento em aberto'}</span></div>
         <div class="muted">${a.qtd_notas} nota(s) · <b>${brl(a.total)}</b>${a.forma ? ' · ' + esc(a.forma) : ''} · ${esc(a.criado_por_nome || '')} ${dh(a.criado_em)}</div>
         <div class="row" style="margin-top:6px">${a.comprovante_nome ? `<button class="btn btn-ghost btn-sm" onclick="abrir('/acertos/${a.id}/comprovante')">📎 Comprovante</button>` : ''}${a.pago_em ? '' : `<button class="btn btn-primary btn-sm" data-pg="${a.id}">Registrar pagamento</button>`}</div></div>`).join('') || '<div class="card muted">Nenhum acerto ainda.</div>'}`;
     $('#aLoja').onchange = previaAcerto;
+    $$('[data-acf]').forEach((b) => { b.onclick = () => { S.acFin = b.dataset.acf; abaAcertos(); }; });
     $$('[data-pg]').forEach((b) => { b.onclick = () => formPago(Number(b.dataset.pg)); });
   } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
 }
@@ -519,10 +525,11 @@ async function previaAcerto() {
   if (!loja) { box.innerHTML = ''; return; }
   box.innerHTML = '<div class="muted">Carregando…</div>';
   try {
-    const p = await api(`/acertos/previa?obra_id=${S.obra}&loja_id=${loja}`);
-    if (!p.requisicoes.length) { box.innerHTML = '<p class="muted">Nenhuma nota pendente de acerto nesta loja.</p>'; return; }
+    const emp = S.acFin === 'empresa';
+    const p = await api(emp ? `/acertos/previa?finalidade=empresa&loja_id=${loja}` : `/acertos/previa?obra_id=${S.obra}&loja_id=${loja}`);
+    if (!p.requisicoes.length) { box.innerHTML = `<p class="muted">Nenhuma nota${emp ? ' de uso da empresa' : ''} pendente de acerto nesta loja.</p>`; return; }
     box.innerHTML = `<div class="tabela"><table><tr><th></th><th>Requisição</th><th>NF</th><th>Retirou</th><th class="r">Valor</th></tr>
-      ${p.requisicoes.map((q) => `<tr><td><input type="checkbox" class="ack" value="${q.id}" data-v="${q.nota_valor}" style="width:auto" ${q.status === 'conferida' ? 'checked' : 'disabled'}></td><td>${esc(q.numero)}${q.status === 'retirada' ? ' <span class="pill p-retirada">conferir antes</span>' : ''}</td><td>${esc(q.nota_numero || 's/n')}</td><td>${esc(q.retirado_por_nome || '')}</td><td class="r">${brl(q.nota_valor)}</td></tr>`).join('')}</table></div>
+      ${p.requisicoes.map((q) => `<tr><td><input type="checkbox" class="ack" value="${q.id}" data-v="${q.nota_valor}" style="width:auto" ${q.status === 'conferida' ? 'checked' : 'disabled'}></td><td>${esc(q.numero)}${emp && q.obra_nome ? `<br><small class="muted">${esc(q.obra_nome)}</small>` : ''}${q.status === 'retirada' ? ' <span class="pill p-retirada">conferir antes</span>' : ''}</td><td>${esc(q.nota_numero || 's/n')}</td><td>${esc(q.retirado_por_nome || '')}</td><td class="r">${brl(q.nota_valor)}</td></tr>`).join('')}</table></div>
       <p><b>Total selecionado: <span id="aTot"></span></b></p>
       <div class="grid2"><div><label>Pago em (deixe vazio se ainda vai pagar)</label><input type="date" id="aData"></div><div><label>Forma</label><select id="aForma"><option>PIX</option><option>TRANSFERÊNCIA</option><option>BOLETO</option><option>ESPÉCIE</option><option>CHEQUE</option></select></div></div>
       <label>Comprovante (foto/PDF, opcional)</label><input type="file" id="aComp" accept="image/*,application/pdf">
@@ -534,7 +541,7 @@ async function previaAcerto() {
       const ids = $$('.ack:checked').map((x) => Number(x.value));
       if (!ids.length) { toast('Marque as notas.', true); return; }
       const comp = await lerArquivo($('#aComp').files[0]).catch(() => null);
-      try { const r = await api('/acertos', { method: 'POST', body: { obra_id: S.obra, loja_id: loja, ids, pago_em: $('#aData').value || null, forma: $('#aForma').value, observacao: $('#aObs').value, comprovante: comp?.dataUrl, comprovante_nome: comp?.nome } }); toast(`${r.numero} fechado: ${brl(r.total)} ✅`); abaAcertos(); } catch (e) { toast(e.message, true); }
+      try { const r = await api('/acertos', { method: 'POST', body: { obra_id: S.obra, finalidade: emp ? 'empresa' : 'obra', loja_id: loja, ids, pago_em: $('#aData').value || null, forma: $('#aForma').value, observacao: $('#aObs').value, comprovante: comp?.dataUrl, comprovante_nome: comp?.nome } }); toast(`${r.numero} fechado: ${brl(r.total)} ✅`); abaAcertos(); } catch (e) { toast(e.message, true); }
     };
   } catch (e) { box.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
 }

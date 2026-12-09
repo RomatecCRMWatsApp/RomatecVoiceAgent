@@ -579,29 +579,39 @@ export async function editarItens(reqId: number, itens: ItemEntrada[], usuario: 
 }
 
 // ── Acerto com a loja ────────────────────────────────────────────────────────
-export async function previaAcerto(obraId: number, lojaId: number) {
-  const reqs = await listarRequisicoes({ obra_id: obraId, loja_id: lojaId, status: ['retirada', 'conferida'], soPrincipal: true, finalidade: 'obra' });
+export async function previaAcerto(obraId: number, lojaId: number, finalidade: 'obra' | 'empresa' = 'obra') {
+  // v3.228.0: uso da empresa → acerto próprio com a loja, juntando as notas de todas as obras
+  const reqs = finalidade === 'empresa'
+    ? await listarRequisicoes({ loja_id: lojaId, status: ['retirada', 'conferida'], finalidade: 'empresa' })
+    : await listarRequisicoes({ obra_id: obraId, loja_id: lojaId, status: ['retirada', 'conferida'], soPrincipal: true, finalidade: 'obra' });
   const pend = reqs.filter((r) => r.acerto_id == null);
   return { requisicoes: pend, ...totalAcerto(pend as never) };
 }
 
-export async function criarAcerto(obraId: number, lojaId: number, d: { ids: number[]; pago_em: string | null; forma: string | null; observacao: string | null; comprovante: { nome: string; mime: string; b64: string } | null }, usuario: { sub: string | null; nome: string | null }) {
+export async function criarAcerto(obraId: number, lojaId: number, d: { ids: number[]; pago_em: string | null; forma: string | null; observacao: string | null; comprovante: { nome: string; mime: string; b64: string } | null; finalidade?: 'obra' | 'empresa' }, usuario: { sub: string | null; nome: string | null }) {
+  const empresa = d.finalidade === 'empresa';
+  if (empresa) obraId = 0; // v3.228.0: acerto da empresa não pertence a nenhuma obra
   const ids = Array.from(new Set(d.ids.filter((x) => Number.isInteger(x) && x > 0)));
   if (!ids.length) throw new RegraErro('ACERTO', 'Selecione ao menos uma nota.', 400);
   return emTransacao(async (c) => {
     const [rs] = await c.execute<RowDataPacket[]>(
-      `SELECT id, status, nota_valor, acerto_id FROM obra_requisicoes WHERE obra_id = ? AND loja_id = ? AND finalidade = 'obra' AND id IN (${ids.map(() => '?').join(',')}) FOR UPDATE`, [obraId, lojaId, ...ids]);
-    if (rs.length !== ids.length) throw new RegraErro('ACERTO', 'Alguma nota não é desta obra/loja.', 400);
+      empresa
+        ? `SELECT id, status, nota_valor, acerto_id FROM obra_requisicoes WHERE loja_id = ? AND finalidade = 'empresa' AND id IN (${ids.map(() => '?').join(',')}) FOR UPDATE`
+        : `SELECT id, status, nota_valor, acerto_id FROM obra_requisicoes WHERE obra_id = ? AND loja_id = ? AND finalidade = 'obra' AND id IN (${ids.map(() => '?').join(',')}) FOR UPDATE`,
+      empresa ? [lojaId, ...ids] : [obraId, lojaId, ...ids]);
+    if (rs.length !== ids.length) throw new RegraErro('ACERTO', empresa ? 'Alguma nota não é de uso da empresa nesta loja.' : 'Alguma nota não é desta obra/loja.', 400);
     const t = totalAcerto(rs.map((r) => ({ status: String(r.status), nota_valor: n(r.nota_valor), acerto_id: n(r.acerto_id) })));
     if (t.qtd !== ids.length) throw new RegraErro('ACERTO', 'Só entram notas enviadas pela loja e ainda sem acerto.', 409);
     if (t.pendentes_conferencia) throw new RegraErro('CONFERIR', `Confira ${t.pendentes_conferencia} nota(s) antes de fechar o acerto.`, 409);
-    const [s] = await c.execute<RowDataPacket[]>('SELECT COUNT(*) AS q FROM obra_material_acertos WHERE obra_id = ? FOR UPDATE', [obraId]);
-    const numero = numeroAcerto(obraId, Number(s[0].q) + 1);
+    const [s] = empresa
+      ? await c.execute<RowDataPacket[]>("SELECT COUNT(*) AS q FROM obra_material_acertos WHERE finalidade = 'empresa' FOR UPDATE")
+      : await c.execute<RowDataPacket[]>("SELECT COUNT(*) AS q FROM obra_material_acertos WHERE obra_id = ? AND finalidade = 'obra' FOR UPDATE", [obraId]);
+    const numero = empresa ? `AC-EMP-${String(Number(s[0].q) + 1).padStart(3, '0')}` : numeroAcerto(obraId, Number(s[0].q) + 1);
     const pago = d.pago_em && /^\d{4}-\d{2}-\d{2}$/.test(d.pago_em) ? d.pago_em : null;
     const [r] = await c.execute<ResultSetHeader>(
-      `INSERT INTO obra_material_acertos (obra_id, loja_id, numero, total, qtd_notas, pago_em, forma, observacao, comprovante_nome, comprovante_mime, comprovante_b64, criado_por, criado_por_nome)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [obraId, lojaId, numero, t.total, t.qtd, pago, txt(d.forma, 30), txt(d.observacao, 2000), d.comprovante?.nome ?? null, d.comprovante?.mime ?? null, d.comprovante?.b64 ?? null, usuario.sub, usuario.nome]);
+      `INSERT INTO obra_material_acertos (obra_id, loja_id, numero, total, qtd_notas, pago_em, forma, observacao, comprovante_nome, comprovante_mime, comprovante_b64, criado_por, criado_por_nome, finalidade)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [obraId, lojaId, numero, t.total, t.qtd, pago, txt(d.forma, 30), txt(d.observacao, 2000), d.comprovante?.nome ?? null, d.comprovante?.mime ?? null, d.comprovante?.b64 ?? null, usuario.sub, usuario.nome, empresa ? 'empresa' : 'obra']);
     await c.execute(`UPDATE obra_requisicoes SET acerto_id = ? WHERE id IN (${ids.map(() => '?').join(',')})`, [r.insertId, ...ids]);
     for (const id of ids) await evento(c, id, 'ACERTO', 'gestao', null, usuario.nome, `${numero} · ${pago ? 'pago em ' + pago : 'pagamento em aberto'}`);
     return { id: r.insertId, numero, total: t.total, qtd: t.qtd };
@@ -616,13 +626,14 @@ export async function marcarAcertoPago(id: number, d: { pago_em: string; forma: 
   if (!r.affectedRows) throw new RegraErro('ACERTO', 'Acerto não encontrado.', 404);
 }
 
-export async function listarAcertos(filtro: { obra_id?: number; obras?: number[]; loja_id?: number } = {}) {
+export async function listarAcertos(filtro: { obra_id?: number; obras?: number[]; loja_id?: number; finalidade?: 'obra' | 'empresa' } = {}) {
   const w: string[] = []; const a: unknown[] = [];
+  w.push('a.finalidade = ?'); a.push(filtro.finalidade ?? 'obra'); // v3.228.0
   if (filtro.obra_id) { w.push('a.obra_id = ?'); a.push(filtro.obra_id); }
   if (filtro.obras) { if (!filtro.obras.length) return []; w.push(`a.obra_id IN (${filtro.obras.map(() => '?').join(',')})`); a.push(...filtro.obras); }
   if (filtro.loja_id) { w.push('a.loja_id = ?'); a.push(filtro.loja_id); }
   const [r] = await pool.execute<RowDataPacket[]>(
-    `SELECT a.id, a.obra_id, a.loja_id, a.numero, a.total, a.qtd_notas, a.pago_em, a.forma, a.observacao, a.comprovante_nome, a.criado_por_nome, a.criado_em,
+    `SELECT a.id, a.obra_id, a.loja_id, a.finalidade, a.numero, a.total, a.qtd_notas, a.pago_em, a.forma, a.observacao, a.comprovante_nome, a.criado_por_nome, a.criado_em,
             l.nome AS loja_nome, o.nome AS obra_nome
        FROM obra_material_acertos a JOIN obra_lojas l ON l.id = a.loja_id LEFT JOIN romatec_obras o ON o.id = a.obra_id
       ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY a.id DESC`, a as never[]);
