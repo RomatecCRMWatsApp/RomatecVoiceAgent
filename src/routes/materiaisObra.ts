@@ -166,6 +166,15 @@ router.get('/requisicoes/:id/nota', h(async (req, res) => {
 }));
 router.post('/requisicoes/:id/inventario', h(async (req) => repo.lancarNoInventario(id(req.params.id), usuario(req).sub)));
 
+// v3.226.1: reenviar o PDF da autorização para os retirantes (ex.: trocou o telefone)
+router.post('/requisicoes/:id/pdf-retirantes', h(async (req) => {
+  const q = await repo.obterRequisicao({ id: id(req.params.id) });
+  if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
+  if (!q.aprovado_em) throw new RegraErro('STATUS', 'Só depois que o empreendedor assinar.', 409);
+  const { enviarPdfRetirantes } = await import('./materiaisPortal');
+  return enviarPdfRetirantes(Number(q.id), String(q.aprovado_por_nome ?? 'o empreendedor'));
+}));
+
 export async function pdfAutorizacao(reqId: number): Promise<{ pdf: Buffer; nome: string }> {
   const q = await repo.obterRequisicao({ id: reqId }, { assinatura: true, eventos: true });
   if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);

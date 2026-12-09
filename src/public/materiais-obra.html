@@ -202,8 +202,19 @@ async function abaReq() {
   } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
 }
 
-const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Conferida', DEVOLVER_NOTA: '↩️ Nota devolvida', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada p/ autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Acerto', INVENTARIO: '🗃️ Inventário' };
+// v3.226.1: reenviar o PDF da autorização no WhatsApp de quem vai retirar
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest && ev.target.closest('#bPdfRet'); if (!b) return;
+  b.disabled = true; b.textContent = 'Enviando…';
+  try {
+    const r = await api(`/requisicoes/${S.reqAberta}/pdf-retirantes`, { method: 'POST' });
+    toast(`PDF enviado para ${r.enviados} retirante(s)${r.sem_fone ? ` · ${r.sem_fone} sem telefone` : ''}`);
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false; b.textContent = '📲 Reenviar PDF aos retirantes';
+});
+const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Conferida', DEVOLVER_NOTA: '↩️ Nota devolvida', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada p/ autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Acerto', INVENTARIO: '🗃️ Inventário', PDF_RETIRANTE: '📲 PDF enviado ao retirante' };
 async function detalhe(idr) {
+  S.reqAberta = idr;
   modal('<div class="muted">Carregando…</div>');
   let q;
   let parts = [];
@@ -227,7 +238,7 @@ async function detalhe(idr) {
     ${q.aprovado_em ? `<h3>✍️ Autorização</h3><img class="ass-img" src="${esc(q.assinatura_png || '')}" alt=""><div class="muted">${esc(q.aprovado_por_nome)} · CPF ${cpfFmt(q.aprovado_por_cpf)} · ${dh(q.aprovado_em)} · IP ${esc(q.aprovado_ip || '—')}</div>` : ''}
     ${q.nota_enviada_em ? `<h3>🧾 Nota</h3><div>NF <b>${esc(q.nota_numero || 's/n')}</b> · ${dt(q.nota_data)} · <b>${brl(q.nota_valor)}</b> · retirou <b>${esc(q.retirado_por_nome)}</b> · enviada por ${esc(q.nota_enviada_por)} em ${dh(q.nota_enviada_em)}</div>
       <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="abrir('/requisicoes/${q.id}/nota')">📎 Ver nota</button>` : ''}
-    <div class="row" style="margin-top:12px">${bt.join('')}<button class="btn btn-ghost btn-sm" onclick="abrir('/requisicoes/${q.id}/autorizacao.pdf')">📄 Autorização PDF</button>${['aguardando_aprovacao', 'recusada'].includes(q.status) ? '<button class="btn btn-ghost btn-sm" id="bEditar">✏️ Editar itens</button>' : ''}</div>
+    <div class="row" style="margin-top:12px">${bt.join('')}<button class="btn btn-ghost btn-sm" onclick="abrir('/requisicoes/${q.id}/autorizacao.pdf')">📄 Autorização PDF</button>${q.aprovado_em && q.status !== 'cancelada' ? `<button class="btn btn-ghost btn-sm" id="bPdfRet">📲 Reenviar PDF aos retirantes</button>` : ''}${['aguardando_aprovacao', 'recusada'].includes(q.status) ? '<button class="btn btn-ghost btn-sm" id="bEditar">✏️ Editar itens</button>' : ''}</div>
     ${verAqui.length ? `<div class="row" style="margin-top:8px">${botoesVer(verAqui)}</div>` : ''}
     <h3>💬 Conversa (empreendedor e loja recebem no WhatsApp)</h3>
     <div class="chat">${msgs.map((m) => `<div class="m${m.ator === 'gestao' ? ' g' : ''}"><small>${esc(m.ator_nome || 'Romatec')} · ${dh(m.criado_em)}</small>${esc(m.detalhe)}</div>`).join('') || '<div class="muted">Sem mensagens.</div>'}</div>

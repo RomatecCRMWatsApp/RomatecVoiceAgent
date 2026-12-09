@@ -314,6 +314,10 @@ async function evento(c: PoolConnection | typeof pool, reqId: number, tipo: stri
   await c.execute('INSERT INTO obra_requisicao_eventos (requisicao_id, tipo, ator, ator_id, ator_nome, detalhe, ip) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [reqId, tipo, ator, atorId, atorNome ? atorNome.slice(0, 150) : null, detalhe, ip ? ip.slice(0, 64) : null]);
 }
+/** v3.226.1: evento avulso na trilha (ex.: PDF da autorização enviado ao retirante). */
+export async function registrarEvento(reqId: number, tipo: string, ator: Ator, atorNome: string | null, detalhe: string | null) {
+  await evento(pool, reqId, tipo, ator, null, atorNome, detalhe ? detalhe.slice(0, 1000) : null);
+}
 export async function adicionarMensagem(reqId: number, ator: Ator, atorId: number | null, atorNome: string | null, texto: string) {
   const t = txt(texto, 2000);
   if (!t) throw new RegraErro('MENSAGEM', 'Escreva a mensagem.', 400);

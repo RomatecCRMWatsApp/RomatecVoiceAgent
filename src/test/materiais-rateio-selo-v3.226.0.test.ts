@@ -89,3 +89,19 @@ describe('passo a passo', () => {
     expect(r.text).toContain('og-vendedor.jpg');
   });
 });
+
+describe('PDF para o retirante (v3.226.1)', () => {
+  it('texto lista os itens, a loja e pede documento com foto', async () => {
+    vi.doUnmock('../services/materiais/materiaisAvisos');
+    const av = await vi.importActual<typeof import('../services/materiais/materiaisAvisos')>('../services/materiais/materiaisAvisos');
+    const t = av.textoRetirante('joão silva', { numero: 'REQ-9', obra_nome: '91-VAZ', loja_nome: 'Central Madeiras', valor_limite: 500, itens: [{ descricao: 'Cimento', unidade: 'SC', qtd_solicitada: 20 }] }, 'Eudemberto');
+    expect(t).toContain('REQ-9');
+    expect(t).toContain('Central Madeiras');
+    expect(t).toContain('Cimento — 20 SC');
+    expect(t).toContain('documento com foto');
+  });
+  it('sem telefone não tenta enviar', async () => {
+    const av = await vi.importActual<typeof import('../services/materiais/materiaisAvisos')>('../services/materiais/materiaisAvisos');
+    expect((await av.enviarPdf('', 'x', 'AAAA', 'a.pdf')).ok).toBe(false);
+  });
+});

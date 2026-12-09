@@ -234,6 +234,25 @@ router.post('/api/entrar', h(async (req) => {
   return { perfis: ps.map((p) => ({ token: gerarSessao(p.id), tipo: p.tipo, nome: p.nome, loja: lojas.find((l) => Number(l.id) === Number(p.loja_id))?.nome ?? null })) };
 }));
 
+// v3.226.1: assim que o empreendedor assina, cada retirante recebe no WhatsApp o PDF da autorização para apresentar na loja.
+export async function enviarPdfRetirantes(reqId: number, autorizou: string): Promise<{ enviados: number; sem_fone: number }> {
+  let enviados = 0, semFone = 0;
+  try {
+    const q = await repo.obterRequisicao({ id: reqId }, { assinatura: true, eventos: true });
+    if (!q || !q.aprovado_em) return { enviados, sem_fone: semFone };
+    const pdf = await pdfDeHtml(htmlAutorizacao(q as unknown as DadosAutorizacao, await extrasAutorizacao(String(q.codigo_validacao))));
+    const b64 = pdf.toString('base64'); const nome = `Autorizacao_${q.numero}.pdf`;
+    for (const r of q.retirantes) {
+      if (String(r.telefone ?? '').replace(/\D/g, '').length < 10) { semFone++; continue; }
+      const e = await av.enviarPdf(String(r.telefone), av.textoRetirante(String(r.nome), q as never, autorizou), b64, nome);
+      if (e.ok) enviados++;
+    }
+    await repo.registrarEvento(reqId, 'PDF_RETIRANTE', 'gestao', 'Sistema',
+      `PDF da autorização enviado no WhatsApp de ${enviados} retirante(s)${semFone ? ` · ${semFone} sem telefone cadastrado` : ''}`);
+  } catch (e) { console.warn('[materiais] PDF para retirantes:', (e as Error).message); }
+  return { enviados, sem_fone: semFone };
+}
+
 // v3.226.0: empreendedores de todas as obras da requisição (compartilhada), sem repetir.
 async function empreendedoresDe(q: { [k: string]: unknown }) {
   const obras = await repo.obrasDaRequisicao(Number(q.id), Number(q.obra_id));
@@ -346,6 +365,7 @@ router.post('/api/requisicoes/:id/autorizar', h(async (req) => {
   const envios = await Promise.all(vs.map((v) => av.avisar(v, av.textoAutorizadaLoja(v, q as never, p.nome), { titulo: '✅ Autorização liberada para venda', corpo: `${(q as { numero?: string } | null)?.numero ?? ''} assinada por ${p.nome} — toque para liberar.`, tag: 'req-' + rid })));
   const g = av.gestorFone();
   if (q && g) await av.enviar(g, av.textoGestor(q as never, `✍️ Autorizada e assinada por ${p.nome}. ${vs.length ? `Loja avisada (${envios.filter((e) => e.ok).length}/${vs.length}).` : '⚠️ A loja não tem vendedor com acesso liberado.'}`));
+  if (q) void enviarPdfRetirantes(rid, p.nome);
   return { ok: true, lojas_avisadas: envios.filter((e) => e.ok).length, sem_vendedor: vs.length === 0 };
 }));
 router.post('/api/requisicoes/:id/recusar', h(async (req) => {

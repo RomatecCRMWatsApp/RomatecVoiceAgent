@@ -32,6 +32,27 @@ export async function avisar(p: { id: number; whatsapp: string | null }, texto: 
   return e;
 }
 
+/** v3.226.1: manda um PDF no WhatsApp (com um texto antes). Nunca lança erro. */
+export async function enviarPdf(fone: string | null | undefined, texto: string, pdfB64: string, nomeArquivo: string): Promise<Envio> {
+  const para = String(fone ?? '');
+  if (para.replace(/\D/g, '').length < 10) return { para, ok: false, erro: 'sem WhatsApp' };
+  try {
+    const wa = await import('../../integrations/whatsapp');
+    await wa.sendReply(para, texto);
+    await wa.sendDocument(para, pdfB64, nomeArquivo, 'pdf');
+    return { para, ok: true };
+  } catch (e) {
+    console.warn('[materiais-avisos] falha no envio do PDF:', (e as Error).message);
+    return { para, ok: false, erro: (e as Error).message };
+  }
+}
+export function textoRetirante(nome: string, r: { numero: string; obra_nome: string | null; loja_nome: string; rateio_txt?: string | null; valor_limite: number | null; itens: Array<{ descricao: string; unidade: string; qtd_solicitada: number }> }, autorizou: string): string {
+  const itens = r.itens.slice(0, 15).map((i) => `• ${i.descricao} — ${Number(i.qtd_solicitada).toLocaleString('pt-BR')} ${i.unidade}`).join('\n');
+  return `✅ ${primeiro(nome)}, você está *autorizado(a)* a retirar material.\n\n📄 *${r.numero}* — autorizada e assinada por ${autorizou}\n🏗️ ${r.rateio_txt || r.obra_nome || 'Obra'}\n🏪 *${r.loja_nome}*` +
+    `${r.valor_limite != null ? `\n💰 Limite: R$ ${fmtBRL(r.valor_limite)}` : ''}\n\n${itens}${r.itens.length > 15 ? `\n… e mais ${r.itens.length - 15} item(ns)` : ''}\n\n` +
+    `👉 Apresente o *PDF abaixo* e um *documento com foto* na loja. Só retire os itens listados. Na retirada, *assine a nota* da loja.${ASS}`;
+}
+
 export const gestorFone = () => process.env.MATERIAIS_GESTOR_WHATSAPP || process.env.CEO_WHATSAPP_PHONE || null;
 
 export function textoConvite(p: { nome: string; tipo: 'empreendedor' | 'vendedor' }, convite: string, extra: string | null): string {
