@@ -80,6 +80,7 @@
   /* app */
   header.topo{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;padding:12px 16px;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px}
   header.topo img{width:36px;height:36px;border-radius:9px;background:#fff;object-fit:contain;padding:3px}
+  header.topo img.parc{width:auto;max-width:120px;height:44px;padding:3px 6px}
   header.topo .t{flex:1;min-width:0}
   header.topo b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header.topo small{color:var(--gold-soft);font-size:12px}
@@ -195,7 +196,7 @@
 <!-- ══════════ APP ══════════ -->
 <section id="app" hidden>
   <header class="topo">
-    <img src="/romatec-logo-removebg-preview.png" alt="">
+    <img id="hLogo" src="/romatec-logo-removebg-preview.png" alt="">
     <div class="t"><b id="hNome">—</b><small id="hPapel">—</small></div>
     <button id="bSair" type="button">Sair</button>
   </header>
@@ -327,6 +328,9 @@ async function iniciar() {
   $('#login').hidden = true; $('#app').hidden = false;
   if (mostrarLogin.ceu) { mostrarLogin.ceu.parar(); mostrarLogin.ceu = null; ceu = { estado() {} }; }
   $('#hNome').textContent = S.eu.nome;
+  // v3.225.2: no topo vai a logo da empresa da pessoa (Dacity p/ empreendedor, Central Madeiras p/ vendedor)
+  const LOGO_PARC = { 'dacity': '/materiais/parceiros/dacity.png', 'central-madeiras': '/materiais/parceiros/central-madeiras.jpg' };
+  if (LOGO_PARC[S.eu.parceiro]) { $('#hLogo').src = LOGO_PARC[S.eu.parceiro]; $('#hLogo').classList.add('parc'); $('#hLogo').alt = S.eu.parceiro; }
   $('#hPapel').textContent = S.eu.tipo === 'empreendedor' ? `Empreendedor · ${S.eu.obras.map((o) => o.nome).join(', ') || 'sem obra vinculada'}` : `Vendedor · ${S.eu.loja || ''}`;
   if (S.eu.visualizacao && !$('#faixaVer')) {
     const f = document.createElement('div'); f.id = 'faixaVer'; f.setAttribute('role', 'status');

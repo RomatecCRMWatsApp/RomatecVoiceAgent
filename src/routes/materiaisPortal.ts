@@ -258,7 +258,7 @@ router.get('/api/eu', h(async (req) => {
   const obras = p.tipo === 'empreendedor' ? await repo.obrasDoParticipante(p.id) : [];
   const todas = obras.length ? (await repo.listarObras()).filter((o) => obras.includes(Number(o.id))) : [];
   const loja = p.loja_id ? await repo.obterLoja(p.loja_id) : null;
-  return { id: p.id, tipo: p.tipo, nome: p.nome, loja: loja?.nome ?? null, obras: todas.map((o) => ({ id: o.id, nome: o.nome })), visualizacao: emVisualizacao(req), status: p.status };
+  return { id: p.id, tipo: p.tipo, nome: p.nome, loja: loja?.nome ?? null, obras: todas.map((o) => ({ id: o.id, nome: o.nome })), parceiro: parceiroDoConvite({ tipo: p.tipo, loja_nome: loja?.nome ?? null, obras_nomes: todas.map((o) => String(o.nome)) }), visualizacao: emVisualizacao(req), status: p.status };
 }));
 
 // v3.225.0: avisos no celular (Web Push). Sem chaves VAPID → chave null e o app usa só o aviso com som.
