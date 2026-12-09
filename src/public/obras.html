@@ -2696,6 +2696,10 @@ function renderObras() {
           <a href="/inventario-obra.html?obra=${o.id}&obra_nome=${encodeURIComponent(o.nome||'')}"
             title="Inventário de Obra: o que a obra tem e o que vai entrando — notas fiscais, utilização, saldo e relatório fotográfico"
             style="background:transparent; border:1px solid var(--neon); color:var(--neon); font-size:12px; font-weight:600; padding:4px 10px; border-radius:6px; text-decoration:none;">🗃️ Inventário →</a>
+          <!-- v3.219.0: Materiais com autorização do empreendedor + nota da loja + acerto -->
+          <a href="/materiais-obra.html?obra=${o.id}&obra_nome=${encodeURIComponent(o.nome||'')}"
+            title="Requisição de material: empreendedor autoriza e assina, loja libera e envia a nota, acerto e quantitativo"
+            style="background:transparent; border:1px solid #C9A84C; color:#C9A84C; font-size:12px; font-weight:600; padding:4px 10px; border-radius:6px; text-decoration:none;">📦 Materiais / Autorizações →</a>
           <!-- v3.125.0: Diário de Obra desta obra (visitas técnicas + anexos) -->
           <a href="/diario-obra.html?obra=${o.id}&obra_nome=${encodeURIComponent(o.nome||'')}"
             title="Diário de Obra: visitas técnicas com observações, pendências, solicitações do proprietário e anexos"

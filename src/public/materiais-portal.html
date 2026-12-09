@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0C3320">
+<title>Materiais da Obra — Romatec</title>
+<style>
+  :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--gold-soft:#E3D19A;--paper:#f2f0e9;--ink:#1C1C18;--muted:#6A6656;--line:#D8D3C4;--danger:#dc2626;--ok:#0f7a52;--warn:#b45309}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+  [hidden]{display:none!important}
+  button{font-family:inherit}
+  .btn{border:0;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:700;cursor:pointer;width:100%}
+  .btn-primary{background:var(--green);color:#fff}
+  .btn-gold{background:var(--gold);color:var(--green)}
+  .btn-ghost{background:#fff;color:var(--green);border:1px solid var(--gold)}
+  .btn-danger{background:#fff;color:var(--danger);border:1px solid var(--danger)}
+  .btn-sm{padding:8px 12px;font-size:13px;width:auto}
+  .btn:disabled{opacity:.55}
+  input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;font-size:16px;font-family:inherit;background:#fff;color:var(--ink)}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .muted{color:var(--muted);font-size:13px}
+  .msg{margin-top:10px;padding:10px 12px;border-radius:9px;background:#fdecec;color:var(--danger);font-size:14px}
+  .msg.ok{background:#e7f6ef;color:var(--ok)}
+
+  /* login */
+  #login{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px 18px;background:radial-gradient(120% 55% at 50% 0%,#1d5a39 0%,var(--green) 60%);color:#fff}
+  .marca{text-align:center;margin-top:8px}
+  .marca .logo{width:230px;height:100px;border-radius:20px;background:#fff;display:grid;place-items:center;margin:0 auto 10px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .marca .logo img{width:210px;height:86px;object-fit:contain}
+  .marca .k{color:var(--gold-soft);letter-spacing:3px;font-size:11px;text-transform:uppercase}
+  .marca h1{margin:4px 0 0;font-size:22px}
+  .cartao{width:100%;max-width:400px;background:#fff;color:var(--ink);border-radius:16px;padding:18px 16px;margin-top:22px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+  .cartao h2{margin:0 0 4px;color:var(--green);font-size:19px}
+  .codigo{letter-spacing:10px;text-align:center;font-size:24px;font-weight:700}
+  .linha{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+  .link{background:none;border:0;color:var(--green);font-weight:700;font-size:14px;padding:8px 2px;cursor:pointer}
+  .parceiros{width:100%;max-width:400px;margin-top:auto;padding-top:26px;text-align:center}
+  .parceiros .t{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold-soft);margin-bottom:10px}
+  .parceiros .lista{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+  .parceiro{background:#fff;border-radius:14px;min-width:150px;max-width:190px;flex:1 1 150px;height:104px;display:grid;place-items:center;padding:5px;overflow:hidden;color:var(--green)}
+  .parceiro img{max-width:100%;max-height:94px;object-fit:contain;border-radius:9px}
+  .parceiro b{font-size:13px;line-height:1.2}
+  .parceiro small{display:block;font-size:10px;color:var(--muted);font-weight:600}
+  .rod{font-size:11px;color:var(--gold-soft);margin-top:14px;text-align:center}
+
+  /* app */
+  header.topo{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;padding:12px 16px;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px}
+  header.topo img{width:36px;height:36px;border-radius:9px;background:#fff;object-fit:contain;padding:3px}
+  header.topo .t{flex:1;min-width:0}
+  header.topo b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header.topo small{color:var(--gold-soft);font-size:12px}
+  header.topo button{background:transparent;border:1px solid var(--gold);color:var(--gold-soft);border-radius:8px;padding:6px 10px;font-size:12px}
+  .wrap{max-width:820px;margin:0 auto;padding:14px 14px 80px}
+  .filtros{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+  .filtros button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+  .filtros button.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+  .req{cursor:pointer;border-left:4px solid var(--line)}
+  .req .n{font-weight:800;color:var(--green)}
+  .req .m{font-size:13px;color:var(--muted);margin-top:3px}
+  .pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:#eceade;color:var(--muted)}
+  .s-aguardando_aprovacao{border-left-color:#f59e0b}.s-aguardando_aprovacao .pill{background:#fff4e5;color:var(--warn)}
+  .s-aprovada{border-left-color:#3b82f6}.s-aprovada .pill{background:#e8f0fe;color:#1d4ed8}
+  .s-acatada{border-left-color:#8b5cf6}.s-acatada .pill{background:#f1ebff;color:#6d28d9}
+  .s-retirada,.s-conferida{border-left-color:var(--ok)}.s-retirada .pill,.s-conferida .pill{background:#e7f6ef;color:var(--ok)}
+  .s-recusada,.s-cancelada{border-left-color:var(--danger)}.s-recusada .pill,.s-cancelada .pill{background:#fdecec;color:var(--danger)}
+  .vazio{text-align:center;color:var(--muted);padding:30px 10px}
+  h3{color:var(--green);font-size:15px;margin:16px 0 8px;border-bottom:2px solid var(--gold);padding-bottom:4px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:7px 4px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+  th{font-size:11px;color:var(--muted);text-transform:uppercase}
+  td.r,th.r{text-align:right;white-space:nowrap}
+  .pessoas{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+  .pessoa{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;background:#fff}
+  .pessoa.sel{border-color:var(--ok);background:#e7f6ef}
+  .pessoa img,.pessoa .sem{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#eceade;display:grid;place-items:center;margin:0 auto 6px;font-size:34px;color:var(--muted)}
+  .pessoa b{display:block;font-size:13px}
+  .pessoa small{color:var(--muted);font-size:11px}
+  .ass-box{border:2px dashed var(--gold);border-radius:12px;background:#fffdf6;position:relative;touch-action:none}
+  .ass-box canvas{display:block;width:100%;height:180px}
+  .ass-box .dica{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#b8a873;font-size:12px;pointer-events:none}
+  .ass-img{max-width:100%;height:90px;object-fit:contain;border-bottom:1px solid #333;background:#fff}
+  .tl{font-size:13px}
+  .tl div{padding:6px 0;border-bottom:1px dashed #e5e0d0}
+  .tl small{color:var(--muted)}
+  .chat .m{background:#f6f4ec;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
+  .chat .m.eu{background:#e7f6ef;margin-left:20%}
+  .chat .m small{display:block;color:var(--muted);font-size:11px;margin-bottom:2px}
+  .acoes{display:grid;gap:8px;margin-top:12px}
+  .alerta{background:#fff4e5;border:1px solid #f59e0b;color:var(--warn);padding:8px 10px;border-radius:9px;font-size:13px;margin:6px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .kpi{background:#fff;border-top:3px solid var(--green2);border-radius:10px;padding:10px;text-align:center}
+  .kpi b{display:block;font-size:16px;color:var(--green)}
+  .kpi small{font-size:11px;color:var(--muted)}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:12px 16px;border-radius:10px;font-size:14px;z-index:90;max-width:92%;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  .toast.err{background:var(--danger)}
+  .voltar{background:none;border:0;color:var(--green);font-weight:700;font-size:14px;padding:4px 0 10px;cursor:pointer}
+  .prev-nota{max-width:100%;max-height:260px;border-radius:9px;margin-top:8px;border:1px solid var(--line)}
+  .item-loja{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px}
+  .item-loja b{font-size:14px;color:var(--green)}
+  .item-loja .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
+  .item-loja input{padding:9px;font-size:15px}
+  .item-loja label{margin:0 0 2px;font-size:10px}
+  @media (min-width:700px){ .kpis{grid-template-columns:repeat(4,1fr)} }
+</style>
+</head>
+<body>
+
+<!-- ══════════ LOGIN ══════════ -->
+<section id="login" hidden>
+  <div class="marca">
+    <div class="logo"><img src="/romatec-logo-removebg-preview.png" alt="Romatec"></div>
+    <div class="k">Romatec Consultoria Total</div>
+    <h1>Gestão de Obra</h1>
+    <div class="muted" style="color:#cfe3d6;margin-top:4px">Portal de Materiais — autorizações e notas</div>
+  </div>
+
+  <div class="cartao">
+    <form id="fCpf" novalidate>
+      <h2>Entrar</h2>
+      <p class="muted" style="margin:0 0 6px">Use o CPF do seu cadastro. Vamos mandar um código de 6 números no seu WhatsApp.</p>
+      <label for="cpf">CPF</label>
+      <input id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="off">
+      <button class="btn btn-primary" style="margin-top:12px" type="submit" id="bCodigo">Receber código no WhatsApp</button>
+    </form>
+    <form id="fCodigo" novalidate hidden>
+      <h2>Código</h2>
+      <p class="muted" id="txtDestino" style="margin:0 0 6px"></p>
+      <input id="codigo" class="codigo" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code">
+      <button class="btn btn-primary" style="margin-top:12px" type="submit" id="bEntrar">Entrar</button>
+      <div class="linha"><button type="button" class="link" id="bReenviar">Reenviar código</button><button type="button" class="link" id="bTrocar">Trocar CPF</button></div>
+    </form>
+    <div id="perfis" hidden>
+      <h2>Entrar como</h2>
+      <div id="listaPerfis" class="acoes"></div>
+    </div>
+    <div id="msgLogin" class="msg" hidden></div>
+  </div>
+
+  <div class="parceiros" id="parceiros" hidden>
+    <div class="t">Parceiros</div>
+    <div class="lista" id="listaParceiros"></div>
+  </div>
+  <div class="rod">Romatec Consultoria Total · Açailândia/MA</div>
+</section>
+
+<!-- ══════════ APP ══════════ -->
+<section id="app" hidden>
+  <header class="topo">
+    <img src="/romatec-logo-removebg-preview.png" alt="">
+    <div class="t"><b id="hNome">—</b><small id="hPapel">—</small></div>
+    <button id="bSair" type="button">Sair</button>
+  </header>
+  <div class="wrap" id="conteudo"></div>
+</section>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = (v) => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qtd = (v) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const dh = (d) => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sem storage */ } } };
+function toast(t, erro) { const el = $('#toast'); el.textContent = t; el.className = 'toast' + (erro ? ' err' : ''); el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 3800); }
+
+const S = { token: ls.get('mat_token'), eu: null, lista: [], filtro: 'pendentes', cpf: '' };
+
+async function api(caminho, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (S.token) headers.Authorization = 'Bearer ' + S.token;
+  const r = await fetch('/materiais/api' + caminho, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (r.status === 401 && S.token) { sair(); throw new Error('Sessão expirada — entre de novo.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+  return j;
+}
+async function abrirArquivo(caminho, nome) {
+  try {
+    const r = await fetch('/materiais/api' + caminho, { headers: { Authorization: 'Bearer ' + S.token } });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || 'Erro ' + r.status); }
+    const b = await r.blob(); const u = URL.createObjectURL(b);
+    const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (nome) a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── LOGIN ────────────────────────────────────────────────────────────────────
+const mascaraCpf = (s) => { const d = String(s).replace(/\D/g, '').slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); };
+function msgLogin(t, ok) { const m = $('#msgLogin'); m.textContent = t || ''; m.className = 'msg' + (ok ? ' ok' : ''); m.hidden = !t; }
+async function carregarParceiros() {
+  try {
+    const { parceiros } = await api('/parceiros');
+    if (!parceiros.length) return;
+    $('#listaParceiros').innerHTML = parceiros.map((p) => `<div class="parceiro" title="${esc(p.nome)}">${p.tem_logo ? `<img src="/materiais/api/parceiros/${p.id}/logo?v=${esc(p.v)}" alt="${esc(p.nome)}">` : `<div><b>${esc(p.nome)}</b>${p.papel ? `<small>${esc(p.papel)}</small>` : ''}</div>`}</div>`).join('');
+    $('#parceiros').hidden = false;
+  } catch { /* sem parceiros */ }
+}
+function mostrarLogin() {
+  $('#app').hidden = true; $('#login').hidden = false;
+  $('#fCpf').hidden = false; $('#fCodigo').hidden = true; $('#perfis').hidden = true; msgLogin('');
+  carregarParceiros();
+}
+$('#cpf').addEventListener('input', (e) => { e.target.value = mascaraCpf(e.target.value); });
+async function pedirCodigo() {
+  const cpf = $('#cpf').value.replace(/\D/g, '');
+  if (cpf.length !== 11) { msgLogin('Digite os 11 números do CPF.'); return; }
+  $('#bCodigo').disabled = true; msgLogin('');
+  try {
+    const r = await api('/codigo', { method: 'POST', body: { cpf } });
+    S.cpf = cpf; $('#txtDestino').textContent = `Enviamos para o WhatsApp ${r.destino}.`;
+    $('#fCpf').hidden = true; $('#fCodigo').hidden = false; $('#codigo').value = ''; $('#codigo').focus();
+  } catch (e) { msgLogin(e.message); } finally { $('#bCodigo').disabled = false; }
+}
+$('#fCpf').addEventListener('submit', (e) => { e.preventDefault(); pedirCodigo(); });
+$('#bReenviar').onclick = () => { $('#fCodigo').hidden = true; $('#fCpf').hidden = false; pedirCodigo(); };
+$('#bTrocar').onclick = () => { $('#fCodigo').hidden = true; $('#fCpf').hidden = false; msgLogin(''); };
+$('#fCodigo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const codigo = $('#codigo').value.replace(/\D/g, '');
+  if (codigo.length !== 6) { msgLogin('Digite os 6 números.'); return; }
+  $('#bEntrar').disabled = true;
+  try {
+    const { perfis } = await api('/entrar', { method: 'POST', body: { cpf: S.cpf, codigo } });
+    if (perfis.length === 1) { entrarComo(perfis[0].token); return; }
+    $('#fCodigo').hidden = true; $('#perfis').hidden = false;
+    $('#listaPerfis').innerHTML = perfis.map((p, i) => `<button class="btn ${i ? 'btn-ghost' : 'btn-primary'}" data-i="${i}">${p.tipo === 'empreendedor' ? '🏗️ Empreendedor (dono da obra)' : '🏪 Vendedor — ' + esc(p.loja || 'loja')}</button>`).join('');
+    $('#listaPerfis').querySelectorAll('button').forEach((b) => { b.onclick = () => entrarComo(perfis[Number(b.dataset.i)].token); });
+  } catch (e2) { msgLogin(e2.message); } finally { $('#bEntrar').disabled = false; }
+});
+function entrarComo(t) { S.token = t; ls.set('mat_token', t); iniciar(); }
+function sair() { S.token = null; S.eu = null; ls.set('mat_token', null); mostrarLogin(); }
+$('#bSair').onclick = sair;
+
+// ── APP ──────────────────────────────────────────────────────────────────────
+async function iniciar() {
+  if (!S.token) { mostrarLogin(); return; }
+  try { S.eu = await api('/eu'); } catch { mostrarLogin(); return; }
+  $('#login').hidden = true; $('#app').hidden = false;
+  $('#hNome').textContent = S.eu.nome;
+  $('#hPapel').textContent = S.eu.tipo === 'empreendedor' ? `Empreendedor · ${S.eu.obras.map((o) => o.nome).join(', ') || 'sem obra vinculada'}` : `Vendedor · ${S.eu.loja || ''}`;
+  rota();
+}
+window.addEventListener('hashchange', rota);
+function rota() {
+  if (!S.eu) return;
+  const m = /^#req-(\d+)/.exec(location.hash);
+  if (m) abrirReq(Number(m[1])); else if (location.hash === '#relatorio') relatorio(); else listar();
+}
+
+const PEND = { empreendedor: ['aguardando_aprovacao'], vendedor: ['aprovada', 'acatada'] };
+async function listar() {
+  const c = $('#conteudo');
+  c.innerHTML = '<div class="vazio">Carregando…</div>';
+  try { S.lista = (await api('/requisicoes')).requisicoes; } catch (e) { c.innerHTML = `<div class="msg">${esc(e.message)}</div>`; return; }
+  const pend = S.lista.filter((q) => PEND[S.eu.tipo].includes(q.status));
+  const filtros = [['pendentes', `${S.eu.tipo === 'empreendedor' ? 'Para autorizar' : 'Para atender'} (${pend.length})`], ['todas', `Todas (${S.lista.length})`]];
+  const lista = S.filtro === 'pendentes' ? pend : S.lista;
+  c.innerHTML = `
+    ${S.eu.tipo === 'empreendedor' && S.eu.obras.length ? `<button class="btn btn-ghost" style="margin-bottom:10px" onclick="location.hash='#relatorio'">📊 Quantitativo e investimento da obra</button>` : ''}
+    <div class="filtros">${filtros.map(([k, t]) => `<button class="${S.filtro === k ? 'on' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
+    ${lista.length ? lista.map(cardReq).join('') : `<div class="vazio">${S.filtro === 'pendentes' ? 'Nada pendente agora. ✅' : 'Nenhuma requisição ainda.'}</div>`}`;
+  c.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { S.filtro = b.dataset.f; listar(); }; });
+  c.querySelectorAll('[data-req]').forEach((b) => { b.onclick = () => { location.hash = '#req-' + b.dataset.req; }; });
+}
+function cardReq(q) {
+  return `<div class="card req s-${esc(q.status)}" data-req="${q.id}">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="n">${esc(q.numero)}</span><span class="pill">${esc(q.status_txt)}</span></div>
+    <div class="m">🏗️ ${esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)}</div>
+    <div class="m">👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota ' + brl(q.nota_valor) : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
+    <div class="m">${dh(q.criado_em)}</div></div>`;
+}
+
+const ROT_EV = { CRIADA: '📝 Requisição criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada pela loja', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Nota conferida pela Romatec', DEVOLVER_NOTA: '↩️ Nota devolvida para correção', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada para autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Entrou no acerto', INVENTARIO: '🗃️ Lançada no inventário' };
+
+async function abrirReq(idr) {
+  const c = $('#conteudo');
+  c.innerHTML = '<div class="vazio">Carregando…</div>';
+  let q;
+  try { q = (await api('/requisicoes/' + idr)).requisicao; } catch (e) { c.innerHTML = `<button class="voltar" onclick="location.hash=''">‹ Voltar</button><div class="msg">${esc(e.message)}</div>`; return; }
+  const emp = S.eu.tipo === 'empreendedor', vend = !emp;
+  const temEntrega = q.itens.some((i) => i.qtd_fornecida != null);
+  const eventos = q.eventos.filter((e) => e.tipo !== 'MENSAGEM');
+  const msgs = q.eventos.filter((e) => e.tipo === 'MENSAGEM');
+  c.innerHTML = `
+    <button class="voltar" onclick="location.hash=''">‹ Voltar</button>
+    <div class="card req s-${esc(q.status)}" style="cursor:default">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="n" style="font-size:18px">${esc(q.numero)}</span><span class="pill">${esc(q.status_txt)}</span></div>
+      <div class="m">🏗️ <b>${esc(q.obra_nome)}</b>${q.obra_endereco ? ' · ' + esc(q.obra_endereco) : ''}</div>
+      <div class="m">🏪 ${esc(q.loja_nome)} · limite: <b>${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}</b></div>
+      ${q.observacao ? `<div class="m">📌 ${esc(q.observacao)}</div>` : ''}
+      ${q.recusa_motivo ? `<div class="alerta">Recusa: ${esc(q.recusa_motivo)}</div>` : ''}
+      ${q.cancelado_motivo ? `<div class="alerta">Cancelada: ${esc(q.cancelado_motivo)} — <b>não entregar</b>.</div>` : ''}
+      ${(q.alertas || []).map((a) => `<div class="alerta">⚠ ${esc(a)}</div>`).join('')}
+    </div>
+
+    <h3>👷 Autorizados a retirar ${vend ? '<small class="muted">(confira a foto e o documento)</small>' : ''}</h3>
+    <div class="pessoas" id="pessoas">${q.retirantes.map((r) => `<div class="pessoa${q.retirado_por_id === r.id ? ' sel' : ''}" data-ret="${r.id}">
+      ${r.tem_foto ? `<img data-foto="${r.id}" alt="">` : '<div class="sem">👤</div>'}<b>${esc(r.nome)}</b><small>${esc(r.funcao || '')}<br>CPF ${esc(r.cpf)}</small>${q.retirado_por_id === r.id ? '<div class="pill" style="margin-top:4px;background:#e7f6ef;color:#0f7a52">retirou</div>' : ''}</div>`).join('')}</div>
+
+    <h3>📦 Materiais</h3>
+    <table><tr><th>Material</th><th class="r">Autorizado</th>${temEntrega ? '<th class="r">Entregue</th><th class="r">Valor</th>' : ''}</tr>
+    ${q.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td class="r">${qtd(i.qtd_solicitada)} ${esc(i.unidade)}</td>${temEntrega ? `<td class="r">${qtd(i.qtd_fornecida)}</td><td class="r">${brl(i.valor_total)}</td>` : ''}</tr>`).join('')}</table>
+
+    ${q.aprovado_em ? `<h3>✍️ Autorização</h3><div class="card"><img class="ass-img" src="${esc(q.assinatura_png || '')}" alt="assinatura"><div class="muted" style="margin-top:6px"><b>${esc(q.aprovado_por_nome)}</b> · ${dh(q.aprovado_em)}</div></div>` : ''}
+    ${q.nota_enviada_em ? `<h3>🧾 Nota</h3><div class="card"><div>NF <b>${esc(q.nota_numero || 's/n')}</b> · ${brl(q.nota_valor)} · retirado por <b>${esc(q.retirado_por_nome)}</b></div><div class="muted">Enviada por ${esc(q.nota_enviada_por)} em ${dh(q.nota_enviada_em)}</div><button class="btn btn-ghost btn-sm" style="margin-top:8px" id="bVerNota">📎 Ver nota</button></div>` : ''}
+
+    <div id="areaAcao"></div>
+
+    <button class="btn btn-ghost" style="margin-top:12px" id="bPdf">📄 Autorização em PDF</button>
+
+    <h3>💬 Conversa</h3>
+    <div class="chat">${msgs.map((m) => `<div class="m${(emp && m.ator === 'proprietario') || (vend && m.ator === 'loja') ? ' eu' : ''}"><small>${esc(m.ator_nome || (m.ator === 'gestao' ? 'Romatec' : ''))} · ${dh(m.criado_em)}</small>${esc(m.detalhe)}</div>`).join('') || '<div class="muted">Sem mensagens. Use para combinar com a Romatec e com a loja.</div>'}</div>
+    <textarea id="txtMsg" rows="2" placeholder="Escreva para a Romatec${vend ? ' e o empreendedor' : ' e a loja'}…" style="margin-top:6px"></textarea>
+    <button class="btn btn-primary btn-sm" style="margin-top:6px" id="bMsg">Enviar mensagem</button>
+
+    <h3>🕓 Histórico</h3>
+    <div class="tl">${eventos.map((e) => `<div>${esc(ROT_EV[e.tipo] || e.tipo)} — <b>${esc(e.ator_nome || '')}</b> <small>${dh(e.criado_em)}</small>${e.detalhe ? `<br><small>${esc(e.detalhe)}</small>` : ''}</div>`).join('')}</div>`;
+
+  // fotos com Bearer
+  c.querySelectorAll('img[data-foto]').forEach(async (img) => {
+    try { const r = await fetch(`/materiais/api/retirantes/${img.dataset.foto}/foto?req=${q.id}`, { headers: { Authorization: 'Bearer ' + S.token } }); if (r.ok) img.src = URL.createObjectURL(await r.blob()); } catch { /* sem foto */ }
+  });
+  $('#bPdf').onclick = () => abrirArquivo(`/requisicoes/${q.id}/autorizacao.pdf`);
+  if ($('#bVerNota')) $('#bVerNota').onclick = () => abrirArquivo(`/requisicoes/${q.id}/nota`);
+  $('#bMsg').onclick = async () => {
+    const texto = $('#txtMsg').value.trim(); if (!texto) return;
+    $('#bMsg').disabled = true;
+    try { await api(`/requisicoes/${q.id}/mensagem`, { method: 'POST', body: { texto } }); toast('Mensagem enviada'); abrirReq(q.id); } catch (e) { toast(e.message, true); $('#bMsg').disabled = false; }
+  };
+  if (emp && q.status === 'aguardando_aprovacao') acaoAutorizar(q);
+  if (vend && q.status === 'aprovada') acaoLiberar(q);
+  if (vend && (q.status === 'acatada' || q.status === 'retirada')) acaoNota(q);
+}
+
+// ── empreendedor: assinar ────────────────────────────────────────────────────
+function acaoAutorizar(q) {
+  const a = $('#areaAcao');
+  a.innerHTML = `<h3>✍️ Sua decisão</h3><div class="card">
+    <p class="muted" style="margin-top:0">Ao assinar, você autoriza a <b>${esc(q.loja_nome)}</b> a entregar os materiais acima${q.valor_limite != null ? `, até <b>${brl(q.valor_limite)}</b>,` : ''} somente às pessoas listadas.</p>
+    <div class="ass-box"><canvas id="cv"></canvas><div class="dica" id="dica">Assine aqui com o dedo</div></div>
+    <div class="linha"><button class="link" id="bLimpar" type="button">Limpar assinatura</button></div>
+    <div class="acoes"><button class="btn btn-primary" id="bAutorizar">✅ Assinar e autorizar</button><button class="btn btn-danger" id="bRecusar">Recusar</button></div></div>`;
+  const cv = $('#cv'); const ctx = cv.getContext('2d'); let riscou = false, des = false, ult = null;
+  const ajustar = () => { const r = cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.scale(d, d); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1f4d'; riscou = false; $('#dica').hidden = false; };
+  ajustar();
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  cv.addEventListener('pointerdown', (e) => { des = true; ult = pt(e); cv.setPointerCapture(e.pointerId); $('#dica').hidden = true; });
+  cv.addEventListener('pointermove', (e) => { if (!des) return; const p = pt(e); ctx.beginPath(); ctx.moveTo(ult.x, ult.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ult = p; riscou = true; });
+  const fim = () => { des = false; }; cv.addEventListener('pointerup', fim); cv.addEventListener('pointercancel', fim);
+  $('#bLimpar').onclick = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ajustar(); };
+  $('#bAutorizar').onclick = async () => {
+    if (!riscou) { toast('Assine no quadro antes de autorizar.', true); return; }
+    // fundo branco para o PDF
+    const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+    const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
+    $('#bAutorizar').disabled = true;
+    try {
+      const r = await api(`/requisicoes/${q.id}/autorizar`, { method: 'POST', body: { assinatura: out.toDataURL('image/png') } });
+      toast(r.sem_vendedor ? 'Autorizada ✅ (a Romatec vai avisar a loja)' : 'Autorizada ✅ A loja foi avisada.');
+      abrirReq(q.id);
+    } catch (e) { toast(e.message, true); $('#bAutorizar').disabled = false; }
+  };
+  $('#bRecusar').onclick = async () => {
+    const motivo = prompt('Motivo da recusa (ex.: tirar um item, trocar a loja, mudar quem retira):');
+    if (!motivo || !motivo.trim()) return;
+    try { await api(`/requisicoes/${q.id}/recusar`, { method: 'POST', body: { motivo } }); toast('Recusa registrada. A Romatec foi avisada.'); abrirReq(q.id); } catch (e) { toast(e.message, true); }
+  };
+}
+
+// ── vendedor: liberar e enviar nota ──────────────────────────────────────────
+function acaoLiberar(q) {
+  $('#areaAcao').innerHTML = `<h3>🏪 Liberar a venda</h3><div class="card"><p class="muted" style="margin-top:0">Autorização assinada por <b>${esc(q.aprovado_por_nome)}</b>. Libere para separar o material. Na retirada, envie a nota assinada por quem pegou.</p>
+    <textarea id="obsLoja" rows="2" placeholder="Observação (opcional: prazo, item em falta…)"></textarea>
+    <div class="acoes"><button class="btn btn-primary" id="bLiberar">✅ Liberar a venda</button></div></div>`;
+  $('#bLiberar').onclick = async () => {
+    $('#bLiberar').disabled = true;
+    try { await api(`/requisicoes/${q.id}/liberar`, { method: 'POST', body: { obs: $('#obsLoja').value } }); toast('Venda liberada ✅'); abrirReq(q.id); } catch (e) { toast(e.message, true); $('#bLiberar').disabled = false; }
+  };
+}
+async function comprimir(file) {
+  if (file.type === 'application/pdf') {
+    if (file.size > 12 * 1024 * 1024) throw new Error('PDF muito grande (máx. 12 MB).');
+    return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok({ dataUrl: r.result, nome: file.name }); r.onerror = erro; r.readAsDataURL(file); });
+  }
+  const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('Não consegui ler a foto.')); i.src = URL.createObjectURL(file); });
+  const max = 1800, k = Math.min(1, max / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return { dataUrl: cv.toDataURL('image/jpeg', 0.82), nome: (file.name || 'nota').replace(/\.\w+$/, '') + '.jpg' };
+}
+function acaoNota(q) {
+  const reenvio = q.status === 'retirada';
+  $('#areaAcao').innerHTML = `<h3>🧾 ${reenvio ? 'Corrigir/reenviar a nota' : 'Registrar a retirada'}</h3><div class="card">
+    ${q.conferencia_obs && q.status === 'acatada' ? `<div class="alerta">Romatec pediu correção: ${esc(q.conferencia_obs)}</div>` : ''}
+    <label>1. Quem retirou? (toque na foto)</label><div class="muted" id="selRet">${q.retirado_por_id ? '' : 'Nenhum selecionado'}</div>
+    <label>2. Foto da nota assinada por quem retirou</label>
+    <input type="file" id="arq" accept="image/*,application/pdf" capture="environment">
+    <img id="prev" class="prev-nota" hidden alt="">
+    <div class="grid2"><div><label>Nº da nota</label><input id="nNum" value="${esc(q.nota_numero || '')}"></div><div><label>Data</label><input id="nData" type="date" value="${esc((q.nota_data || new Date().toISOString()).slice(0, 10))}"></div></div>
+    <label>3. Itens entregues (quantidade e valor)</label>
+    ${q.itens.map((i) => `<div class="item-loja" data-it="${i.id}"><b>${esc(i.descricao)}</b> <span class="muted">· autorizado ${qtd(i.qtd_solicitada)} ${esc(i.unidade)}</span>
+      <div class="grid3"><div><label>Entregue</label><input type="number" step="any" inputmode="decimal" class="iq" value="${i.qtd_fornecida ?? i.qtd_solicitada}"></div>
+      <div><label>Valor unit.</label><input type="number" step="any" inputmode="decimal" class="iu" value="${i.valor_unitario ?? ''}"></div>
+      <div><label>Total</label><input type="number" step="any" inputmode="decimal" class="it" value="${i.valor_total ?? ''}"></div></div></div>`).join('')}
+    <label>4. Valor total da nota (R$)</label><input id="nValor" type="number" step="0.01" inputmode="decimal" value="${q.nota_valor ?? ''}">
+    <div class="acoes"><button class="btn btn-primary" id="bNota">📤 Enviar nota para a Romatec</button></div></div>`;
+  let ret = q.retirado_por_id || null, arq = null;
+  const marcar = () => { document.querySelectorAll('.pessoa').forEach((p) => p.classList.toggle('sel', Number(p.dataset.ret) === ret)); const r = q.retirantes.find((x) => x.id === ret); $('#selRet').textContent = r ? '✅ ' + r.nome : 'Nenhum selecionado'; };
+  document.querySelectorAll('.pessoa').forEach((p) => { p.style.cursor = 'pointer'; p.onclick = () => { ret = Number(p.dataset.ret); marcar(); }; });
+  marcar();
+  const recalc = () => { let s = 0, tem = false; document.querySelectorAll('.item-loja').forEach((d) => { const t = parseFloat(d.querySelector('.it').value); if (Number.isFinite(t)) { s += t; tem = true; } }); if (tem && !$('#nValor').dataset.mexeu) $('#nValor').value = s.toFixed(2); };
+  document.querySelectorAll('.item-loja').forEach((d) => {
+    const q1 = d.querySelector('.iq'), u = d.querySelector('.iu'), t = d.querySelector('.it');
+    const auto = () => { const a = parseFloat(q1.value), b = parseFloat(u.value); if (Number.isFinite(a) && Number.isFinite(b)) t.value = (a * b).toFixed(2); recalc(); };
+    q1.oninput = auto; u.oninput = auto; t.oninput = recalc;
+  });
+  $('#nValor').oninput = () => { $('#nValor').dataset.mexeu = '1'; };
+  $('#arq').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { arq = await comprimir(f); const p = $('#prev'); if (arq.dataUrl.startsWith('data:image')) { p.src = arq.dataUrl; p.hidden = false; } else { p.hidden = true; toast('PDF anexado ✅'); } } catch (er) { toast(er.message, true); arq = null; }
+  };
+  $('#bNota').onclick = async () => {
+    if (!ret) { toast('Toque na foto de quem retirou.', true); return; }
+    if (!arq) { toast('Tire a foto da nota assinada.', true); return; }
+    const valor = parseFloat($('#nValor').value);
+    if (!(valor > 0)) { toast('Informe o valor total da nota.', true); return; }
+    const itens = Array.from(document.querySelectorAll('.item-loja')).map((d) => ({ id: Number(d.dataset.it), qtd_fornecida: d.querySelector('.iq').value, valor_unitario: d.querySelector('.iu').value, valor_total: d.querySelector('.it').value }));
+    $('#bNota').disabled = true; $('#bNota').textContent = 'Enviando…';
+    try {
+      const r = await api(`/requisicoes/${q.id}/nota`, { method: 'POST', body: { retirado_por_id: ret, nota_numero: $('#nNum').value, nota_data: $('#nData').value, nota_valor: valor, arquivo: arq.dataUrl, arquivo_nome: arq.nome, itens } });
+      toast(r.alertas && r.alertas.length ? 'Nota enviada — com alertas para a Romatec conferir' : 'Nota enviada ✅');
+      abrirReq(q.id);
+    } catch (e) { toast(e.message, true); $('#bNota').disabled = false; $('#bNota').textContent = '📤 Enviar nota para a Romatec'; }
+  };
+}
+
+// ── empreendedor: quantitativo ───────────────────────────────────────────────
+async function relatorio() {
+  const c = $('#conteudo');
+  const obras = S.eu.obras;
+  let obraId = Number(ls.get('mat_obra')) || obras[0]?.id;
+  if (!obras.some((o) => o.id === obraId)) obraId = obras[0]?.id;
+  c.innerHTML = `<button class="voltar" onclick="location.hash=''">‹ Voltar</button>
+    ${obras.length > 1 ? `<select id="selObra">${obras.map((o) => `<option value="${o.id}"${o.id === obraId ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>` : ''}
+    <div id="rel" class="vazio">Carregando…</div>`;
+  if ($('#selObra')) $('#selObra').onchange = (e) => { ls.set('mat_obra', e.target.value); relatorio(); };
+  if (!obraId) { $('#rel').textContent = 'Sem obra vinculada.'; return; }
+  try {
+    const d = await api('/quantitativo/' + obraId);
+    const tot = d.notas.reduce((s, x) => s + x.valor, 0);
+    $('#rel').className = '';
+    $('#rel').innerHTML = `<div class="kpis"><div class="kpi"><b>${brl(tot)}</b><small>investido em material</small></div><div class="kpi"><b>${d.notas.length}</b><small>retiradas com nota</small></div>
+      <div class="kpi"><b>${brl(d.resumo.a_acertar)}</b><small>a acertar com lojas</small></div><div class="kpi"><b>${brl(d.resumo.pago)}</b><small>pago às lojas</small></div></div>
+      <button class="btn btn-ghost" id="bRelPdf">📄 Relatório completo em PDF</button>
+      <h3>📦 Materiais</h3><table><tr><th>Material</th><th class="r">Qtd</th><th class="r">Valor</th></tr>${d.materiais.map((m) => `<tr><td>${esc(m.descricao)}<br><small class="muted">${esc(m.lojas.join(', '))}</small></td><td class="r">${qtd(m.qtd)} ${esc(m.unidade)}</td><td class="r">${brl(m.valor)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sem retiradas ainda.</td></tr>'}</table>
+      <h3>🏪 Por loja</h3><table>${d.por_loja.map((x) => `<tr><td>${esc(x.loja)}</td><td class="r">${x.notas} nota(s)</td><td class="r">${brl(x.valor)}</td></tr>`).join('') || '<tr><td class="muted">—</td></tr>'}</table>
+      <h3>👷 Por quem retirou</h3><table>${d.por_pessoa.map((x) => `<tr><td>${esc(x.nome)}</td><td class="r">${x.retiradas}x</td><td class="r">${brl(x.valor)}</td></tr>`).join('') || '<tr><td class="muted">—</td></tr>'}</table>`;
+    $('#bRelPdf').onclick = () => abrirArquivo(`/quantitativo/${obraId}.pdf`);
+  } catch (e) { $('#rel').innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+}
+
+iniciar();
+</script>
+</body>
+</html>

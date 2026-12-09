@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0C3320">
+<title>Cadastro — Materiais da Obra · Romatec</title>
+<style>
+  :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--gold-soft:#E3D19A;--ink:#1C1C18;--muted:#6A6656;--line:#D8D3C4;--danger:#dc2626;--ok:#0f7a52}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:'Inter',system-ui,sans-serif;background:radial-gradient(120% 55% at 50% 0%,#1d5a39 0%,var(--green) 60%);color:#fff;padding:24px 16px}
+  [hidden]{display:none!important}
+  .marca{text-align:center}
+  .marca .logo{width:88px;height:88px;border-radius:20px;background:#fff;display:grid;place-items:center;margin:0 auto 8px}
+  .marca .logo img{width:72px;height:72px;object-fit:contain}
+  .marca .k{color:var(--gold-soft);letter-spacing:3px;font-size:11px;text-transform:uppercase}
+  .marca h1{margin:4px 0 0;font-size:20px}
+  .cartao{max-width:440px;margin:18px auto 0;background:#fff;color:var(--ink);border-radius:16px;padding:18px 16px}
+  .cartao h2{margin:0 0 6px;color:var(--green);font-size:18px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;font-size:16px;font-family:inherit}
+  .btn{border:0;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:700;width:100%;background:var(--green);color:#fff;margin-top:14px;cursor:pointer}
+  .btn:disabled{opacity:.55}
+  .muted{color:var(--muted);font-size:13px}
+  .msg{margin-top:10px;padding:10px 12px;border-radius:9px;background:#fdecec;color:var(--danger);font-size:14px}
+  .ok{background:#e7f6ef;color:var(--ok);padding:14px;border-radius:10px;font-size:15px}
+  .termo{background:#f6f4ec;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin-top:12px;max-height:180px;overflow:auto}
+  .check{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px}
+  .check input{width:auto;margin-top:3px}
+  .info{background:#eef4f0;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="marca">
+  <div class="logo"><img src="/romatec-logo-removebg-preview.png" alt="Romatec"></div>
+  <div class="k">Romatec Consultoria Total</div>
+  <h1>Gestão de Obra · Portal de Materiais</h1>
+</div>
+<div class="cartao" id="cartao"><div class="muted">Carregando…</div></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const convite = location.pathname.split('/').filter(Boolean).pop();
+const mascaraCpf = (s) => { const d = String(s).replace(/\D/g, '').slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); };
+
+async function iniciar() {
+  const c = $('#cartao');
+  let d;
+  try {
+    const r = await fetch('/materiais/api/cadastro/' + encodeURIComponent(convite));
+    d = await r.json();
+    if (!r.ok) throw new Error(d.erro || 'Link inválido');
+  } catch (e) { c.innerHTML = `<h2>Link inválido</h2><p class="msg">${esc(e.message)}</p><p class="muted">Peça um novo link à Romatec: (99) 99181-1246.</p>`; return; }
+  if (d.status === 'aguardando_liberacao') { c.innerHTML = `<h2>Cadastro recebido ✅</h2><p class="ok">Agora é só aguardar a Romatec liberar seu acesso. Você vai receber uma mensagem no WhatsApp.</p>`; return; }
+  const emp = d.tipo === 'empreendedor';
+  c.innerHTML = `
+    <h2>Complete seu cadastro</h2>
+    <div class="info">${emp ? `🏗️ <b>Empreendedor</b> — você vai autorizar e assinar as retiradas de material${d.obras.length ? ` da obra <b>${esc(d.obras.join(', '))}</b>` : ''}.` : `🏪 <b>Vendedor</b>${d.loja ? ` — <b>${esc(d.loja)}</b>` : ''}: você vai receber as autorizações e enviar as notas das vendas.`}</div>
+    <form id="f" novalidate>
+      <label>Nome completo</label><input id="nome" value="${esc(d.nome)}" autocomplete="name">
+      <label>Confirme seu CPF</label><input id="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">
+      <div class="muted">Tem que ser o mesmo que a Romatec cadastrou (termina em …${esc(d.cpf_final)}).</div>
+      <label>RG (opcional)</label><input id="rg">
+      <label>E-mail (opcional)</label><input id="email" type="email" value="${esc(d.email || '')}" autocomplete="email">
+      <label>${emp ? 'Endereço' : 'Cargo na loja'}</label>${emp ? '<input id="endereco" autocomplete="street-address">' : `<input id="cargo" value="${esc(d.cargo || '')}" placeholder="Ex.: vendedor, gerente">`}
+      <div class="muted" style="margin-top:8px">WhatsApp do cadastro: ${esc(d.whatsapp_final)} — é para ele que vai o código de acesso.</div>
+      <div class="termo"><b>Termo de uso do Portal de Materiais</b><br>
+        ${emp
+          ? '1. Cada autorização que eu assinar no portal vale como minha autorização para a loja indicada entregar os materiais listados, até o limite informado, somente às pessoas autorizadas.<br>2. Minha assinatura desenhada, data, hora e o conteúdo autorizado ficam registrados (trilha de auditoria) e podem ser usados no acerto com a loja.<br>3. O acesso é pessoal; não passo o código do WhatsApp para ninguém.'
+          : '1. Só entrego material com autorização assinada no portal, às pessoas autorizadas (conferindo a foto e o documento).<br>2. Envio a foto da nota assinada por quem retirou, com os itens e valores reais da venda.<br>3. Os registros (data, hora, quem fez) formam a trilha de auditoria usada no acerto.<br>4. O acesso é pessoal; não passo o código do WhatsApp para ninguém.'}
+        <br>Seus dados são usados só para este controle (LGPD).</div>
+      <label class="check"><input type="checkbox" id="aceite"> <span>Li e aceito o termo.</span></label>
+      <button class="btn" id="b" type="submit">Concluir cadastro</button>
+      <div id="m" class="msg" hidden></div>
+    </form>`;
+  $('#cpf').addEventListener('input', (e) => { e.target.value = mascaraCpf(e.target.value); });
+  $('#f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = $('#m'); m.hidden = true;
+    const body = { nome: $('#nome').value, cpf: $('#cpf').value, rg: $('#rg').value, email: $('#email').value, endereco: $('#endereco') ? $('#endereco').value : null, cargo: $('#cargo') ? $('#cargo').value : null, aceite: $('#aceite').checked };
+    $('#b').disabled = true;
+    try {
+      const r = await fetch('/materiais/api/cadastro/' + encodeURIComponent(convite), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+      c.innerHTML = `<h2>Cadastro concluído ✅</h2><p class="ok">A Romatec foi avisada. Assim que liberar seu acesso, você recebe uma mensagem no WhatsApp para entrar no portal.</p><p class="muted">Depois, entre em <b>${esc(location.origin)}/materiais</b> com seu CPF.</p>`;
+    } catch (er) { m.textContent = er.message; m.hidden = false; $('#b').disabled = false; }
+  });
+}
+iniciar();
+</script>
+</body>
+</html>

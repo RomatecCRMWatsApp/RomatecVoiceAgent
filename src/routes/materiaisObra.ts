@@ -1,0 +1,201 @@
+// src/routes/materiaisObra.ts
+// v3.219.0 — Controle de materiais da obra: rotas do GESTOR (cookie zayra_auth). Prefixo /api/gestao-obra/materiais.
+// Cadastros (lojas, empreendedores, vendedores, retirantes com foto, logos dos parceiros), requisições,
+// conferência das notas, acerto com a loja e relatório de quantitativo/investimento real.
+import { Router, type Request, type Response } from 'express';
+import { requireAuth, type AuthedRequest } from '../middleware/auth';
+import * as repo from '../services/materiais/materiaisObraRepo';
+import * as av from '../services/materiais/materiaisAvisos';
+import { validarItens, lerNumero, lerArquivoDataUrl, RegraErro } from '../services/materiais/materiaisRegras';
+import { htmlAutorizacao, htmlQuantitativo, pdfDeHtml, type DadosAutorizacao, type DadosQuantitativoPdf } from '../services/materiais/materiaisPdf';
+
+const router = Router();
+router.use(requireAuth);
+
+const usuario = (req: Request) => { const u = (req as AuthedRequest).user; return { sub: u?.sub ? String(u.sub) : null, nome: u?.name ? String(u.name) : null }; };
+const id = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new RegraErro('ID', 'Identificador inválido.', 400); return n; };
+
+function h(fn: (req: Request, res: Response) => Promise<unknown>) {
+  return async (req: Request, res: Response) => {
+    try {
+      const r = await fn(req, res);
+      if (r !== undefined && !res.headersSent) res.json(r);
+    } catch (e) {
+      if (e instanceof RegraErro) { res.status(e.status).json({ error: e.message, codigo: e.codigo }); return; }
+      console.error('[materiais-gestao]', e);
+      if (!res.headersSent) res.status(500).json({ error: 'Erro no servidor — tente de novo.' });
+    }
+  };
+}
+const arquivo = (res: Response, a: { nome: string; mime: string; buf: Buffer }) => {
+  res.setHeader('Content-Type', a.mime);
+  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(a.nome)}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.end(a.buf);
+};
+
+// ── Cadastros básicos ────────────────────────────────────────────────────────
+router.get('/obras', h(async () => ({ obras: await repo.listarObras() })));
+router.get('/lojas', h(async () => ({ lojas: await repo.listarLojas() })));
+router.post('/lojas', h(async (req) => ({ id: await repo.salvarLoja(null, req.body ?? {}, usuario(req).nome) })));
+router.put('/lojas/:id', h(async (req) => ({ id: await repo.salvarLoja(id(req.params.id), req.body ?? {}, usuario(req).nome) })));
+
+// ── Empreendedores e vendedores (login no portal) ────────────────────────────
+router.get('/participantes', h(async () => ({ participantes: await repo.listarParticipantes() })));
+
+async function enviarConvite(pid: number, convite: string) {
+  const p = await repo.obterParticipante(pid);
+  if (!p) return { ok: false, erro: 'não encontrado' };
+  let extra: string | null = null;
+  if (p.tipo === 'vendedor' && p.loja_id) extra = (await repo.obterLoja(p.loja_id))?.nome ?? null;
+  const e = await av.enviar(p.whatsapp, av.textoConvite(p, convite, extra));
+  if (e.ok) await repo.marcarConviteEnviado(pid);
+  return e;
+}
+router.post('/participantes', h(async (req) => {
+  const r = await repo.salvarParticipante(null, req.body ?? {}, usuario(req));
+  const envio = r.convite_token && req.body?.enviar !== false ? await enviarConvite(r.id, r.convite_token) : null;
+  return { id: r.id, link_cadastro: r.convite_token ? av.linkPortal('/cadastro/' + r.convite_token) : null, envio };
+}));
+router.put('/participantes/:id', h(async (req) => ({ id: (await repo.salvarParticipante(id(req.params.id), req.body ?? {}, usuario(req))).id })));
+router.post('/participantes/:id/convite', h(async (req) => {
+  const pid = id(req.params.id);
+  const t = await repo.novoConvite(pid);
+  return { link_cadastro: av.linkPortal('/cadastro/' + t), envio: await enviarConvite(pid, t) };
+}));
+router.post('/participantes/:id/liberar', h(async (req) => {
+  const p = await repo.liberarParticipante(id(req.params.id), true, usuario(req).nome, null);
+  return { ok: true, envio: await av.enviar(p.whatsapp, av.textoLiberado(p)) };
+}));
+router.post('/participantes/:id/bloquear', h(async (req) => {
+  await repo.liberarParticipante(id(req.params.id), false, usuario(req).nome, String(req.body?.motivo ?? ''));
+  return { ok: true };
+}));
+
+// ── Retirantes autorizados por obra (com foto) ───────────────────────────────
+router.get('/obras/:obraId/retirantes', h(async (req) => ({ retirantes: await repo.listarRetirantes(id(req.params.obraId)) })));
+router.post('/obras/:obraId/retirantes', h(async (req) => ({ id: await repo.salvarRetirante(id(req.params.obraId), null, req.body ?? {}, usuario(req).nome) })));
+router.put('/obras/:obraId/retirantes/:id', h(async (req) => ({ id: await repo.salvarRetirante(id(req.params.obraId), id(req.params.id), req.body ?? {}, usuario(req).nome) })));
+router.get('/obras/:obraId/equipe', h(async (req) => ({ equipe: await repo.equipeParaImportar(id(req.params.obraId)) })));
+router.post('/obras/:obraId/retirantes/importar', h(async (req) => repo.importarDaEquipe(id(req.params.obraId), Array.isArray(req.body?.ids) ? req.body.ids : [], usuario(req).nome)));
+router.get('/retirantes/:id/foto', h(async (req, res) => {
+  const f = await repo.fotoRetirante(id(req.params.id));
+  if (!f) { res.status(404).end(); return; }
+  if ('url' in f) { res.redirect(f.url); return; }
+  arquivo(res, { nome: 'foto', mime: f.mime, buf: f.buf });
+}));
+
+// ── Logos dos parceiros (tela de login do portal) ────────────────────────────
+router.get('/parceiros', h(async () => ({ parceiros: await repo.listarParceiros(false) })));
+router.post('/parceiros', h(async (req) => ({ id: await repo.salvarParceiro(null, req.body ?? {}) })));
+router.put('/parceiros/:id', h(async (req) => ({ id: await repo.salvarParceiro(id(req.params.id), req.body ?? {}) })));
+router.delete('/parceiros/:id', h(async (req) => { await repo.excluirParceiro(id(req.params.id)); return { ok: true }; }));
+
+// ── Requisições ──────────────────────────────────────────────────────────────
+router.get('/requisicoes', h(async (req) => {
+  const obra = req.query.obra_id ? id(req.query.obra_id) : undefined;
+  return { requisicoes: await repo.listarRequisicoes({ obra_id: obra }), resumo: obra ? await repo.resumoObra(obra) : null };
+}));
+
+async function avisarEmpreendedores(reqId: number) {
+  const q = await repo.obterRequisicao({ id: reqId });
+  if (!q) return [];
+  const emps = await repo.empreendedoresDaObra(Number(q.obra_id));
+  return Promise.all(emps.map((p) => av.enviar(p.whatsapp, av.textoPedirAutorizacao(p, q as never))));
+}
+
+router.post('/obras/:obraId/requisicoes', h(async (req) => {
+  const b = req.body ?? {};
+  const r = await repo.criarRequisicao(id(req.params.obraId), {
+    loja_id: id(b.loja_id), retirantes_ids: Array.isArray(b.retirantes_ids) ? b.retirantes_ids : [],
+    valor_limite: lerNumero(b.valor_limite), observacao: b.observacao ?? null, itens: validarItens(b.itens),
+  }, usuario(req));
+  const envios = await avisarEmpreendedores(r.id);
+  return { ...r, avisados: envios.filter((e) => e.ok).length, sem_empreendedor: envios.length === 0 };
+}));
+router.get('/requisicoes/:id', h(async (req) => {
+  const q = await repo.obterRequisicao({ id: id(req.params.id) }, { eventos: true, assinatura: true });
+  if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
+  return { requisicao: q };
+}));
+router.put('/requisicoes/:id/itens', h(async (req) => ({ id: await repo.editarItens(id(req.params.id), validarItens(req.body?.itens), usuario(req).nome) })));
+router.post('/requisicoes/:id/acao', h(async (req) => {
+  const acao = String(req.body?.acao ?? '');
+  if (!['conferir', 'devolver_nota', 'cancelar', 'reenviar_aprovacao'].includes(acao)) throw new RegraErro('ACAO', 'Ação inválida.', 400);
+  const rid = await repo.acaoGestao(id(req.params.id), acao as 'conferir', usuario(req).nome, req.body?.obs ?? null);
+  const q = await repo.obterRequisicao({ id: rid });
+  let envios: av.Envio[] = [];
+  if (q && acao === 'reenviar_aprovacao') envios = await avisarEmpreendedores(rid);
+  if (q && acao === 'devolver_nota') {
+    const vs = await repo.vendedoresDaLoja(Number(q.loja_id));
+    envios = await Promise.all(vs.map((v) => av.enviar(v.whatsapp, av.textoMensagem(q as never, 'Romatec', `Nota devolvida para correção: ${String(req.body?.obs ?? '')}`))));
+  }
+  if (q && acao === 'cancelar') {
+    const vs = q.acatado_em || q.aprovado_em ? await repo.vendedoresDaLoja(Number(q.loja_id)) : [];
+    envios = await Promise.all(vs.map((v) => av.enviar(v.whatsapp, av.textoMensagem(q as never, 'Romatec', `Requisição CANCELADA — não entregar. Motivo: ${String(req.body?.obs ?? '')}`))));
+  }
+  return { ok: true, status: q?.status, avisados: envios.filter((e) => e.ok).length };
+}));
+router.post('/requisicoes/:id/mensagem', h(async (req) => {
+  const rid = id(req.params.id);
+  const q = await repo.obterRequisicao({ id: rid });
+  if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
+  const texto = String(req.body?.texto ?? '');
+  await repo.adicionarMensagem(rid, 'gestao', null, usuario(req).nome ?? 'Romatec', texto);
+  const destinos = [...(await repo.empreendedoresDaObra(Number(q.obra_id))), ...(['aguardando_aprovacao', 'recusada'].includes(String(q.status)) ? [] : await repo.vendedoresDaLoja(Number(q.loja_id)))];
+  const envios = req.body?.whatsapp === false ? [] : await Promise.all(destinos.map((p) => av.enviar(p.whatsapp, av.textoMensagem(q as never, 'Romatec', texto))));
+  return { ok: true, avisados: envios.filter((e) => e.ok).length };
+}));
+router.get('/requisicoes/:id/nota', h(async (req, res) => {
+  const a = await repo.arquivoNota(id(req.params.id));
+  if (!a) throw new RegraErro('SEM_NOTA', 'A loja ainda não enviou a nota.', 404);
+  arquivo(res, a);
+}));
+router.post('/requisicoes/:id/inventario', h(async (req) => repo.lancarNoInventario(id(req.params.id), usuario(req).sub)));
+
+export async function pdfAutorizacao(reqId: number): Promise<{ pdf: Buffer; nome: string }> {
+  const q = await repo.obterRequisicao({ id: reqId }, { assinatura: true });
+  if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
+  return { pdf: await pdfDeHtml(htmlAutorizacao(q as unknown as DadosAutorizacao)), nome: `Autorizacao_${q.numero}.pdf` };
+}
+router.get('/requisicoes/:id/autorizacao.pdf', h(async (req, res) => {
+  const r = await pdfAutorizacao(id(req.params.id));
+  arquivo(res, { nome: r.nome, mime: 'application/pdf', buf: r.pdf });
+}));
+
+// ── Acerto com a loja ────────────────────────────────────────────────────────
+router.get('/acertos', h(async (req) => ({ acertos: await repo.listarAcertos({ obra_id: req.query.obra_id ? id(req.query.obra_id) : undefined }) })));
+router.get('/acertos/previa', h(async (req) => repo.previaAcerto(id(req.query.obra_id), id(req.query.loja_id))));
+router.post('/acertos', h(async (req) => {
+  const b = req.body ?? {};
+  const comp = b.comprovante ? lerArquivoDataUrl(b.comprovante, b.comprovante_nome) : null;
+  return repo.criarAcerto(id(b.obra_id), id(b.loja_id), { ids: Array.isArray(b.ids) ? b.ids.map(Number) : [], pago_em: b.pago_em ?? null, forma: b.forma ?? null, observacao: b.observacao ?? null, comprovante: comp }, usuario(req));
+}));
+router.post('/acertos/:id/pago', h(async (req) => {
+  const b = req.body ?? {};
+  await repo.marcarAcertoPago(id(req.params.id), { pago_em: String(b.pago_em ?? ''), forma: b.forma ?? null, comprovante: b.comprovante ? lerArquivoDataUrl(b.comprovante, b.comprovante_nome) : null });
+  return { ok: true };
+}));
+router.get('/acertos/:id/comprovante', h(async (req, res) => {
+  const a = await repo.comprovanteAcerto(id(req.params.id));
+  if (!a) throw new RegraErro('SEM_COMPROVANTE', 'Sem comprovante neste acerto.', 404);
+  arquivo(res, a);
+}));
+
+// ── Quantitativo e investimento real ─────────────────────────────────────────
+export async function pdfQuantitativo(obraId: number, lojaId?: number): Promise<{ pdf: Buffer; nome: string }> {
+  const d = await repo.dadosQuantitativo(obraId, lojaId);
+  const lojaNome = lojaId ? (await repo.obterLoja(lojaId))?.nome ?? null : null;
+  const pdf = await pdfDeHtml(htmlQuantitativo({ ...(d as unknown as DadosQuantitativoPdf), loja_nome: lojaNome }));
+  return { pdf, nome: `Quantitativo_${d.obra.nome.replace(/[^\w]+/g, '_')}.pdf` };
+}
+router.get('/obras/:obraId/quantitativo', h(async (req) => {
+  const d = await repo.dadosQuantitativo(id(req.params.obraId), req.query.loja_id ? id(req.query.loja_id) : undefined);
+  return { ...d, linhas: undefined };
+}));
+router.get('/obras/:obraId/quantitativo.pdf', h(async (req, res) => {
+  const r = await pdfQuantitativo(id(req.params.obraId), req.query.loja_id ? id(req.query.loja_id) : undefined);
+  arquivo(res, { nome: r.nome, mime: 'application/pdf', buf: r.pdf });
+}));
+
+export default router;

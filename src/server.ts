@@ -303,6 +303,13 @@ app.use('/pa/pesquisa', paPesquisaPublicaRouter); // v3.181.0 — pesquisa de sa
 app.use('/v/diario', diarioPublicoRouter); // v3.128.0 — verificação pública da assinatura do Diário de Obra (fora da auth)
 app.use('/v/inventario', inventarioPublicoRouter); // v3.101.1 — relatório público sempre atualizado (fora da auth)
 app.use('/v/entrega', obrasEntregaPublicaRouter); // v3.81.0 — página pública de entrega (fora da auth)
+// v3.219.0: Controle de materiais da obra — portal do empreendedor/vendedor (login próprio, fora do /api) e rotas do gestor
+app.use('/materiais', require('./routes/materiaisPortal').default);
+app.use('/api/gestao-obra/materiais', require('./routes/materiaisObra').default);
+void (async () => {
+  try { const m = await import('./database/migrations-materiais-obra'); await m.runMateriaisObraMigrations(); }
+  catch (err) { console.error('[materiais-migrations] FALHA fatal:', err); }
+})();
 app.use('/api/mao-obra-avulsa', maoObraAvulsaRouter); // v3.92.0 — Pagamento a Mão de Obra Avulsa
 // v3.78.0: VTO Checklist de Atividades (Gestão de Obra)
 void (async () => {

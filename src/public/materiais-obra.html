@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0C3320">
+<title>Materiais da Obra — Gestão · Romatec</title>
+<style>
+  :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--gold-soft:#E3D19A;--paper:#f2f0e9;--ink:#1C1C18;--muted:#6A6656;--line:#D8D3C4;--danger:#dc2626;--ok:#0f7a52;--warn:#b45309}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--paper);color:var(--ink);-webkit-text-size-adjust:100%}
+  [hidden]{display:none!important}
+  header{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;padding:12px 16px}
+  header .k{color:var(--gold-soft);letter-spacing:2px;text-transform:uppercase;font-size:10px}
+  header h1{margin:2px 0 8px;font-size:18px}
+  header select{background:#fff;border-radius:8px;border:0;padding:9px;font-size:15px;width:100%;max-width:480px}
+  nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:15}
+  nav button{flex:0 0 auto;border:0;background:none;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+  nav button.on{background:var(--green);color:#fff}
+  .wrap{max-width:960px;margin:0 auto;padding:14px 14px 80px}
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+  h2{color:var(--green);font-size:16px;margin:4px 0 10px;border-bottom:2px solid var(--gold);padding-bottom:5px}
+  h3{color:var(--green);font-size:14px;margin:14px 0 6px}
+  label{display:block;font-size:11px;color:var(--muted);margin:9px 0 3px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-family:inherit;background:#fff}
+  .btn{border:0;border-radius:9px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer}
+  .btn-primary{background:var(--green);color:#fff}
+  .btn-gold{background:var(--gold);color:var(--green)}
+  .btn-ghost{background:#fff;color:var(--green);border:1px solid var(--gold)}
+  .btn-danger{background:#fff;color:var(--danger);border:1px solid var(--danger)}
+  .btn-sm{padding:6px 10px;font-size:12px}
+  .btn:disabled{opacity:.55}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .grid3{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;align-items:end}
+  .muted{color:var(--muted);font-size:13px}
+  .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;background:#eceade;color:var(--muted)}
+  .p-aguardando_aprovacao,.p-aguardando_liberacao,.p-convidado{background:#fff4e5;color:var(--warn)}
+  .p-aprovada{background:#e8f0fe;color:#1d4ed8}.p-acatada{background:#f1ebff;color:#6d28d9}
+  .p-retirada{background:#fff4e5;color:var(--warn)}.p-conferida,.p-ativo{background:#e7f6ef;color:var(--ok)}
+  .p-recusada,.p-cancelada,.p-bloqueado{background:#fdecec;color:var(--danger)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:7px 5px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+  th{font-size:10.5px;color:var(--muted);text-transform:uppercase}
+  td.r,th.r{text-align:right;white-space:nowrap}
+  .tabela{overflow-x:auto}
+  .req{border-left:4px solid var(--line);cursor:pointer}
+  .req .n{font-weight:800;color:var(--green)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+  .kpi{background:#fff;border-top:3px solid var(--green2);border-radius:10px;padding:10px;text-align:center}
+  .kpi b{display:block;font-size:15px;color:var(--green)}
+  .kpi small{font-size:10.5px;color:var(--muted)}
+  .pessoas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .pessoa{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;background:#fff;position:relative}
+  .pessoa.sel{border-color:var(--ok);background:#e7f6ef}
+  .pessoa.off{opacity:.5}
+  .pessoa img,.pessoa .sem{width:84px;height:84px;border-radius:50%;object-fit:cover;background:#eceade;display:grid;place-items:center;margin:0 auto 6px;font-size:30px;color:var(--muted)}
+  .pessoa b{display:block;font-size:13px}
+  .pessoa small{color:var(--muted);font-size:11px}
+  .alerta{background:#fff4e5;border:1px solid #f59e0b;color:var(--warn);padding:7px 9px;border-radius:8px;font-size:13px;margin:5px 0}
+  .ass-img{max-width:100%;height:80px;object-fit:contain;border-bottom:1px solid #333;background:#fff}
+  .tl div{padding:5px 0;border-bottom:1px dashed #e5e0d0;font-size:13px}
+  .tl small{color:var(--muted)}
+  .chat .m{background:#f6f4ec;border-radius:9px;padding:7px 9px;margin-bottom:5px;font-size:13px}
+  .chat .m.g{background:#e7f6ef}
+  .chat .m small{display:block;color:var(--muted);font-size:11px}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto}
+  .modal{background:#fff;border-radius:14px;max-width:720px;width:100%;padding:16px}
+  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:12px 16px;border-radius:10px;font-size:14px;z-index:90;max-width:92%}
+  .toast.err{background:var(--danger)}
+  .logo-prev{height:56px;max-width:160px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px}
+  .link-copia{font-size:12px;word-break:break-all;background:#f6f4ec;padding:6px 8px;border-radius:6px}
+  @media (max-width:560px){ .kpis{grid-template-columns:1fr 1fr} .grid3{grid-template-columns:1fr 1fr} header h1{font-size:16px} }
+</style>
+</head>
+<body>
+<header>
+  <div class="k">Romatec · Gestão de Obra</div>
+  <h1>Materiais da Obra</h1>
+  <select id="selObra"><option value="">Carregando obras…</option></select>
+</header>
+<nav id="abas">
+  <button data-aba="req" class="on">📋 Requisições</button>
+  <button data-aba="nova">➕ Nova</button>
+  <button data-aba="ret">👷 Retirantes</button>
+  <button data-aba="pessoas">🔑 Acessos</button>
+  <button data-aba="lojas">🏪 Lojas</button>
+  <button data-aba="acertos">💰 Acertos</button>
+  <button data-aba="rel">📊 Quantitativo</button>
+  <button data-aba="parc">🤝 Logos</button>
+</nav>
+<div class="wrap" id="c"></div>
+<div id="toast" class="toast" hidden></div>
+<div id="modal" class="modal-bg" hidden><div class="modal" id="modalIn"></div></div>
+
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = (v) => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qtd = (v) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const dh = (d) => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const dt = (d) => d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—';
+const cpfFmt = (s) => { const d = String(s || '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : s || '—'; };
+const foneFmt = (s) => { const d = String(s || '').replace(/\D/g, '').replace(/^55/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : s || '—'; };
+function toast(t, erro) { const el = $('#toast'); el.textContent = t; el.className = 'toast' + (erro ? ' err' : ''); el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 4200); }
+const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* ok */ } } };
+
+const B = '/api/gestao-obra/materiais';
+async function api(caminho, opts = {}) {
+  const r = await fetch(B + caminho, { method: opts.method || 'GET', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash); throw new Error('Faça login'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Erro ' + r.status);
+  return j;
+}
+function abrir(caminho) { window.open(B + caminho, '_blank', 'noopener'); }
+function modal(html) { $('#modalIn').innerHTML = html; $('#modal').hidden = false; }
+function fecharModal() { $('#modal').hidden = true; $('#modalIn').innerHTML = ''; }
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') fecharModal(); });
+async function lerArquivo(file, max = 1600) {
+  if (!file) return null;
+  if (file.type === 'application/pdf' || file.type === 'image/svg+xml') return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok({ dataUrl: r.result, nome: file.name }); r.onerror = erro; r.readAsDataURL(file); });
+  const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('Imagem inválida')); i.src = URL.createObjectURL(file); });
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  const ctx = cv.getContext('2d');
+  const png = file.type === 'image/png';
+  if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  return { dataUrl: png ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.85), nome: file.name };
+}
+
+const P = new URLSearchParams(location.search);
+const S = { obras: [], obra: Number(P.get('obra')) || Number(ls.get('mat_g_obra')) || null, aba: (location.hash.replace('#', '') || 'req'), lojas: [], retirantes: [] };
+if (!['req', 'nova', 'ret', 'pessoas', 'lojas', 'acertos', 'rel', 'parc'].includes(S.aba)) S.aba = 'req';
+
+async function iniciar() {
+  try { S.obras = (await api('/obras')).obras; } catch (e) { $('#c').innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  if (!S.obras.some((o) => o.id === S.obra)) S.obra = S.obras[0]?.id ?? null;
+  $('#selObra').innerHTML = S.obras.map((o) => `<option value="${o.id}"${o.id === S.obra ? ' selected' : ''}>${esc(o.nome)}${o.cliente ? ' — ' + esc(o.cliente) : ''}</option>`).join('') || '<option value="">Nenhuma obra cadastrada</option>';
+  $('#selObra').onchange = (e) => { S.obra = Number(e.target.value); ls.set('mat_g_obra', String(S.obra)); mostrar(); };
+  $$('#abas button').forEach((b) => { b.onclick = () => { S.aba = b.dataset.aba; history.replaceState(null, '', '#' + S.aba); mostrar(); }; });
+  mostrar();
+}
+function mostrar() {
+  $$('#abas button').forEach((b) => b.classList.toggle('on', b.dataset.aba === S.aba));
+  ({ req: abaReq, nova: abaNova, ret: abaRet, pessoas: abaPessoas, lojas: abaLojas, acertos: abaAcertos, rel: abaRel, parc: abaParc })[S.aba]();
+}
+const semObra = () => { $('#c').innerHTML = '<div class="card muted">Cadastre ou escolha uma obra no topo.</div>'; };
+
+// ═════════ REQUISIÇÕES ═════════
+const ROT = { aguardando_aprovacao: 'Aguardando empreendedor', aprovada: 'Autorizada — aguardando loja', recusada: 'Recusada', acatada: 'Loja liberou — aguardando retirada', retirada: 'Nota enviada — conferir', conferida: 'Conferida', cancelada: 'Cancelada' };
+async function abaReq() {
+  if (!S.obra) return semObra();
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const { requisicoes, resumo } = await api('/requisicoes?obra_id=' + S.obra);
+    const conf = requisicoes.filter((q) => q.status === 'retirada').length;
+    c.innerHTML = `<div class="kpis"><div class="kpi"><b>${brl(resumo.gasto)}</b><small>já retirado (notas)</small></div><div class="kpi"><b>${brl(resumo.a_acertar)}</b><small>a acertar com lojas</small></div>
+      <div class="kpi"><b>${(resumo.por_status.aguardando_aprovacao || {}).q || 0}</b><small>aguardando empreendedor</small></div><div class="kpi"><b>${conf}</b><small>notas para conferir</small></div></div>
+      <div class="row" style="margin-bottom:8px"><button class="btn btn-primary" onclick="S.aba='nova';mostrar()">➕ Nova requisição</button></div>
+      ${requisicoes.map((q) => `<div class="card req" data-id="${q.id}"><div class="row" style="justify-content:space-between"><span class="n">${esc(q.numero)}</span><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
+        <div class="muted">🏪 ${esc(q.loja_nome)} · 👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota <b>' + brl(q.nota_valor) + '</b>' : ''}${q.acerto_id ? ' · 💰 acertada' : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
+        <div class="muted">${dh(q.criado_em)}${q.aprovado_por_nome ? ' · ✍️ ' + esc(q.aprovado_por_nome) : ''}</div></div>`).join('') || '<div class="card muted">Nenhuma requisição nesta obra ainda.</div>'}`;
+    $$('.req', c).forEach((d) => { d.onclick = () => detalhe(Number(d.dataset.id)); });
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+
+const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Conferida', DEVOLVER_NOTA: '↩️ Nota devolvida', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada p/ autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Acerto', INVENTARIO: '🗃️ Inventário' };
+async function detalhe(idr) {
+  modal('<div class="muted">Carregando…</div>');
+  let q;
+  try { q = (await api('/requisicoes/' + idr)).requisicao; } catch (e) { modal(`<div class="alerta">${esc(e.message)}</div>`); return; }
+  const temEnt = q.itens.some((i) => i.qtd_fornecida != null);
+  const msgs = q.eventos.filter((e) => e.tipo === 'MENSAGEM'), evs = q.eventos.filter((e) => e.tipo !== 'MENSAGEM');
+  const bt = [];
+  if (q.status === 'retirada' && !q.acerto_id) bt.push('<button class="btn btn-primary btn-sm" data-ac="conferir">✅ Conferir nota</button>', '<button class="btn btn-ghost btn-sm" data-ac="devolver_nota">↩️ Devolver nota</button>');
+  if (['aguardando_aprovacao', 'recusada'].includes(q.status)) bt.push('<button class="btn btn-ghost btn-sm" data-ac="reenviar_aprovacao">🔁 Reenviar ao empreendedor</button>');
+  if (['aguardando_aprovacao', 'aprovada', 'acatada'].includes(q.status)) bt.push('<button class="btn btn-danger btn-sm" data-ac="cancelar">⛔ Cancelar</button>');
+  if (q.status === 'conferida' && !q.inventario_nota_id) bt.push('<button class="btn btn-gold btn-sm" id="bInv">🗃️ Lançar no inventário</button>');
+  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0;border:0">${esc(q.numero)}</h2><button class="btn btn-ghost btn-sm" onclick="fecharModal()">Fechar ✕</button></div>
+    <div><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
+    <div class="muted" style="margin-top:6px">🏗️ ${esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)} · limite ${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}${q.observacao ? '<br>📌 ' + esc(q.observacao) : ''}</div>
+    ${q.recusa_motivo ? `<div class="alerta">Recusa: ${esc(q.recusa_motivo)}</div>` : ''}${q.cancelado_motivo ? `<div class="alerta">Cancelada: ${esc(q.cancelado_motivo)}</div>` : ''}
+    ${(q.alertas || []).map((a) => `<div class="alerta">⚠ ${esc(a)}</div>`).join('')}
+    <h3>👷 Autorizados a retirar</h3><div class="pessoas">${q.retirantes.map((r) => `<div class="pessoa${q.retirado_por_id === r.id ? ' sel' : ''}">${r.tem_foto ? `<img src="${B}/retirantes/${r.id}/foto" alt="">` : '<div class="sem">👤</div>'}<b>${esc(r.nome)}</b><small>${esc(r.funcao || '')}<br>${cpfFmt(r.cpf)}</small>${q.retirado_por_id === r.id ? '<div class="pill p-conferida">retirou</div>' : ''}</div>`).join('')}</div>
+    <h3>📦 Itens</h3><div class="tabela"><table><tr><th>Material</th><th class="r">Autorizado</th>${temEnt ? '<th class="r">Entregue</th><th class="r">Unit.</th><th class="r">Total</th>' : ''}</tr>
+    ${q.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td class="r">${qtd(i.qtd_solicitada)} ${esc(i.unidade)}</td>${temEnt ? `<td class="r">${qtd(i.qtd_fornecida)}</td><td class="r">${brl(i.valor_unitario)}</td><td class="r">${brl(i.valor_total)}</td>` : ''}</tr>`).join('')}</table></div>
+    ${q.aprovado_em ? `<h3>✍️ Autorização</h3><img class="ass-img" src="${esc(q.assinatura_png || '')}" alt=""><div class="muted">${esc(q.aprovado_por_nome)} · CPF ${cpfFmt(q.aprovado_por_cpf)} · ${dh(q.aprovado_em)} · IP ${esc(q.aprovado_ip || '—')}</div>` : ''}
+    ${q.nota_enviada_em ? `<h3>🧾 Nota</h3><div>NF <b>${esc(q.nota_numero || 's/n')}</b> · ${dt(q.nota_data)} · <b>${brl(q.nota_valor)}</b> · retirou <b>${esc(q.retirado_por_nome)}</b> · enviada por ${esc(q.nota_enviada_por)} em ${dh(q.nota_enviada_em)}</div>
+      <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="abrir('/requisicoes/${q.id}/nota')">📎 Ver nota</button>` : ''}
+    <div class="row" style="margin-top:12px">${bt.join('')}<button class="btn btn-ghost btn-sm" onclick="abrir('/requisicoes/${q.id}/autorizacao.pdf')">📄 Autorização PDF</button>${['aguardando_aprovacao', 'recusada'].includes(q.status) ? '<button class="btn btn-ghost btn-sm" id="bEditar">✏️ Editar itens</button>' : ''}</div>
+    <h3>💬 Conversa (empreendedor e loja recebem no WhatsApp)</h3>
+    <div class="chat">${msgs.map((m) => `<div class="m${m.ator === 'gestao' ? ' g' : ''}"><small>${esc(m.ator_nome || 'Romatec')} · ${dh(m.criado_em)}</small>${esc(m.detalhe)}</div>`).join('') || '<div class="muted">Sem mensagens.</div>'}</div>
+    <div class="row"><input id="txtMsg" placeholder="Mensagem…" style="flex:1"><button class="btn btn-primary btn-sm" id="bMsg">Enviar</button></div>
+    <h3>🕓 Trilha de auditoria</h3><div class="tl">${evs.map((e) => `<div>${esc(ROT_EV[e.tipo] || e.tipo)} — <b>${esc(e.ator_nome || '')}</b> <small>${dh(e.criado_em)}</small>${e.detalhe ? `<br><small>${esc(e.detalhe)}</small>` : ''}</div>`).join('')}</div>`);
+  $$('[data-ac]', $('#modalIn')).forEach((b) => {
+    b.onclick = async () => {
+      const ac = b.dataset.ac;
+      let obs = null;
+      if (ac === 'cancelar' || ac === 'devolver_nota') { obs = prompt(ac === 'cancelar' ? 'Motivo do cancelamento (a loja é avisada):' : 'O que a loja precisa corrigir na nota?'); if (!obs) return; }
+      if (ac === 'conferir') obs = prompt('Observação da conferência (opcional):') || null;
+      try { const r = await api(`/requisicoes/${q.id}/acao`, { method: 'POST', body: { acao: ac, obs } }); toast('Feito ✅' + (r.avisados ? ` · ${r.avisados} aviso(s) no WhatsApp` : '')); detalhe(q.id); abaReq(); } catch (e) { toast(e.message, true); }
+    };
+  });
+  if ($('#bInv')) $('#bInv').onclick = async () => { try { const r = await api(`/requisicoes/${q.id}/inventario`, { method: 'POST' }); toast(`Lançada no inventário ✅ (${r.itens} itens)`); detalhe(q.id); } catch (e) { toast(e.message, true); } };
+  if ($('#bEditar')) $('#bEditar').onclick = () => editarItens(q);
+  $('#bMsg').onclick = async () => { const texto = $('#txtMsg').value.trim(); if (!texto) return; try { const r = await api(`/requisicoes/${q.id}/mensagem`, { method: 'POST', body: { texto } }); toast(`Enviada ✅ (${r.avisados} no WhatsApp)`); detalhe(q.id); } catch (e) { toast(e.message, true); } };
+}
+
+function linhaItem(i = {}) {
+  return `<div class="grid3 li" style="margin-bottom:6px"><div><label>Material</label><input class="d" value="${esc(i.descricao || '')}" placeholder="Ex.: Cimento CP-II 50 kg"></div>
+    <div><label>Qtd</label><input class="q" type="number" step="any" inputmode="decimal" value="${i.qtd_solicitada ?? ''}"></div>
+    <div><label>Un</label><input class="u" value="${esc(i.unidade || 'UN')}" list="unidades"></div>
+    <button class="btn btn-danger btn-sm rm" type="button" title="Remover">✕</button></div>`;
+}
+const UNIDADES = '<datalist id="unidades"><option>UN</option><option>SC</option><option>M</option><option>M2</option><option>M3</option><option>KG</option><option>L</option><option>PC</option><option>CX</option><option>BARRA</option><option>MILHEIRO</option><option>LATA</option><option>ROLO</option></datalist>';
+function ligarItens(box) {
+  const lig = () => $$('.rm', box).forEach((b) => { b.onclick = () => { if ($$('.li', box).length > 1) b.closest('.li').remove(); }; });
+  lig(); return lig;
+}
+const lerItens = (box) => $$('.li', box).map((l) => ({ descricao: $('.d', l).value.trim(), qtd_solicitada: Number($('.q', l).value), unidade: $('.u', l).value.trim() || 'UN' })).filter((i) => i.descricao);
+function editarItens(q) {
+  modal(`<h2>Editar itens — ${esc(q.numero)}</h2>${UNIDADES}<div id="itensE">${q.itens.map(linhaItem).join('')}</div>
+    <button class="btn btn-ghost btn-sm" id="addE">+ Item</button><div class="row" style="margin-top:12px"><button class="btn btn-primary" id="salvarE">Salvar e reenviar ao empreendedor</button><button class="btn btn-ghost" onclick="detalhe(${q.id})">Voltar</button></div>`);
+  const box = $('#itensE'); const lig = ligarItens(box);
+  $('#addE').onclick = () => { box.insertAdjacentHTML('beforeend', linhaItem()); lig(); };
+  $('#salvarE').onclick = async () => {
+    try {
+      await api(`/requisicoes/${q.id}/itens`, { method: 'PUT', body: { itens: lerItens(box) } });
+      await api(`/requisicoes/${q.id}/acao`, { method: 'POST', body: { acao: 'reenviar_aprovacao' } }).catch(() => null);
+      toast('Itens salvos ✅'); detalhe(q.id); abaReq();
+    } catch (e) { toast(e.message, true); }
+  };
+}
+
+// ═════════ NOVA REQUISIÇÃO ═════════
+async function abaNova() {
+  if (!S.obra) return semObra();
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const [l, r, p] = await Promise.all([api('/lojas'), api(`/obras/${S.obra}/retirantes`), api('/participantes')]);
+    S.lojas = l.lojas.filter((x) => x.ativo); S.retirantes = r.retirantes.filter((x) => x.ativo);
+    const emps = p.participantes.filter((x) => x.tipo === 'empreendedor' && x.obras.includes(S.obra));
+    const empAtivo = emps.filter((x) => x.status === 'ativo');
+    c.innerHTML = `<div class="card"><h2>Nova requisição de material</h2>
+      ${empAtivo.length ? `<div class="muted">Vai para autorização de: <b>${empAtivo.map((x) => esc(x.nome)).join(', ')}</b> (WhatsApp + portal).</div>` : `<div class="alerta">Esta obra ainda não tem empreendedor com acesso liberado. Cadastre na aba <b>🔑 Acessos</b> — a requisição fica aguardando até ele entrar.</div>`}
+      <label>Loja</label><select id="nLoja">${S.lojas.map((x) => `<option value="${x.id}">${esc(x.nome)}${Number(x.vendedores) ? '' : ' (sem vendedor com acesso)'}</option>`).join('') || '<option value="">Cadastre uma loja na aba 🏪 Lojas</option>'}</select>
+      <label>Quem pode retirar (toque para marcar)</label>
+      ${S.retirantes.length ? `<div class="pessoas" id="nRet">${S.retirantes.map((x) => `<div class="pessoa" data-id="${x.id}" style="cursor:pointer">${Number(x.tem_foto) ? `<img src="${B}/retirantes/${x.id}/foto" alt="">` : '<div class="sem">👤</div>'}<b>${esc(x.nome)}</b><small>${esc(x.funcao || '')}</small></div>`).join('')}</div>` : '<div class="alerta">Cadastre as pessoas na aba <b>👷 Retirantes</b> (nome, CPF, telefone e foto).</div>'}
+      <h3>Materiais</h3>${UNIDADES}<div id="nItens">${linhaItem()}</div>
+      <button class="btn btn-ghost btn-sm" id="nAdd" type="button">+ Material</button>
+      <div class="grid2"><div><label>Limite de valor (opcional)</label><input id="nLim" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 3500"></div><div><label>Observação</label><input id="nObs" placeholder="Ex.: entregar só pela manhã"></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="nSalvar">📤 Enviar para autorização do empreendedor</button></div></div>`;
+    const sel = new Set();
+    $$('#nRet .pessoa').forEach((d) => { d.onclick = () => { const i = Number(d.dataset.id); sel.has(i) ? sel.delete(i) : sel.add(i); d.classList.toggle('sel', sel.has(i)); }; });
+    const box = $('#nItens'); const lig = ligarItens(box);
+    $('#nAdd').onclick = () => { box.insertAdjacentHTML('beforeend', linhaItem()); lig(); $$('.li .d', box).pop().focus(); };
+    $('#nSalvar').onclick = async () => {
+      const itens = lerItens(box);
+      if (!sel.size) { toast('Marque quem pode retirar.', true); return; }
+      if (!itens.length) { toast('Informe os materiais.', true); return; }
+      $('#nSalvar').disabled = true;
+      try {
+        const r = await api(`/obras/${S.obra}/requisicoes`, { method: 'POST', body: { loja_id: Number($('#nLoja').value), retirantes_ids: Array.from(sel), itens, valor_limite: $('#nLim').value || null, observacao: $('#nObs').value } });
+        toast(`${r.numero} criada ✅ ${r.sem_empreendedor ? '— sem empreendedor ativo para avisar' : `· ${r.avisados} aviso(s) enviados`}`);
+        S.aba = 'req'; mostrar();
+      } catch (e) { toast(e.message, true); $('#nSalvar').disabled = false; }
+    };
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+
+// ═════════ RETIRANTES ═════════
+async function abaRet() {
+  if (!S.obra) return semObra();
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const { retirantes } = await api(`/obras/${S.obra}/retirantes`);
+    c.innerHTML = `<div class="card"><h2>👷 Pessoas autorizadas a retirar material nesta obra</h2>
+      <p class="muted" style="margin-top:0">A loja vê o nome e a <b>foto</b> de quem pode retirar em cada autorização. Puxe da equipe ou cadastre.</p>
+      <div class="row"><button class="btn btn-primary" id="bImp">⬇️ Puxar da equipe</button><button class="btn btn-ghost" id="bNovoRet">➕ Cadastrar pessoa</button></div></div>
+      <div class="pessoas">${retirantes.map((x) => `<div class="pessoa${x.ativo ? '' : ' off'}">${Number(x.tem_foto) ? `<img src="${B}/retirantes/${x.id}/foto?t=${Date.now()}" alt="">` : '<div class="sem">👤</div>'}<b>${esc(x.nome)}</b><small>${esc(x.funcao || '')}<br>${cpfFmt(x.cpf)}<br>${foneFmt(x.telefone)}</small>${x.ativo ? '' : '<div class="pill p-bloqueado">inativo</div>'}<div><button class="btn btn-ghost btn-sm" data-ed="${x.id}" style="margin-top:6px">Editar</button></div></div>`).join('') || '<div class="card muted">Ninguém cadastrado ainda.</div>'}</div>`;
+    $('#bNovoRet').onclick = () => formRet(null);
+    $('#bImp').onclick = importarEquipe;
+    $$('[data-ed]').forEach((b) => { b.onclick = () => formRet(retirantes.find((x) => x.id === Number(b.dataset.ed))); });
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+function formRet(r) {
+  modal(`<h2>${r ? 'Editar' : 'Cadastrar'} pessoa que retira</h2>
+    <div class="grid2"><div><label>Nome completo</label><input id="rNome" value="${esc(r?.nome || '')}"></div><div><label>CPF</label><input id="rCpf" inputmode="numeric" value="${esc(r ? cpfFmt(r.cpf) : '')}"></div>
+    <div><label>Telefone / WhatsApp</label><input id="rTel" inputmode="tel" value="${esc(r?.telefone || '')}"></div><div><label>Função</label><input id="rFun" value="${esc(r?.funcao || '')}" placeholder="Pedreiro, ajudante…"></div></div>
+    <label>Foto (rosto bem visível)</label><input type="file" id="rFoto" accept="image/*" capture="user"><img id="rPrev" style="width:96px;height:96px;border-radius:50%;object-fit:cover;margin-top:6px" ${r && Number(r.tem_foto) ? `src="${B}/retirantes/${r.id}/foto"` : 'hidden'} alt="">
+    ${r ? `<label class="row" style="text-transform:none;font-size:14px"><input type="checkbox" id="rAtivo" style="width:auto" ${r.ativo ? 'checked' : ''}> Ativo (pode retirar)</label>` : ''}
+    <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="rSalvar">Salvar</button><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button></div>`);
+  let foto = null;
+  $('#rFoto').onchange = async (e) => { try { foto = await lerArquivo(e.target.files[0], 600); $('#rPrev').src = foto.dataUrl; $('#rPrev').hidden = false; } catch (er) { toast(er.message, true); } };
+  $('#rSalvar').onclick = async () => {
+    const body = { nome: $('#rNome').value, cpf: $('#rCpf').value, telefone: $('#rTel').value, funcao: $('#rFun').value, foto: foto?.dataUrl, ativo: $('#rAtivo') ? $('#rAtivo').checked : true };
+    try { await api(`/obras/${S.obra}/retirantes${r ? '/' + r.id : ''}`, { method: r ? 'PUT' : 'POST', body }); toast('Salvo ✅'); fecharModal(); abaRet(); } catch (e) { toast(e.message, true); }
+  };
+}
+async function importarEquipe() {
+  modal('<div class="muted">Carregando a equipe…</div>');
+  try {
+    const { equipe } = await api(`/obras/${S.obra}/equipe`);
+    modal(`<h2>Puxar da equipe</h2><p class="muted" style="margin-top:0">Marque quem pode retirar material nesta obra. Vem nome, CPF, telefone e foto do cadastro da equipe.</p>
+      <div class="tabela"><table>${equipe.map((e) => `<tr><td><input type="checkbox" class="ck" value="${e.id}" style="width:auto" ${e.ja_retirante_id || !e.cpf_ok ? 'disabled' : ''}></td><td><b>${esc(e.nome)}</b>${e.da_obra ? ' <span class="pill p-conferida">nesta obra</span>' : ''}<br><small class="muted">${esc(e.funcao || '')} · ${e.cpf_ok ? cpfFmt(e.cpf) : '<b style="color:#dc2626">sem CPF válido</b>'} · ${foneFmt(e.telefone)}${e.ja_retirante_id ? ' · já está na lista' : ''}</small></td></tr>`).join('') || '<tr><td class="muted">Equipe vazia.</td></tr>'}</table></div>
+      <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="bImpOk">Adicionar marcados</button><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button></div>`);
+    $('#bImpOk').onclick = async () => {
+      const ids = $$('.ck:checked').map((x) => Number(x.value));
+      if (!ids.length) { toast('Marque ao menos um.', true); return; }
+      try { const r = await api(`/obras/${S.obra}/retirantes/importar`, { method: 'POST', body: { ids } }); toast(`${r.importados.length} adicionado(s)${r.problemas.length ? ' · ' + r.problemas.join('; ') : ''}`, !!r.problemas.length); fecharModal(); abaRet(); } catch (e) { toast(e.message, true); }
+    };
+  } catch (e) { modal(`<div class="alerta">${esc(e.message)}</div>`); }
+}
+
+// ═════════ ACESSOS (empreendedores / vendedores) ═════════
+const ROT_P = { convidado: 'Link enviado — falta se cadastrar', aguardando_liberacao: 'Cadastrou — LIBERAR ACESSO', ativo: 'Acesso liberado', bloqueado: 'Bloqueado' };
+async function abaPessoas() {
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const [{ participantes }, { lojas }] = await Promise.all([api('/participantes'), api('/lojas')]);
+    S.lojas = lojas;
+    const nomeObra = (id) => S.obras.find((o) => o.id === id)?.nome || '#' + id;
+    c.innerHTML = `<div class="card"><h2>🔑 Acessos ao portal</h2><p class="muted" style="margin-top:0"><b>Empreendedor</b> (dono da obra) autoriza e assina. <b>Vendedor</b> (loja) libera a venda e envia a nota. Você cadastra → o sistema manda o link no WhatsApp → a pessoa completa → <b>você libera</b>.</p>
+      <div class="row"><button class="btn btn-primary" id="bEmp">➕ Empreendedor</button><button class="btn btn-ghost" id="bVend">➕ Vendedor</button></div>
+      <p class="muted">Portal: <b>${esc(location.origin)}/materiais</b></p></div>
+      ${participantes.map((p) => `<div class="card"><div class="row" style="justify-content:space-between"><b>${p.tipo === 'empreendedor' ? '🏗️' : '🏪'} ${esc(p.nome)}</b><span class="pill p-${p.status}">${esc(ROT_P[p.status])}</span></div>
+        <div class="muted">${p.tipo === 'empreendedor' ? 'Empreendedor · obras: ' + (p.obras.map(nomeObra).map(esc).join(', ') || '—') : 'Vendedor · ' + esc(p.loja_nome || '—')} · CPF ${cpfFmt(p.cpf)} · ${foneFmt(p.whatsapp)}${p.ultimo_acesso ? ' · último acesso ' + dh(p.ultimo_acesso) : ''}</div>
+        <div class="row" style="margin-top:8px">${p.status === 'aguardando_liberacao' ? `<button class="btn btn-primary btn-sm" data-lib="${p.id}">✅ Liberar acesso</button>` : ''}
+          ${['convidado', 'aguardando_liberacao'].includes(p.status) ? `<button class="btn btn-ghost btn-sm" data-conv="${p.id}">📲 Reenviar link</button>` : ''}
+          ${p.status === 'bloqueado' ? `<button class="btn btn-ghost btn-sm" data-lib="${p.id}">Reativar</button>` : ''}
+          ${p.status !== 'bloqueado' ? `<button class="btn btn-danger btn-sm" data-blq="${p.id}">Bloquear</button>` : ''}
+          <button class="btn btn-ghost btn-sm" data-edp="${p.id}">Editar</button></div></div>`).join('')}`;
+    $('#bEmp').onclick = () => formPessoa({ tipo: 'empreendedor', obras: S.obra ? [S.obra] : [] });
+    $('#bVend').onclick = () => formPessoa({ tipo: 'vendedor' });
+    $$('[data-edp]').forEach((b) => { b.onclick = () => formPessoa(participantes.find((x) => x.id === Number(b.dataset.edp))); });
+    $$('[data-lib]').forEach((b) => { b.onclick = async () => { try { const r = await api(`/participantes/${b.dataset.lib}/liberar`, { method: 'POST' }); toast('Acesso liberado ✅' + (r.envio?.ok ? ' · avisado no WhatsApp' : '')); abaPessoas(); } catch (e) { toast(e.message, true); } }; });
+    $$('[data-conv]').forEach((b) => { b.onclick = async () => { try { const r = await api(`/participantes/${b.dataset.conv}/convite`, { method: 'POST' }); mostrarLink(r.link_cadastro, r.envio); abaPessoas(); } catch (e) { toast(e.message, true); } }; });
+    $$('[data-blq]').forEach((b) => { b.onclick = async () => { const m = prompt('Motivo do bloqueio:'); if (m === null) return; try { await api(`/participantes/${b.dataset.blq}/bloquear`, { method: 'POST', body: { motivo: m } }); toast('Bloqueado'); abaPessoas(); } catch (e) { toast(e.message, true); } }; });
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+function mostrarLink(link, envio) {
+  modal(`<h2>Link de cadastro</h2><p>${envio?.ok ? '✅ Enviado no WhatsApp da pessoa.' : `⚠️ Não consegui mandar no WhatsApp (${esc(envio?.erro || 'sem número')}). Copie e envie você mesmo:`}</p>
+    <div class="link-copia">${esc(link)}</div><div class="row" style="margin-top:10px"><button class="btn btn-primary" id="bCop">Copiar link</button><button class="btn btn-ghost" onclick="fecharModal()">Fechar</button></div>`);
+  $('#bCop').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Copiado ✅'); } catch { toast('Não deu para copiar — selecione o texto.', true); } };
+}
+function formPessoa(p) {
+  const emp = p.tipo === 'empreendedor';
+  modal(`<h2>${p.id ? 'Editar' : 'Cadastrar'} ${emp ? 'empreendedor (dono da obra)' : 'vendedor da loja'}</h2>
+    <div class="grid2"><div><label>Nome completo</label><input id="pNome" value="${esc(p.nome || '')}"></div><div><label>CPF</label><input id="pCpf" inputmode="numeric" value="${esc(p.cpf ? cpfFmt(p.cpf) : '')}"></div>
+    <div><label>WhatsApp</label><input id="pFone" inputmode="tel" value="${esc(p.whatsapp || '')}" placeholder="(99) 9 9999-9999"></div><div><label>E-mail (opcional)</label><input id="pEmail" type="email" value="${esc(p.email || '')}"></div></div>
+    ${emp ? `<label>Obras que ele autoriza</label><div>${S.obras.map((o) => `<label class="row" style="text-transform:none;font-size:14px;font-weight:500;margin:4px 0"><input type="checkbox" class="pObra" value="${o.id}" style="width:auto" ${(p.obras || []).includes(o.id) ? 'checked' : ''}> ${esc(o.nome)}</label>`).join('')}</div>`
+      : `<label>Loja</label><select id="pLoja">${S.lojas.filter((l) => l.ativo).map((l) => `<option value="${l.id}"${l.id === p.loja_id ? ' selected' : ''}>${esc(l.nome)}</option>`).join('')}</select><label>Cargo</label><input id="pCargo" value="${esc(p.cargo || '')}" placeholder="Vendedor, gerente…">`}
+    ${p.id ? '' : '<label class="row" style="text-transform:none;font-size:14px;font-weight:500"><input type="checkbox" id="pEnviar" style="width:auto" checked> Enviar o link de cadastro no WhatsApp agora</label>'}
+    <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="pSalvar">Salvar</button><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button></div>`);
+  $('#pSalvar').onclick = async () => {
+    const body = { tipo: p.tipo, nome: $('#pNome').value, cpf: $('#pCpf').value, whatsapp: $('#pFone').value, email: $('#pEmail').value, obras: $$('.pObra:checked').map((x) => Number(x.value)), loja_id: $('#pLoja') ? Number($('#pLoja').value) : null, cargo: $('#pCargo') ? $('#pCargo').value : null, enviar: $('#pEnviar') ? $('#pEnviar').checked : false };
+    try {
+      const r = await api(p.id ? `/participantes/${p.id}` : '/participantes', { method: p.id ? 'PUT' : 'POST', body });
+      if (r.link_cadastro) mostrarLink(r.link_cadastro, r.envio || { ok: false, erro: 'envio desmarcado' }); else { toast('Salvo ✅'); fecharModal(); }
+      abaPessoas();
+    } catch (e) { toast(e.message, true); }
+  };
+}
+
+// ═════════ LOJAS ═════════
+async function abaLojas() {
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const { lojas } = await api('/lojas');
+    c.innerHTML = `<div class="card"><h2>🏪 Lojas parceiras</h2><button class="btn btn-primary" id="bNovaLoja">➕ Cadastrar loja</button></div>
+      ${lojas.map((l) => `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(l.nome)}</b>${l.ativo ? '' : '<span class="pill p-bloqueado">inativa</span>'}</div>
+        <div class="muted">${l.cnpj ? 'CNPJ ' + esc(l.cnpj) + ' · ' : ''}${esc(l.endereco || '')} · ${Number(l.vendedores)} vendedor(es) com acesso · ${Number(l.abertas)} em aberto</div>
+        <button class="btn btn-ghost btn-sm" data-l="${l.id}" style="margin-top:6px">Editar</button></div>`).join('')}`;
+    $('#bNovaLoja').onclick = () => formLoja({});
+    $$('[data-l]').forEach((b) => { b.onclick = () => formLoja(lojas.find((x) => x.id === Number(b.dataset.l))); });
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+function formLoja(l) {
+  modal(`<h2>${l.id ? 'Editar' : 'Cadastrar'} loja</h2>
+    <div class="grid2"><div><label>Nome</label><input id="lNome" value="${esc(l.nome || '')}"></div><div><label>CNPJ</label><input id="lCnpj" value="${esc(l.cnpj || '')}"></div>
+    <div><label>Endereço</label><input id="lEnd" value="${esc(l.endereco || '')}"></div><div><label>WhatsApp da loja</label><input id="lFone" value="${esc(l.whatsapp || '')}"></div></div>
+    ${l.id ? `<label class="row" style="text-transform:none;font-size:14px"><input type="checkbox" id="lAtivo" style="width:auto" ${l.ativo ? 'checked' : ''}> Ativa</label>` : ''}
+    <p class="muted">Os vendedores entram com login próprio: cadastre na aba 🔑 Acessos.</p>
+    <div class="row"><button class="btn btn-primary" id="lSalvar">Salvar</button><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button></div>`);
+  $('#lSalvar').onclick = async () => {
+    try { await api(l.id ? `/lojas/${l.id}` : '/lojas', { method: l.id ? 'PUT' : 'POST', body: { nome: $('#lNome').value, cnpj: $('#lCnpj').value, endereco: $('#lEnd').value, whatsapp: $('#lFone').value, ativo: $('#lAtivo') ? $('#lAtivo').checked : true } }); toast('Salvo ✅'); fecharModal(); abaLojas(); } catch (e) { toast(e.message, true); }
+  };
+}
+
+// ═════════ ACERTOS ═════════
+async function abaAcertos() {
+  if (!S.obra) return semObra();
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const [{ lojas }, { acertos }] = await Promise.all([api('/lojas'), api('/acertos?obra_id=' + S.obra)]);
+    c.innerHTML = `<div class="card"><h2>💰 Novo acerto com a loja</h2><label>Loja</label><select id="aLoja"><option value="">Escolha…</option>${lojas.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</select><div id="aPrev"></div></div>
+      <h2>Acertos feitos</h2>${acertos.map((a) => `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(a.numero)} · ${esc(a.loja_nome)}</b><span class="pill ${a.pago_em ? 'p-conferida' : 'p-retirada'}">${a.pago_em ? 'Pago ' + dt(a.pago_em) : 'Pagamento em aberto'}</span></div>
+        <div class="muted">${a.qtd_notas} nota(s) · <b>${brl(a.total)}</b>${a.forma ? ' · ' + esc(a.forma) : ''} · ${esc(a.criado_por_nome || '')} ${dh(a.criado_em)}</div>
+        <div class="row" style="margin-top:6px">${a.comprovante_nome ? `<button class="btn btn-ghost btn-sm" onclick="abrir('/acertos/${a.id}/comprovante')">📎 Comprovante</button>` : ''}${a.pago_em ? '' : `<button class="btn btn-primary btn-sm" data-pg="${a.id}">Registrar pagamento</button>`}</div></div>`).join('') || '<div class="card muted">Nenhum acerto ainda.</div>'}`;
+    $('#aLoja').onchange = previaAcerto;
+    $$('[data-pg]').forEach((b) => { b.onclick = () => formPago(Number(b.dataset.pg)); });
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+async function previaAcerto() {
+  const loja = Number($('#aLoja').value); const box = $('#aPrev');
+  if (!loja) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const p = await api(`/acertos/previa?obra_id=${S.obra}&loja_id=${loja}`);
+    if (!p.requisicoes.length) { box.innerHTML = '<p class="muted">Nenhuma nota pendente de acerto nesta loja.</p>'; return; }
+    box.innerHTML = `<div class="tabela"><table><tr><th></th><th>Requisição</th><th>NF</th><th>Retirou</th><th class="r">Valor</th></tr>
+      ${p.requisicoes.map((q) => `<tr><td><input type="checkbox" class="ack" value="${q.id}" data-v="${q.nota_valor}" style="width:auto" ${q.status === 'conferida' ? 'checked' : 'disabled'}></td><td>${esc(q.numero)}${q.status === 'retirada' ? ' <span class="pill p-retirada">conferir antes</span>' : ''}</td><td>${esc(q.nota_numero || 's/n')}</td><td>${esc(q.retirado_por_nome || '')}</td><td class="r">${brl(q.nota_valor)}</td></tr>`).join('')}</table></div>
+      <p><b>Total selecionado: <span id="aTot"></span></b></p>
+      <div class="grid2"><div><label>Pago em (deixe vazio se ainda vai pagar)</label><input type="date" id="aData"></div><div><label>Forma</label><select id="aForma"><option>PIX</option><option>TRANSFERÊNCIA</option><option>BOLETO</option><option>ESPÉCIE</option><option>CHEQUE</option></select></div></div>
+      <label>Comprovante (foto/PDF, opcional)</label><input type="file" id="aComp" accept="image/*,application/pdf">
+      <label>Observação</label><input id="aObs">
+      <button class="btn btn-primary" id="aSalvar" style="margin-top:10px">Fechar acerto</button>`;
+    const tot = () => { $('#aTot').textContent = brl($$('.ack:checked').reduce((s, x) => s + Number(x.dataset.v), 0)); };
+    $$('.ack').forEach((x) => { x.onchange = tot; }); tot();
+    $('#aSalvar').onclick = async () => {
+      const ids = $$('.ack:checked').map((x) => Number(x.value));
+      if (!ids.length) { toast('Marque as notas.', true); return; }
+      const comp = await lerArquivo($('#aComp').files[0]).catch(() => null);
+      try { const r = await api('/acertos', { method: 'POST', body: { obra_id: S.obra, loja_id: loja, ids, pago_em: $('#aData').value || null, forma: $('#aForma').value, observacao: $('#aObs').value, comprovante: comp?.dataUrl, comprovante_nome: comp?.nome } }); toast(`${r.numero} fechado: ${brl(r.total)} ✅`); abaAcertos(); } catch (e) { toast(e.message, true); }
+    };
+  } catch (e) { box.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+function formPago(idA) {
+  modal(`<h2>Registrar pagamento</h2><div class="grid2"><div><label>Data</label><input type="date" id="pgData" value="${new Date().toISOString().slice(0, 10)}"></div><div><label>Forma</label><select id="pgForma"><option>PIX</option><option>TRANSFERÊNCIA</option><option>BOLETO</option><option>ESPÉCIE</option><option>CHEQUE</option></select></div></div>
+    <label>Comprovante</label><input type="file" id="pgComp" accept="image/*,application/pdf"><div class="row" style="margin-top:12px"><button class="btn btn-primary" id="pgOk">Salvar</button><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button></div>`);
+  $('#pgOk').onclick = async () => {
+    const comp = await lerArquivo($('#pgComp').files[0]).catch(() => null);
+    try { await api(`/acertos/${idA}/pago`, { method: 'POST', body: { pago_em: $('#pgData').value, forma: $('#pgForma').value, comprovante: comp?.dataUrl, comprovante_nome: comp?.nome } }); toast('Pagamento registrado ✅'); fecharModal(); abaAcertos(); } catch (e) { toast(e.message, true); }
+  };
+}
+
+// ═════════ QUANTITATIVO ═════════
+async function abaRel() {
+  if (!S.obra) return semObra();
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const d = await api(`/obras/${S.obra}/quantitativo`);
+    const tot = d.notas.reduce((s, x) => s + x.valor, 0);
+    c.innerHTML = `<div class="kpis"><div class="kpi"><b>${brl(tot)}</b><small>investimento real (notas)</small></div><div class="kpi"><b>${d.notas.length}</b><small>retiradas</small></div><div class="kpi"><b>${d.materiais.length}</b><small>materiais diferentes</small></div><div class="kpi"><b>${brl(d.acertos.filter((a) => a.pago_em).reduce((s, a) => s + a.total, 0))}</b><small>pago às lojas</small></div></div>
+      <div class="row" style="margin-bottom:10px"><button class="btn btn-primary" onclick="abrir('/obras/${S.obra}/quantitativo.pdf')">📄 Relatório em PDF</button></div>
+      <div class="card"><h2>📦 Materiais retirados</h2><div class="tabela"><table><tr><th>Material</th><th class="r">Qtd</th><th class="r">Retiradas</th><th>Lojas</th><th class="r">Valor</th></tr>${d.materiais.map((m) => `<tr><td>${esc(m.descricao)}</td><td class="r">${qtd(m.qtd)} ${esc(m.unidade)}</td><td class="r">${m.retiradas}</td><td>${esc(m.lojas.join(', '))}</td><td class="r">${brl(m.valor)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sem retiradas com nota ainda.</td></tr>'}</table></div></div>
+      <div class="card"><h2>🏪 Por loja</h2><table>${d.por_loja.map((x) => `<tr><td>${esc(x.loja)}</td><td class="r">${x.notas} nota(s)</td><td class="r">${brl(x.valor)}</td></tr>`).join('') || '<tr><td class="muted">—</td></tr>'}</table></div>
+      <div class="card"><h2>👷 Por quem retirou</h2><table>${d.por_pessoa.map((x) => `<tr><td>${esc(x.nome)}</td><td class="r">${x.retiradas}x</td><td class="r">${brl(x.valor)}</td></tr>`).join('') || '<tr><td class="muted">—</td></tr>'}</table></div>
+      <div class="card"><h2>🕓 Trilha das retiradas</h2><div class="tabela"><table><tr><th>Req.</th><th>Loja · NF</th><th>Autorizou</th><th>Retirou</th><th class="r">Valor</th></tr>${d.notas.map((x) => `<tr><td>${esc(x.numero)}</td><td>${esc(x.loja)} · ${esc(x.nota || 's/n')}</td><td>${esc(x.autorizado_por || '—')}<br><small class="muted">${dh(x.autorizado_em)}</small></td><td>${esc(x.retirado_por || '—')}</td><td class="r">${brl(x.valor)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">—</td></tr>'}</table></div></div>`;
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+
+// ═════════ LOGOS DOS PARCEIROS ═════════
+async function abaParc() {
+  const c = $('#c'); c.innerHTML = '<div class="muted">Carregando…</div>';
+  try {
+    const { parceiros } = await api('/parceiros');
+    c.innerHTML = `<div class="card"><h2>🤝 Logos na tela de login do portal</h2><p class="muted" style="margin-top:0">No topo fica a Romatec · Gestão de Obra. Embaixo, estes parceiros (na ordem). Sem logo, aparece o nome.</p>
+      <button class="btn btn-primary" id="bNovoParc">➕ Parceiro</button> <a class="btn btn-ghost" href="/materiais" target="_blank" style="text-decoration:none;display:inline-block">👁️ Ver tela de login</a></div>
+      ${parceiros.map((p) => `<div class="card row" style="justify-content:space-between"><div class="row">${Number(p.tem_logo) ? `<img class="logo-prev" src="/materiais/api/parceiros/${p.id}/logo?v=${p.v}" alt="">` : '<div class="logo-prev muted" style="display:grid;place-items:center;width:100px">sem logo</div>'}<div><b>${esc(p.nome)}</b><div class="muted">${esc(p.papel || '')} · ordem ${p.ordem}${p.ativo ? '' : ' · oculto'}</div></div></div>
+        <div class="row"><button class="btn btn-ghost btn-sm" data-pe="${p.id}">Editar / logo</button><button class="btn btn-danger btn-sm" data-px="${p.id}">Excluir</button></div></div>`).join('')}`;
+    $('#bNovoParc').onclick = () => formParc({ ordem: parceiros.length + 1, ativo: 1 });
+    $$('[data-pe]').forEach((b) => { b.onclick = () => formParc(parceiros.find((x) => x.id === Number(b.dataset.pe))); });
+    $$('[data-px]').forEach((b) => { b.onclick = async () => { if (!confirm('Excluir este parceiro da tela de login?')) return; try { await api('/parceiros/' + b.dataset.px, { method: 'DELETE' }); abaParc(); } catch (e) { toast(e.message, true); } }; });
+  } catch (e) { c.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+function formParc(p) {
+  modal(`<h2>${p.id ? 'Editar' : 'Novo'} parceiro</h2><div class="grid2"><div><label>Nome</label><input id="fpNome" value="${esc(p.nome || '')}"></div><div><label>Papel</label><input id="fpPapel" value="${esc(p.papel || '')}" placeholder="Empreendimento, Loja parceira…"></div>
+    <div><label>Ordem</label><input id="fpOrdem" type="number" value="${p.ordem ?? 0}"></div><div><label class="row" style="text-transform:none;font-size:14px;margin-top:26px"><input type="checkbox" id="fpAtivo" style="width:auto" ${p.ativo ? 'checked' : ''}> Mostrar no login</label></div></div>
+    <label>Logo (PNG com fundo transparente fica melhor)</label><input type="file" id="fpLogo" accept="image/png,image/jpeg,image/webp,image/svg+xml"><img id="fpPrev" class="logo-prev" style="margin-top:6px" ${p.id && Number(p.tem_logo) ? `src="/materiais/api/parceiros/${p.id}/logo?v=${p.v}"` : 'hidden'} alt="">
+    <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="fpSalvar">Salvar</button><button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button></div>`);
+  let logo = null;
+  $('#fpLogo').onchange = async (e) => { try { logo = await lerArquivo(e.target.files[0], 800); $('#fpPrev').src = logo.dataUrl; $('#fpPrev').hidden = false; } catch (er) { toast(er.message, true); } };
+  $('#fpSalvar').onclick = async () => {
+    try { await api(p.id ? `/parceiros/${p.id}` : '/parceiros', { method: p.id ? 'PUT' : 'POST', body: { nome: $('#fpNome').value, papel: $('#fpPapel').value, ordem: Number($('#fpOrdem').value), ativo: $('#fpAtivo').checked, logo: logo?.dataUrl } }); toast('Salvo ✅'); fecharModal(); abaParc(); } catch (e) { toast(e.message, true); }
+  };
+}
+
+iniciar();
+</script>
+</body>
+</html>
