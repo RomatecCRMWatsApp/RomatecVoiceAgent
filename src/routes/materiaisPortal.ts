@@ -8,10 +8,11 @@
 import { Router, type Request, type Response } from 'express';
 import express from 'express';
 import path from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import * as repo from '../services/materiais/materiaisObraRepo';
 import * as av from '../services/materiais/materiaisAvisos';
+import * as push from '../services/materiais/materiaisPush';
 import { lerNumero, lerArquivoDataUrl, RegraErro, ROTULO_STATUS, type StatusRequisicao } from '../services/materiais/materiaisRegras';
 import { htmlAutorizacao, htmlQuantitativo, pdfDeHtml, type DadosAutorizacao, type DadosQuantitativoPdf } from '../services/materiais/materiaisPdf';
 import { podePedir, guardarCodigo, conferirCodigo, mascararFone } from './romatecMap';
@@ -29,7 +30,62 @@ function pagina(nome: string) {
   };
 }
 router.get('/', pagina('materiais-portal.html'));
-router.get('/cadastro/:convite', pagina('materiais-cadastro.html'));
+
+// v3.225.0: prévia do link no WhatsApp (Open Graph) por tipo + parceiro, e app instalável (manifest + service worker).
+const escHtml = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+export function parceiroDoConvite(p: { tipo: string; loja_nome?: string | null; obras_nomes?: string[] }): 'central-madeiras' | 'dacity' | null {
+  if (p.tipo === 'vendedor' && /madeira/i.test(p.loja_nome ?? '')) return 'central-madeiras';
+  if (p.tipo === 'empreendedor' && (p.obras_nomes ?? []).some((o) => /vaz|city/i.test(o))) return 'dacity';
+  return null;
+}
+export function metasCadastro(base: string, p: { tipo: string; loja_nome?: string | null; obras_nomes?: string[] } | null): string {
+  const par = p ? parceiroDoConvite(p) : null;
+  const img = !p ? 'og-generico' : par === 'central-madeiras' ? 'og-vendedor' : par === 'dacity' ? 'og-empreendedor' : 'og-generico';
+  const titulo = !p ? 'Cadastro — Portal de Materiais da Obra · Romatec'
+    : p.tipo === 'vendedor' ? `Seu acesso de gerente/vendedor${p.loja_nome ? ' · ' + p.loja_nome : ''} — Romatec`
+    : 'Seu acesso de empreendedor — Gestão de Requisições de Obra · Romatec';
+  const desc = !p ? 'Gestão de requisições de material da obra: o gestor pede, o empreendedor aprova e a loja libera.'
+    : p.tipo === 'vendedor' ? 'Receba as autorizações assinadas, libere a venda e envie a nota. Cadastro em 4 passos, com aviso no celular.'
+    : 'Aprove e assine as requisições de material da sua obra pelo celular. Cadastro em 4 passos, com aviso no celular.';
+  const url = `${base}/materiais/og/${img}.jpg`;
+  return [
+    `<meta property="og:type" content="website">`, `<meta property="og:site_name" content="Romatec · Gestão de Obra">`,
+    `<meta property="og:title" content="${escHtml(titulo)}">`, `<meta property="og:description" content="${escHtml(desc)}">`,
+    `<meta property="og:image" content="${url}">`, `<meta property="og:image:secure_url" content="${url}">`,
+    `<meta property="og:image:type" content="image/jpeg">`, `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
+    `<meta name="twitter:card" content="summary_large_image">`, `<meta name="description" content="${escHtml(desc)}">`,
+  ].join('\n');
+}
+const baseDe = (req: Request) => {
+  const proto = String(req.headers['x-forwarded-proto'] ?? req.protocol ?? 'https').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim();
+  return host ? `${proto === 'http' && !/^localhost|^127\./.test(host) ? 'https' : proto}://${host}` : '';
+};
+const arquivoPublico = (nome: string) => [path.resolve(__dirname, '../public', nome), path.resolve(process.cwd(), 'dist/public', nome), path.resolve(process.cwd(), 'src/public', nome)].find((c) => existsSync(c));
+router.get('/cadastro/:convite', async (req: Request, res: Response) => {
+  const f = arquivoPublico('materiais-cadastro.html');
+  if (!f) { res.status(404).send('Página não encontrada'); return; }
+  let p: Awaited<ReturnType<typeof repo.participantePorConvite>> = null;
+  try { p = await repo.participantePorConvite(String(req.params.convite)); } catch (e) { console.warn('[materiais] prévia do convite:', (e as Error).message); }
+  const html = readFileSync(f, 'utf8').replace('<!--OG-->', metasCadastro(baseDe(req), p));
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('html').send(html);
+});
+router.get('/manifest.webmanifest', (_req, res) => {
+  res.type('application/manifest+json').setHeader('Cache-Control', 'no-cache');
+  res.send(JSON.stringify({
+    name: 'Materiais da Obra — Romatec', short_name: 'Materiais Obra', description: 'Requisições de material: aprovação do empreendedor e liberação da loja.',
+    id: '/materiais', start_url: '/materiais', scope: '/materiais', display: 'standalone', orientation: 'portrait', background_color: '#0C3320', theme_color: '#0C3320', lang: 'pt-BR',
+    icons: [192, 512].flatMap((s) => [{ src: '/materiais/icone-' + s + '.png', sizes: `${s}x${s}`, type: 'image/png', purpose: 'any' }, { src: '/materiais/icone-' + s + '.png', sizes: `${s}x${s}`, type: 'image/png', purpose: 'maskable' }]),
+  }));
+});
+router.get('/sw.js', (_req, res) => {
+  const f = arquivoPublico('materiais/sw.js');
+  if (!f) { res.status(404).end(); return; }
+  res.setHeader('Service-Worker-Allowed', '/materiais');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('application/javascript').sendFile(f);
+});
 
 // ── sessão do portal (HMAC, 30 dias) ─────────────────────────────────────────
 const segredo = () => process.env.JWT_SECRET || 'romatec-materiais';
@@ -132,7 +188,7 @@ router.get('/api/parceiros/:id/logo', h(async (req, res) => {
 router.get('/api/cadastro/:convite', h(async (req) => {
   const p = await repo.participantePorConvite(String(req.params.convite));
   if (!p) throw new RegraErro('CONVITE', 'Link de cadastro inválido ou já usado. Peça um novo à Romatec.', 404);
-  return { tipo: p.tipo, nome: p.nome, email: p.email, cargo: p.cargo, status: p.status, loja: p.loja_nome, obras: p.obras_nomes, cpf_final: p.cpf.slice(-2), whatsapp_final: mascararFone(p.whatsapp) };
+  return { tipo: p.tipo, nome: p.nome, email: p.email, cargo: p.cargo, status: p.status, loja: p.loja_nome, obras: p.obras_nomes, parceiro: parceiroDoConvite(p), cpf_final: p.cpf.slice(-2), whatsapp_final: mascararFone(p.whatsapp) };
 }));
 router.post('/api/cadastro/:convite', h(async (req) => {
   const p = await repo.concluirCadastro(String(req.params.convite), req.body ?? {}, ip(req));
@@ -163,6 +219,24 @@ router.post('/api/entrar', h(async (req) => {
   return { perfis: ps.map((p) => ({ token: gerarSessao(p.id), tipo: p.tipo, nome: p.nome, loja: lojas.find((l) => Number(l.id) === Number(p.loja_id))?.nome ?? null })) };
 }));
 
+// v3.225.0: login com CPF + senha (até 8 tentativas a cada 15 min por CPF e por IP).
+const tentativasSenha = new Map<string, number[]>();
+function podeTentarSenha(chave: string, agora = Date.now()): boolean {
+  const l = (tentativasSenha.get(chave) ?? []).filter((t) => agora - t < 15 * 60_000);
+  if (l.length >= 8) { tentativasSenha.set(chave, l); return false; }
+  l.push(agora); tentativasSenha.set(chave, l); return true;
+}
+router.post('/api/entrar-senha', h(async (req) => {
+  const cpf = soDig(req.body?.cpf); const senha = String(req.body?.senha ?? '');
+  if (cpf.length !== 11 || !senha) throw new RegraErro('CAMPOS', 'Digite o CPF e a senha.', 400);
+  if (!podeTentarSenha('ip:' + ip(req)) || !podeTentarSenha('cpf:' + cpf)) throw new RegraErro('MUITOS', 'Muitas tentativas — aguarde 15 minutos ou entre pelo código no WhatsApp.', 429);
+  const ps = await repo.ativosPorCpfSenha(cpf, senha);
+  if (!ps.length) throw new RegraErro('SENHA_ERRADA', 'CPF ou senha não conferem (ou o acesso ainda não foi liberado).', 401);
+  await Promise.all(ps.map((p) => repo.registrarAcesso(p.id)));
+  const lojas = await repo.listarLojas();
+  return { perfis: ps.map((p) => ({ token: gerarSessao(p.id), tipo: p.tipo, nome: p.nome, loja: lojas.find((l) => Number(l.id) === Number(p.loja_id))?.nome ?? null })) };
+}));
+
 // Verificação pública da autorização (QR/link no PDF): só o essencial, sem CPF.
 router.get('/v/:codigo', h(async (req, res) => {
   const q = await repo.obterRequisicao({ codigo: String(req.params.codigo) });
@@ -187,6 +261,28 @@ router.get('/api/eu', h(async (req) => {
   return { id: p.id, tipo: p.tipo, nome: p.nome, loja: loja?.nome ?? null, obras: todas.map((o) => ({ id: o.id, nome: o.nome })), visualizacao: emVisualizacao(req), status: p.status };
 }));
 
+// v3.225.0: avisos no celular (Web Push). Sem chaves VAPID → chave null e o app usa só o aviso com som.
+router.get('/api/push/chave', h(async () => ({ chave: push.pushConfigurado() ? push.chavePublicaVapid() : null })));
+router.post('/api/push/inscrever', h(async (req) => {
+  const p = await participante(req);
+  const s = push.lerInscricao(req.body?.inscricao);
+  if (!s) throw new RegraErro('PUSH', 'Inscrição de aviso inválida.', 400);
+  await push.inscrever(p.id, s, String(req.headers['user-agent'] ?? '') || null);
+  return { ok: true };
+}));
+router.post('/api/push/testar', h(async (req) => {
+  const p = await participante(req);
+  const n = await push.pushPara(p.id, { titulo: '🔔 Avisos ativados', corpo: 'Pronto! Você vai ser avisado a cada requisição.', tag: 'teste' });
+  return { ok: true, enviados: n };
+}));
+
+// v3.225.0: criar/trocar a senha já logado (quem entrou pelo código do WhatsApp).
+router.post('/api/senha', h(async (req) => {
+  const p = await participante(req);
+  await repo.definirSenha(p.id, String(req.body?.senha ?? ''));
+  return { ok: true };
+}));
+
 router.get('/api/requisicoes', h(async (req) => {
   const p = await participante(req);
   const lista = p.tipo === 'empreendedor'
@@ -206,7 +302,7 @@ router.post('/api/requisicoes/:id/autorizar', h(async (req) => {
   const rid = await repo.decidirEmpreendedor(p, id(req.params.id), 'aprovar', { assinatura_png: req.body?.assinatura, ip: ip(req), agente: String(req.headers['user-agent'] ?? '') });
   const q = await repo.obterRequisicao({ id: rid });
   const vs = q ? await repo.vendedoresDaLoja(Number(q.loja_id)) : [];
-  const envios = await Promise.all(vs.map((v) => av.enviar(v.whatsapp, av.textoAutorizadaLoja(v, q as never, p.nome))));
+  const envios = await Promise.all(vs.map((v) => av.avisar(v, av.textoAutorizadaLoja(v, q as never, p.nome), { titulo: '✅ Autorização liberada para venda', corpo: `${(q as { numero?: string } | null)?.numero ?? ''} assinada por ${p.nome} — toque para liberar.`, tag: 'req-' + rid })));
   const g = av.gestorFone();
   if (q && g) await av.enviar(g, av.textoGestor(q as never, `✍️ Autorizada e assinada por ${p.nome}. ${vs.length ? `Loja avisada (${envios.filter((e) => e.ok).length}/${vs.length}).` : '⚠️ A loja não tem vendedor com acesso liberado.'}`));
   return { ok: true, lojas_avisadas: envios.filter((e) => e.ok).length, sem_vendedor: vs.length === 0 };
@@ -243,7 +339,7 @@ router.post('/api/requisicoes/:id/nota', h(async (req) => {
     const txt = `🧾 Nota ${q.nota_numero ?? 's/n'} de R$ ${Number(q.nota_valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} — retirado por ${q.retirado_por_nome}.${q.alertas.length ? '\n⚠️ ' + q.alertas.join('\n⚠️ ') : ''}`;
     const g = av.gestorFone();
     if (g) await av.enviar(g, av.textoGestor(q as never, txt + '\nConfira no painel.'));
-    for (const e of await repo.empreendedoresDaObra(Number(q.obra_id))) await av.enviar(e.whatsapp, av.textoMensagem(q as never, q.loja_nome as string, txt));
+    for (const e of await repo.empreendedoresDaObra(Number(q.obra_id))) await av.avisar(e, av.textoMensagem(q as never, q.loja_nome as string, txt), { titulo: '🧾 Nota enviada pela loja', corpo: txt });
   }
   return { ok: true, alertas: q?.alertas ?? [] };
 }));
@@ -257,7 +353,7 @@ router.post('/api/requisicoes/:id/mensagem', h(async (req) => {
   else if (STATUS_LOJA.includes(String(q.status))) destinos.push(...(await repo.vendedoresDaLoja(Number(q.loja_id))));
   const de = `${p.nome}${p.tipo === 'vendedor' ? ` (${q.loja_nome})` : ' (empreendedor)'}`;
   const g = av.gestorFone();
-  await Promise.all([...destinos.filter((d) => d.id !== p.id).map((d) => av.enviar(d.whatsapp, av.textoMensagem(q as never, de, texto))), g ? av.enviar(g, av.textoMensagem(q as never, de, texto)) : null]);
+  await Promise.all([...destinos.filter((d) => d.id !== p.id).map((d) => av.avisar(d, av.textoMensagem(q as never, de, texto), { titulo: `💬 Mensagem de ${de}`, corpo: texto })), g ? av.enviar(g, av.textoMensagem(q as never, de, texto)) : null]);
   return { ok: true };
 }));
 router.get('/api/requisicoes/:id/nota', h(async (req, res) => {

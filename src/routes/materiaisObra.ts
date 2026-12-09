@@ -110,7 +110,7 @@ async function avisarEmpreendedores(reqId: number) {
   const q = await repo.obterRequisicao({ id: reqId });
   if (!q) return [];
   const emps = await repo.empreendedoresDaObra(Number(q.obra_id));
-  return Promise.all(emps.map((p) => av.enviar(p.whatsapp, av.textoPedirAutorizacao(p, q as never))));
+  return Promise.all(emps.map((p) => av.avisar(p, av.textoPedirAutorizacao(p, q as never), { titulo: '📝 Nova requisição para aprovar', corpo: `${(q as { numero?: string }).numero ?? ''} · ${(q as { obra_nome?: string }).obra_nome ?? ''} — toque para aprovar e assinar.`, tag: 'req-' + (q as { id?: number }).id })));
 }
 
 router.post('/obras/:obraId/requisicoes', h(async (req) => {
@@ -137,11 +137,11 @@ router.post('/requisicoes/:id/acao', h(async (req) => {
   if (q && acao === 'reenviar_aprovacao') envios = await avisarEmpreendedores(rid);
   if (q && acao === 'devolver_nota') {
     const vs = await repo.vendedoresDaLoja(Number(q.loja_id));
-    envios = await Promise.all(vs.map((v) => av.enviar(v.whatsapp, av.textoMensagem(q as never, 'Romatec', `Nota devolvida para correção: ${String(req.body?.obs ?? '')}`))));
+    envios = await Promise.all(vs.map((v) => av.avisar(v, av.textoMensagem(q as never, 'Romatec', `Nota devolvida para correção: ${String(req.body?.obs ?? '')}`), { titulo: '↩️ Nota devolvida para correção', corpo: String(req.body?.obs ?? '') })));
   }
   if (q && acao === 'cancelar') {
     const vs = q.acatado_em || q.aprovado_em ? await repo.vendedoresDaLoja(Number(q.loja_id)) : [];
-    envios = await Promise.all(vs.map((v) => av.enviar(v.whatsapp, av.textoMensagem(q as never, 'Romatec', `Requisição CANCELADA — não entregar. Motivo: ${String(req.body?.obs ?? '')}`))));
+    envios = await Promise.all(vs.map((v) => av.avisar(v, av.textoMensagem(q as never, 'Romatec', `Requisição CANCELADA — não entregar. Motivo: ${String(req.body?.obs ?? '')}`), { titulo: '⛔ Requisição CANCELADA — não entregar', corpo: String(req.body?.obs ?? '') })));
   }
   return { ok: true, status: q?.status, avisados: envios.filter((e) => e.ok).length };
 }));
@@ -152,7 +152,7 @@ router.post('/requisicoes/:id/mensagem', h(async (req) => {
   const texto = String(req.body?.texto ?? '');
   await repo.adicionarMensagem(rid, 'gestao', null, usuario(req).nome ?? 'Romatec', texto);
   const destinos = [...(await repo.empreendedoresDaObra(Number(q.obra_id))), ...(['aguardando_aprovacao', 'recusada'].includes(String(q.status)) ? [] : await repo.vendedoresDaLoja(Number(q.loja_id)))];
-  const envios = req.body?.whatsapp === false ? [] : await Promise.all(destinos.map((p) => av.enviar(p.whatsapp, av.textoMensagem(q as never, 'Romatec', texto))));
+  const envios = req.body?.whatsapp === false ? [] : await Promise.all(destinos.map((p) => av.avisar(p, av.textoMensagem(q as never, 'Romatec', texto), { titulo: '💬 Mensagem da Romatec', corpo: texto })));
   return { ok: true, avisados: envios.filter((e) => e.ok).length };
 }));
 router.get('/requisicoes/:id/nota', h(async (req, res) => {

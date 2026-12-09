@@ -23,6 +23,15 @@ export async function enviar(fone: string | null | undefined, texto: string): Pr
   }
 }
 
+/** v3.225.0: WhatsApp + aviso no celular (push com som) para um participante do portal. */
+export async function avisar(p: { id: number; whatsapp: string | null }, texto: string, push: { titulo: string; corpo: string; tag?: string }): Promise<Envio> {
+  const [e] = await Promise.all([
+    enviar(p.whatsapp, texto),
+    import('./materiaisPush').then((m) => m.pushPara(p.id, { ...push, url: '/materiais' })).catch((er) => { console.warn('[materiais-avisos] push:', (er as Error).message); return 0; }),
+  ]);
+  return e;
+}
+
 export const gestorFone = () => process.env.MATERIAIS_GESTOR_WHATSAPP || process.env.CEO_WHATSAPP_PHONE || null;
 
 export function textoConvite(p: { nome: string; tipo: 'empreendedor' | 'vendedor' }, convite: string, extra: string | null): string {
@@ -30,10 +39,10 @@ export function textoConvite(p: { nome: string; tipo: 'empreendedor' | 'vendedor
     ? 'autorizar as retiradas de material da sua obra e acompanhar notas e gastos'
     : 'receber as autorizações de retirada de material e enviar as notas das vendas';
   return `Olá, ${primeiro(p.nome)}! 👋\n\nA Romatec cadastrou você no *Portal de Materiais da Obra*${extra ? ` (${extra})` : ''}, para ${papel}.\n\n` +
-    `1️⃣ Complete seu cadastro neste link:\n${linkPortal('/cadastro/' + convite)}\n\n2️⃣ Depois que a Romatec liberar seu acesso, você entra com o CPF e um código que chega aqui no WhatsApp.${ASS}`;
+    `1️⃣ Abra o link e complete seu cadastro (crie sua senha):\n${linkPortal('/cadastro/' + convite)}\n\n2️⃣ A Romatec libera seu acesso e avisa aqui.\n3️⃣ Entre com *CPF + senha* e instale o app na tela do celular (o passo a passo está no link).\n4️⃣ Ative os avisos para ser notificado a cada requisição.${ASS}`;
 }
 export const textoLiberado = (p: { nome: string }) =>
-  `✅ ${primeiro(p.nome)}, seu acesso ao *Portal de Materiais da Obra* foi liberado.\n\nEntre com seu CPF:\n${linkPortal()}${ASS}`;
+  `✅ ${primeiro(p.nome)}, seu acesso ao *Portal de Materiais da Obra* foi liberado.\n\nEntre com seu *CPF e a senha* que você criou:\n${linkPortal()}\n\n📲 Instale o app: no iPhone toque em Compartilhar › *Adicionar à Tela de Início*; no Android toque em ⋮ › *Instalar app*.${ASS}`;
 export const textoCodigo = (nome: string, codigo: string) =>
   `🔐 ${primeiro(nome)}, seu código do *Portal de Materiais*: *${codigo}*\n\nVale por 10 minutos. Não passe para ninguém.${ASS}`;
 

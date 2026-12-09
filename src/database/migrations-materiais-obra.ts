@@ -107,6 +107,25 @@ export async function runMateriaisObraMigrations(): Promise<void> {
       KEY idx_obra_part_loja (loja_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `, 'tabela obra_participantes');
+  // v3.225.0: login com senha (CPF + senha). O código no WhatsApp continua como alternativa.
+  await exec('ALTER TABLE obra_participantes ADD COLUMN senha_hash VARCHAR(100) NULL', 'obra_participantes.senha_hash');
+  // v3.225.0: aparelhos inscritos para receber aviso no celular (Web Push), por participante.
+  await exec(`
+    CREATE TABLE IF NOT EXISTS obra_push_inscricoes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      participante_id INT NOT NULL,
+      endpoint VARCHAR(1000) NOT NULL,
+      endpoint_hash CHAR(64) GENERATED ALWAYS AS (SHA2(endpoint, 256)) STORED,
+      p256dh VARCHAR(200) NOT NULL,
+      auth VARCHAR(100) NOT NULL,
+      agente VARCHAR(250) NULL,
+      criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_push_endpoint (endpoint_hash),
+      KEY idx_push_part (participante_id),
+      CONSTRAINT fk_push_part FOREIGN KEY (participante_id) REFERENCES obra_participantes(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `, 'tabela obra_push_inscricoes');
 
   // Empreendedor ↔ obras dele (uma pessoa pode ter várias obras; uma obra pode ter mais de um autorizador)
   await exec(`

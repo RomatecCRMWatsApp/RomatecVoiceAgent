@@ -1,6 +1,6 @@
 {
   "name": "romatec-voice-agent",
-  "version": "3.224.2",
+  "version": "3.225.0",
   "description": "Roma - Assistente executivo de voz da Romatec Consultoria Imobiliaria",
   "main": "dist/server.js",
   "scripts": {
@@ -60,6 +60,7 @@
     "qrcode": "^1.5.4",
     "shapefile": "^0.6.6",
     "voyageai": "^0.2.1",
+    "web-push": "^3.6.7",
     "xlsx": "^0.18.5"
   },
   "optionalDependencies": {
@@ -79,6 +80,7 @@
     "@types/node-forge": "^1.3.14",
     "@types/pdf-parse": "^1.1.5",
     "@types/supertest": "^7.2.0",
+    "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^29.1.1",

@@ -5,6 +5,7 @@
 import pool from '../../database/connection';
 import type { RowDataPacket, ResultSetHeader, PoolConnection } from 'mysql2/promise';
 import { randomBytes } from 'crypto';
+import { hashPassword, verifyPassword } from '../auth';
 import {
   exigirTransicao, hashConteudo, numeroRequisicao, numeroAcerto, totalAcerto, itensFornecidos, alertasConferencia, quantitativo,
   resumoRetirantes, RegraErro, type Acao, type Ator, type StatusRequisicao, type ItemEntrada,
@@ -151,11 +152,16 @@ export async function concluirCadastro(t: string, d: Record<string, unknown>, ip
   if (p.status !== 'convidado' && p.status !== 'aguardando_liberacao') throw new RegraErro('CONVITE', 'Cadastro já concluído — entre com seu CPF.', 409);
   if (soDig(d.cpf) !== p.cpf) throw new RegraErro('CPF', 'O CPF não confere com o cadastro feito pela Romatec.', 400);
   if (d.aceite !== true) throw new RegraErro('TERMO', 'Para continuar, marque que leu e aceita o termo.', 400);
+  // v3.225.0: a pessoa cria a própria senha no cadastro (mín. 8 caracteres).
+  const senha = String(d.senha ?? '');
+  if (senha.length < 8) throw new RegraErro('SENHA', 'Crie uma senha com pelo menos 8 caracteres.', 400);
+  if (d.senha2 !== undefined && String(d.senha2) !== senha) throw new RegraErro('SENHA', 'As duas senhas não estão iguais.', 400);
+  const senhaHash = await hashPassword(senha);
   const nome = txt(d.nome, 150) ?? p.nome;
   await pool.execute(
     `UPDATE obra_participantes SET nome = ?, email = ?, rg = ?, endereco = ?, cargo = COALESCE(?, cargo), status = 'aguardando_liberacao',
-       cadastro_concluido_em = NOW(), cadastro_ip = ?, termo_aceito_em = NOW() WHERE id = ?`,
-    [nome, txt(d.email, 150) ?? p.email, txt(d.rg, 30), txt(d.endereco, 300), txt(d.cargo, 80), ip, p.id]);
+       cadastro_concluido_em = NOW(), cadastro_ip = ?, termo_aceito_em = NOW(), senha_hash = ? WHERE id = ?`,
+    [nome, txt(d.email, 150) ?? p.email, txt(d.rg, 30), txt(d.endereco, 300), txt(d.cargo, 80), ip, senhaHash, p.id]);
   return (await obterParticipante(p.id)) as Participante;
 }
 
@@ -175,6 +181,18 @@ export async function liberarParticipante(id: number, liberar: boolean, usuario:
 export async function ativosPorCpf(cpf: string): Promise<Participante[]> {
   const [r] = await pool.execute<RowDataPacket[]>("SELECT * FROM obra_participantes WHERE cpf = ? AND status = 'ativo' ORDER BY tipo", [soDig(cpf)]);
   return r as Participante[];
+}
+/** v3.225.0: login por CPF + senha — devolve os perfis ATIVOS cuja senha confere. */
+export async function ativosPorCpfSenha(cpf: string, senha: string): Promise<Participante[]> {
+  const [r] = await pool.execute<RowDataPacket[]>("SELECT * FROM obra_participantes WHERE cpf = ? AND status = 'ativo' AND senha_hash IS NOT NULL ORDER BY tipo", [soDig(cpf)]);
+  const ok: Participante[] = [];
+  for (const p of r) { if (await verifyPassword(senha, String(p.senha_hash))) ok.push(p as Participante); }
+  return ok;
+}
+/** v3.225.0: troca de senha dentro do portal (já logado). */
+export async function definirSenha(id: number, senha: string): Promise<void> {
+  if (String(senha ?? '').length < 8) throw new RegraErro('SENHA', 'A senha precisa ter pelo menos 8 caracteres.', 400);
+  await pool.execute('UPDATE obra_participantes SET senha_hash = ? WHERE id = ?', [await hashPassword(senha), id]);
 }
 export async function registrarAcesso(id: number) { await pool.execute('UPDATE obra_participantes SET ultimo_acesso = NOW() WHERE id = ?', [id]); }
 

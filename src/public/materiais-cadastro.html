@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0C3320">
 <title>Cadastro — Materiais da Obra · Romatec</title>
+<!--OG-->
 <style>
   :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--gold-soft:#E3D19A;--ink:#1C1C18;--muted:#6A6656;--line:#D8D3C4;--danger:#dc2626;--ok:#0f7a52}
   *{box-sizing:border-box}
@@ -28,14 +29,35 @@
   .check{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px}
   .check input{width:auto;margin-top:3px}
   .info{background:#eef4f0;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:6px}
+  /* v3.225.0: logos lado a lado, prévia do app e passo a passo */
+  .marcas{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+  .marcas .ch{background:#fff;border-radius:14px;height:64px;padding:6px 10px;display:flex;align-items:center}
+  .marcas .ch img{max-height:52px;max-width:150px;object-fit:contain}
+  .marcas .x{color:var(--gold-soft);font-size:20px}
+  .papel{display:inline-block;margin-top:10px;background:rgba(255,255,255,.1);border:1px solid rgba(227,209,154,.5);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;color:var(--gold-soft);letter-spacing:1px;text-transform:uppercase}
+  .previa{max-width:440px;margin:16px auto 0}
+  .previa img{width:100%;border-radius:14px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .previa .leg{font-size:12px;color:#cfe1d5;text-align:center;margin-top:6px}
+  .passos{max-width:440px;margin:16px auto 0;background:rgba(255,255,255,.07);border:1px solid rgba(227,209,154,.35);border-radius:16px;padding:14px 14px 6px}
+  .passos h3{margin:0 0 8px;font-size:15px;color:var(--gold-soft)}
+  .passo{display:flex;gap:10px;margin-bottom:10px;font-size:14px;line-height:1.4}
+  .passo .n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--gold);color:var(--green);display:grid;place-items:center;font-weight:800}
+  .passo.feito .n{background:#2fbf7f;color:#fff}
+  .passo.atual .n{box-shadow:0 0 0 3px rgba(201,168,76,.45)}
+  .passo small{display:block;color:#cfe1d5;font-size:12.5px}
+  .inst{background:#f6f4ec;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-top:10px}
+  .inst b{color:var(--green)}
 </style>
 </head>
 <body>
 <div class="marca">
-  <div class="logo"><img src="/romatec-logo-removebg-preview.png" alt="Romatec"></div>
-  <div class="k">Romatec Consultoria Total</div>
-  <h1>Gestão de Obra · Portal de Materiais</h1>
+  <div class="marcas" id="marcas"><div class="ch"><img src="/romatec-logo-removebg-preview.png" alt="Romatec"></div></div>
+  <div class="k" style="margin-top:10px">Romatec Consultoria Total</div>
+  <h1>Gestão de Requisições de Obra</h1>
+  <div class="papel" id="papel" hidden></div>
 </div>
+<div class="previa" id="previa" hidden><img id="previaImg" alt="Tela do aplicativo"><div class="leg">Assim é o aplicativo no seu celular</div></div>
+<div class="passos" id="passos" hidden></div>
 <div class="cartao" id="cartao"><div class="muted">Carregando…</div></div>
 
 <script>
@@ -45,6 +67,33 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const convite = location.pathname.split('/').filter(Boolean).pop();
 const mascaraCpf = (s) => { const d = String(s).replace(/\D/g, '').slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); };
 
+const PARC = { 'central-madeiras': { img: '/materiais/parceiros/central-madeiras.jpg', nome: 'Central Madeiras' }, 'dacity': { img: '/materiais/parceiros/dacity.png', nome: 'Dacity Empreendimentos' } };
+const INSTALAR = `<div class="inst">📲 <b>Instalar o app</b><br>
+  <b>iPhone (Safari):</b> abra o portal › toque em <b>Compartilhar</b> (quadrado com seta ↑) › <b>Adicionar à Tela de Início</b> › Adicionar.<br>
+  <b>Android (Chrome):</b> abra o portal › toque em <b>⋮</b> › <b>Instalar app</b> (ou “Adicionar à tela inicial”).<br>
+  🔔 Ao entrar, toque em <b>Ativar avisos</b> e permita as notificações — o celular avisa com som a cada requisição.</div>`;
+function passos(tipo, etapa) {
+  const emp = tipo === 'empreendedor';
+  const L = [
+    ['Preencha seus dados e crie sua senha', 'Leva 2 minutos, aqui nesta página.'],
+    ['A Romatec confere e libera seu acesso', 'Você recebe a confirmação no WhatsApp.'],
+    ['Entre com CPF + senha e instale o app', 'Fica com ícone na tela do celular, como um aplicativo.'],
+    [emp ? 'Aprove e assine as requisições' : 'Libere a venda e envie a nota', emp ? 'O gestor pede o material › você aprova › a loja libera.' : 'Chega a autorização assinada pelo empreendedor › você libera › envia a nota.'],
+  ];
+  const el = $('#passos');
+  el.innerHTML = `<h3>Como funciona — ${L.length} passos</h3>` + L.map((x, i) => `<div class="passo ${i < etapa ? 'feito' : i === etapa ? 'atual' : ''}"><div class="n">${i < etapa ? '✓' : i + 1}</div><div><b>${esc(x[0])}</b><small>${esc(x[1])}</small></div></div>`).join('');
+  el.hidden = false;
+}
+function cabecalho(d) {
+  const emp = d.tipo === 'empreendedor';
+  const par = PARC[d.parceiro];
+  if (par) $('#marcas').insertAdjacentHTML('beforeend', `<div class="x">×</div><div class="ch"><img src="${par.img}" alt="${esc(par.nome)}"></div>`);
+  $('#papel').textContent = emp ? '🏗️ Empreendedor — dono da obra' : `🏪 Gerente / vendedor${d.loja ? ' · ' + d.loja : ''}`;
+  $('#papel').hidden = false;
+  $('#previaImg').src = '/materiais/og/' + (d.parceiro === 'central-madeiras' ? 'og-vendedor' : d.parceiro === 'dacity' ? 'og-empreendedor' : 'og-generico') + '.jpg';
+  $('#previa').hidden = false;
+}
+
 async function iniciar() {
   const c = $('#cartao');
   let d;
@@ -53,7 +102,9 @@ async function iniciar() {
     d = await r.json();
     if (!r.ok) throw new Error(d.erro || 'Link inválido');
   } catch (e) { c.innerHTML = `<h2>Link inválido</h2><p class="msg">${esc(e.message)}</p><p class="muted">Peça um novo link à Romatec: (99) 99181-1246.</p>`; return; }
-  if (d.status === 'aguardando_liberacao') { c.innerHTML = `<h2>Cadastro recebido ✅</h2><p class="ok">Agora é só aguardar a Romatec liberar seu acesso. Você vai receber uma mensagem no WhatsApp.</p>`; return; }
+  cabecalho(d);
+  if (d.status === 'aguardando_liberacao') { passos(d.tipo, 1); c.innerHTML = `<h2>Cadastro recebido ✅</h2><p class="ok">Agora é só aguardar a Romatec liberar seu acesso. Você vai receber uma mensagem no WhatsApp.</p>${INSTALAR}`; return; }
+  passos(d.tipo, 0);
   const emp = d.tipo === 'empreendedor';
   c.innerHTML = `
     <h2>Complete seu cadastro</h2>
@@ -65,11 +116,13 @@ async function iniciar() {
       <label>RG (opcional)</label><input id="rg">
       <label>E-mail (opcional)</label><input id="email" type="email" value="${esc(d.email || '')}" autocomplete="email">
       <label>${emp ? 'Endereço' : 'Cargo na loja'}</label>${emp ? '<input id="endereco" autocomplete="street-address">' : `<input id="cargo" value="${esc(d.cargo || '')}" placeholder="Ex.: vendedor, gerente">`}
-      <div class="muted" style="margin-top:8px">WhatsApp do cadastro: ${esc(d.whatsapp_final)} — é para ele que vai o código de acesso.</div>
+      <label>Crie sua senha</label><input id="senha" type="password" minlength="8" autocomplete="new-password" placeholder="mínimo 8 caracteres">
+      <label>Repita a senha</label><input id="senha2" type="password" minlength="8" autocomplete="new-password">
+      <div class="muted" style="margin-top:8px">Você vai entrar com <b>CPF + esta senha</b>. Esqueceu? Dá para entrar pelo código no WhatsApp ${esc(d.whatsapp_final)}.</div>
       <div class="termo"><b>Termo de uso do Portal de Materiais</b><br>
         ${emp
-          ? '1. Cada autorização que eu assinar no portal vale como minha autorização para a loja indicada entregar os materiais listados, até o limite informado, somente às pessoas autorizadas.<br>2. Minha assinatura desenhada, data, hora e o conteúdo autorizado ficam registrados (trilha de auditoria) e podem ser usados no acerto com a loja.<br>3. O acesso é pessoal; não passo o código do WhatsApp para ninguém.'
-          : '1. Só entrego material com autorização assinada no portal, às pessoas autorizadas (conferindo a foto e o documento).<br>2. Envio a foto da nota assinada por quem retirou, com os itens e valores reais da venda.<br>3. Os registros (data, hora, quem fez) formam a trilha de auditoria usada no acerto.<br>4. O acesso é pessoal; não passo o código do WhatsApp para ninguém.'}
+          ? '1. Cada autorização que eu assinar no portal vale como minha autorização para a loja indicada entregar os materiais listados, até o limite informado, somente às pessoas autorizadas.<br>2. Minha assinatura desenhada, data, hora e o conteúdo autorizado ficam registrados (trilha de auditoria) e podem ser usados no acerto com a loja.<br>3. O acesso é pessoal; não passo minha senha nem o código do WhatsApp para ninguém.'
+          : '1. Só entrego material com autorização assinada no portal, às pessoas autorizadas (conferindo a foto e o documento).<br>2. Envio a foto da nota assinada por quem retirou, com os itens e valores reais da venda.<br>3. Os registros (data, hora, quem fez) formam a trilha de auditoria usada no acerto.<br>4. O acesso é pessoal; não passo minha senha nem o código do WhatsApp para ninguém.'}
         <br>Seus dados são usados só para este controle (LGPD).</div>
       <label class="check"><input type="checkbox" id="aceite"> <span>Li e aceito o termo.</span></label>
       <button class="btn" id="b" type="submit">Concluir cadastro</button>
@@ -79,13 +132,17 @@ async function iniciar() {
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const m = $('#m'); m.hidden = true;
-    const body = { nome: $('#nome').value, cpf: $('#cpf').value, rg: $('#rg').value, email: $('#email').value, endereco: $('#endereco') ? $('#endereco').value : null, cargo: $('#cargo') ? $('#cargo').value : null, aceite: $('#aceite').checked };
+    const body = { nome: $('#nome').value, cpf: $('#cpf').value, rg: $('#rg').value, email: $('#email').value, endereco: $('#endereco') ? $('#endereco').value : null, cargo: $('#cargo') ? $('#cargo').value : null, aceite: $('#aceite').checked, senha: $('#senha').value, senha2: $('#senha2').value };
+    if (body.senha.length < 8) { m.textContent = 'Crie uma senha com pelo menos 8 caracteres.'; m.hidden = false; return; }
+    if (body.senha !== body.senha2) { m.textContent = 'As duas senhas não estão iguais.'; m.hidden = false; return; }
     $('#b').disabled = true;
     try {
       const r = await fetch('/materiais/api/cadastro/' + encodeURIComponent(convite), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
-      c.innerHTML = `<h2>Cadastro concluído ✅</h2><p class="ok">A Romatec foi avisada. Assim que liberar seu acesso, você recebe uma mensagem no WhatsApp para entrar no portal.</p><p class="muted">Depois, entre em <b>${esc(location.origin)}/materiais</b> com seu CPF.</p>`;
+      passos(d.tipo, 1);
+      c.innerHTML = `<h2>Cadastro concluído ✅</h2><p class="ok">A Romatec foi avisada. Assim que liberar seu acesso, você recebe uma mensagem no WhatsApp.</p><p class="muted">Depois, entre em <b>${esc(location.origin)}/materiais</b> com seu <b>CPF e a senha</b> que você criou.</p>${INSTALAR}`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (er) { m.textContent = er.message; m.hidden = false; $('#b').disabled = false; }
   });
 }

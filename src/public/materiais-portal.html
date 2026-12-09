@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0C3320">
 <title>Materiais da Obra — Romatec</title>
+<link rel="manifest" href="/materiais/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/materiais/icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Materiais Obra">
 <style>
   :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--gold-soft:#E3D19A;--paper:#f2f0e9;--ink:#1C1C18;--muted:#6A6656;--line:#D8D3C4;--danger:#dc2626;--ok:#0f7a52;--warn:#b45309}
   *{box-sizing:border-box}
@@ -78,6 +83,9 @@
   header.topo .t{flex:1;min-width:0}
   header.topo b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header.topo small{color:var(--gold-soft);font-size:12px}
+  .app-dicas{display:grid;gap:8px}
+  .app-dicas .btn{margin:0}
+  .dica{background:#f6f4ec;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
   header.topo button{background:transparent;border:1px solid var(--gold);color:var(--gold-soft);border-radius:8px;padding:6px 10px;font-size:12px}
   .wrap{max-width:820px;margin:0 auto;padding:14px 14px 80px}
   .filtros{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
@@ -152,10 +160,13 @@
   <div class="cartao">
     <form id="fCpf" novalidate>
       <h2>Entrar</h2>
-      <p class="muted" style="margin:0 0 6px">Use o CPF do seu cadastro. Vamos mandar um código de 6 números no seu WhatsApp.</p>
+      <p class="muted" style="margin:0 0 6px">Entre com o CPF e a senha que você criou no cadastro.</p>
       <label for="cpf">CPF</label>
-      <input id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="off">
-      <button class="btn btn-primary" style="margin-top:12px" type="submit" id="bCodigo">Receber código no WhatsApp</button>
+      <input id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="username">
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password" placeholder="sua senha">
+      <button class="btn btn-primary" style="margin-top:12px" type="submit" id="bSenha">Entrar</button>
+      <div class="linha"><button type="button" class="link" id="bCodigo">Esqueci a senha · entrar com código no WhatsApp</button></div>
     </form>
     <form id="fCodigo" novalidate hidden>
       <h2>Código</h2>
@@ -262,7 +273,23 @@ async function pedirCodigo() {
     $('#fCpf').hidden = true; $('#fCodigo').hidden = false; $('#codigo').value = ''; $('#codigo').focus();
   } catch (e) { msgLogin(e.message); } finally { $('#bCodigo').disabled = false; }
 }
-$('#fCpf').addEventListener('submit', (e) => { e.preventDefault(); pedirCodigo(); });
+// v3.225.0: login com CPF + senha; o código no WhatsApp fica para quem esqueceu a senha.
+function tratarPerfis(perfis) {
+  if (perfis.length === 1) { entrarComo(perfis[0].token, perfis[0].nome); return; }
+  $('#fCpf').hidden = true; $('#fCodigo').hidden = true; $('#perfis').hidden = false;
+  $('#listaPerfis').innerHTML = perfis.map((p, i) => `<button class="btn ${i ? 'btn-ghost' : 'btn-primary'}" data-i="${i}">${p.tipo === 'empreendedor' ? '🏗️ Empreendedor (dono da obra)' : '🏪 Vendedor — ' + esc(p.loja || 'loja')}</button>`).join('');
+  $('#listaPerfis').querySelectorAll('button').forEach((b) => { b.onclick = () => { const p = perfis[Number(b.dataset.i)]; entrarComo(p.token, p.nome); }; });
+}
+$('#fCpf').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const cpf = $('#cpf').value.replace(/\D/g, ''); const senha = $('#senha').value;
+  if (cpf.length !== 11) { msgLogin('Digite os 11 números do CPF.'); return; }
+  if (!senha) { msgLogin('Digite sua senha (ou entre com o código no WhatsApp).'); return; }
+  $('#bSenha').disabled = true; msgLogin('');
+  try { tratarPerfis((await api('/entrar-senha', { method: 'POST', body: { cpf, senha } })).perfis); }
+  catch (e2) { msgLogin(e2.message); } finally { $('#bSenha').disabled = false; }
+});
+$('#bCodigo').onclick = () => pedirCodigo();
 $('#bReenviar').onclick = () => { $('#fCodigo').hidden = true; $('#fCpf').hidden = false; pedirCodigo(); };
 $('#bTrocar').onclick = () => { $('#fCodigo').hidden = true; $('#fCpf').hidden = false; msgLogin(''); };
 $('#fCodigo').addEventListener('submit', async (e) => {
@@ -272,10 +299,8 @@ $('#fCodigo').addEventListener('submit', async (e) => {
   $('#bEntrar').disabled = true;
   try {
     const { perfis } = await api('/entrar', { method: 'POST', body: { cpf: S.cpf, codigo } });
-    if (perfis.length === 1) { entrarComo(perfis[0].token, perfis[0].nome); return; }
-    $('#fCodigo').hidden = true; $('#perfis').hidden = false;
-    $('#listaPerfis').innerHTML = perfis.map((p, i) => `<button class="btn ${i ? 'btn-ghost' : 'btn-primary'}" data-i="${i}">${p.tipo === 'empreendedor' ? '🏗️ Empreendedor (dono da obra)' : '🏪 Vendedor — ' + esc(p.loja || 'loja')}</button>`).join('');
-    $('#listaPerfis').querySelectorAll('button').forEach((b) => { b.onclick = () => { const p = perfis[Number(b.dataset.i)]; entrarComo(p.token, p.nome); }; });
+    S.entrouPorCodigo = true;
+    tratarPerfis(perfis);
   } catch (e2) { msgLogin(e2.message); } finally { $('#bEntrar').disabled = false; }
 });
 // Login que acabou de acontecer: aurora sobe e clareia, "Bem-vindo, Nome" e abre em 1,5 s.
@@ -307,6 +332,95 @@ async function iniciar() {
     $('#bSair').textContent = 'Fechar';
   }
   rota();
+  if (!S.eu.visualizacao) { registrarSW(); vigiar(); }
+}
+
+// ── v3.225.0: app instalável, avisos no celular (push) e aviso com som com o app aberto ──
+const instalado = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+let swReg = null, promptInstalar = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalar = e; if (S.eu && location.hash === '') listar(); });
+async function registrarSW() {
+  if (!('serviceWorker' in navigator)) return;
+  try { swReg = await navigator.serviceWorker.register('/materiais/sw.js', { scope: '/materiais' }); } catch (e) { console.warn('SW:', e.message); }
+  navigator.serviceWorker.addEventListener('message', (ev) => { if (ev.data && ev.data.tipo === 'push-clique') rota(); });
+}
+function b64ParaU8(b) { const p = '='.repeat((4 - b.length % 4) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); }
+async function ativarAvisos() {
+  destravarSom(); bip();
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    toast(ehIOS && !instalado() ? 'No iPhone, primeiro instale o app na Tela de Início e abra por ele.' : 'Este navegador não mostra avisos — o app avisa com som enquanto estiver aberto.', true); return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Avisos bloqueados. Libere as notificações deste site nas configurações do celular.', true); return; }
+  try {
+    const { chave } = await api('/push/chave');
+    if (!chave) { ls.set('mat_avisos', '1'); toast('Avisos com som ativados enquanto o app estiver aberto. ✅'); listar(); return; }
+    const reg = swReg || await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ParaU8(chave) });
+    await api('/push/inscrever', { method: 'POST', body: { inscricao: sub.toJSON() } });
+    ls.set('mat_avisos', '1');
+    await api('/push/testar', { method: 'POST', body: {} });
+    toast('Avisos ativados! 🔔 Você vai receber um aviso de teste.');
+    listar();
+  } catch (e) { toast('Não consegui ativar os avisos: ' + e.message, true); }
+}
+function painelApp() {
+  if (S.eu.visualizacao) return '';
+  const avisosOk = ls.get('mat_avisos') === '1' && (!('Notification' in window) || Notification.permission === 'granted');
+  const partes = [];
+  if (!instalado()) {
+    partes.push(promptInstalar
+      ? `<button class="btn btn-primary" id="bInstalar">📲 Instalar o app no celular</button>`
+      : `<div class="dica">📲 <b>Instale o app:</b> ${ehIOS ? 'toque em <b>Compartilhar</b> (quadrado com seta ↑) › <b>Adicionar à Tela de Início</b>.' : 'toque em <b>⋮</b> do navegador › <b>Instalar app</b> (ou “Adicionar à tela inicial”).'}</div>`);
+  }
+  if (!avisosOk) partes.push(`<button class="btn btn-ghost" id="bAvisos">🔔 Ativar avisos com som</button>`);
+  if (S.entrouPorCodigo) partes.push(`<button class="btn btn-ghost" id="bSenhaNova">🔑 Criar nova senha</button>`);
+  return partes.length ? `<div class="card app-dicas">${partes.join('')}</div>` : '';
+}
+function ligarPainelApp(c) {
+  const bi = $('#bInstalar', c); if (bi) bi.onclick = async () => { promptInstalar.prompt(); await promptInstalar.userChoice.catch(() => null); promptInstalar = null; listar(); };
+  const ba = $('#bAvisos', c); if (ba) ba.onclick = ativarAvisos;
+  const bs = $('#bSenhaNova', c); if (bs) bs.onclick = async () => {
+    const s1 = prompt('Nova senha (mínimo 8 caracteres):'); if (!s1) return;
+    if (s1.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.', true); return; }
+    if (prompt('Repita a nova senha:') !== s1) { toast('As senhas não estão iguais.', true); return; }
+    try { await api('/senha', { method: 'POST', body: { senha: s1 } }); S.entrouPorCodigo = false; toast('Senha criada ✅ — da próxima vez entre com CPF + senha.'); listar(); } catch (e) { toast(e.message, true); }
+  };
+}
+// Som: o navegador só toca depois do primeiro toque na tela.
+let audioCtx = null;
+function destravarSom() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch { /* sem áudio */ } }
+document.addEventListener('pointerdown', destravarSom, { once: true });
+function bip() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  [[880, 0], [1320, 0.18]].forEach(([f, d]) => {
+    const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.28);
+    o.start(t + d); o.stop(t + d + 0.3);
+  });
+}
+// Com o app aberto: confere a cada 40 s; chegou pendência nova → som, vibração e aviso na tela.
+function vigiar() {
+  if (vigiar._t) return;
+  const contar = (l) => l.filter((q) => PEND[S.eu.tipo].includes(q.status)).map((q) => q.id);
+  let conhecidas = null; // 1ª leitura só memoriza (não toca som pelo que já estava pendente)
+  vigiar._t = setInterval(async () => {
+    if (!S.eu || S.eu.visualizacao || document.hidden) return;
+    try {
+      const l = (await api('/requisicoes')).requisicoes;
+      const novas = conhecidas ? contar(l).filter((x) => !conhecidas.has(x)) : [];
+      conhecidas = new Set(contar(l));
+      if (novas.length) {
+        bip(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        toast(S.eu.tipo === 'empreendedor' ? '🔔 Nova requisição para você aprovar!' : '🔔 Nova autorização para liberar a venda!');
+        if (!/^#req-/.test(location.hash)) listar();
+      }
+    } catch { /* sem rede: tenta de novo */ }
+  }, 40000);
+  setTimeout(async () => { try { conhecidas = new Set(contar((await api('/requisicoes')).requisicoes)); } catch { /* tenta no ciclo */ } }, 1500);
 }
 window.addEventListener('hashchange', rota);
 function rota() {
@@ -324,9 +438,11 @@ async function listar() {
   const filtros = [['pendentes', `${S.eu.tipo === 'empreendedor' ? 'Para autorizar' : 'Para atender'} (${pend.length})`], ['todas', `Todas (${S.lista.length})`]];
   const lista = S.filtro === 'pendentes' ? pend : S.lista;
   c.innerHTML = `
+    ${painelApp()}
     ${S.eu.tipo === 'empreendedor' && S.eu.obras.length ? `<button class="btn btn-ghost" style="margin-bottom:10px" onclick="location.hash='#relatorio'">📊 Quantitativo e investimento da obra</button>` : ''}
     <div class="filtros">${filtros.map(([k, t]) => `<button class="${S.filtro === k ? 'on' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
     ${lista.length ? lista.map(cardReq).join('') : `<div class="vazio">${S.filtro === 'pendentes' ? 'Nada pendente agora. ✅' : 'Nenhuma requisição ainda.'}</div>`}`;
+  ligarPainelApp(c);
   c.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { S.filtro = b.dataset.f; listar(); }; });
   c.querySelectorAll('[data-req]').forEach((b) => { b.onclick = () => { location.hash = '#req-' + b.dataset.req; }; });
 }
