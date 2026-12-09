@@ -260,7 +260,8 @@ describe('v3.40.0 — Texto do total coerente com soma real', () => {
   });
 
   it('22. Laudo + Alinhamento marcados como "(quando contratados)" (v3.63.5)', () => {
-    expect(PROPOSTAS_CONS_TS).toMatch(/Laudo Tecnico de Demarcacao e Alinhamento de Cerca \(quando contratados\)/);
+    // v3.218.1: desde a v3.186.0 a nota inclui também o Levantamento Planialtimetrico (item direto, quando contratado)
+    expect(PROPOSTAS_CONS_TS).toMatch(/Laudo Tecnico de Demarcacao, Alinhamento de Cerca e Levantamento Planialtimetrico \(quando contratados\)/);
   });
 
   it('23. NAO contem mais o texto antigo "Kit GNSS e Laudo ... (itens diretos, quando contratados)"', () => {
