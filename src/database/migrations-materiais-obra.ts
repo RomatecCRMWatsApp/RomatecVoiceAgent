@@ -41,6 +41,13 @@ export async function runMateriaisObraMigrations(): Promise<void> {
       atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `, 'tabela obra_lojas');
+  // v3.224.1: loja parceira inicial (só o nome; CNPJ/endereço o gestor completa no painel). Não recria se já existe.
+  try {
+    await pool.query(
+      `INSERT INTO obra_lojas (nome, criado_por) SELECT 'Central Madeiras', 'sistema'
+        FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM obra_lojas WHERE LOWER(nome) LIKE '%madeira%')`,
+    );
+  } catch (e) { console.warn('[materiais-migrations] loja inicial:', (e as Error).message); }
 
   // Participantes externos com login: EMPREENDEDOR (dono da obra, autoriza e assina) e VENDEDOR (loja).
   // Gestor cadastra → link de cadastro no WhatsApp → pessoa completa → gestor LIBERA → entra com CPF + código.
