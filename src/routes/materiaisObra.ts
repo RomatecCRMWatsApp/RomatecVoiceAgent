@@ -8,7 +8,7 @@ import * as repo from '../services/materiais/materiaisObraRepo';
 import * as av from '../services/materiais/materiaisAvisos';
 import { validarItens, lerNumero, lerArquivoDataUrl, RegraErro } from '../services/materiais/materiaisRegras';
 import { gerarVisualizacao } from './materiaisPortal';
-import { htmlAutorizacao, htmlQuantitativo, pdfDeHtml, type DadosAutorizacao, type DadosQuantitativoPdf } from '../services/materiais/materiaisPdf';
+import { htmlAutorizacao, extrasAutorizacao, htmlQuantitativo, pdfDeHtml, type DadosAutorizacao, type DadosQuantitativoPdf } from '../services/materiais/materiaisPdf';
 
 const router = Router();
 router.use(requireAuth);
@@ -109,7 +109,10 @@ router.get('/requisicoes', h(async (req) => {
 async function avisarEmpreendedores(reqId: number) {
   const q = await repo.obterRequisicao({ id: reqId });
   if (!q) return [];
-  const emps = await repo.empreendedoresDaObra(Number(q.obra_id));
+  // v3.226.0: compartilhada → avisa os empreendedores de todas as obras (sem repetir a pessoa)
+  const obras = await repo.obrasDaRequisicao(Number(q.id), Number(q.obra_id));
+  const todos = (await Promise.all(obras.map((o) => repo.empreendedoresDaObra(o)))).flat();
+  const emps = todos.filter((p, i) => todos.findIndex((x) => x.id === p.id) === i);
   return Promise.all(emps.map((p) => av.avisar(p, av.textoPedirAutorizacao(p, q as never), { titulo: '📝 Nova requisição para aprovar', corpo: `${(q as { numero?: string }).numero ?? ''} · ${(q as { obra_nome?: string }).obra_nome ?? ''} — toque para aprovar e assinar.`, tag: 'req-' + (q as { id?: number }).id })));
 }
 
@@ -118,6 +121,7 @@ router.post('/obras/:obraId/requisicoes', h(async (req) => {
   const r = await repo.criarRequisicao(id(req.params.obraId), {
     loja_id: id(b.loja_id), retirantes_ids: Array.isArray(b.retirantes_ids) ? b.retirantes_ids : [],
     valor_limite: lerNumero(b.valor_limite), observacao: b.observacao ?? null, itens: validarItens(b.itens),
+    obras_extras: Array.isArray(b.obras_extras) ? b.obras_extras : [], percentuais: b.percentuais && typeof b.percentuais === 'object' ? b.percentuais : undefined,
   }, usuario(req));
   const envios = await avisarEmpreendedores(r.id);
   return { ...r, avisados: envios.filter((e) => e.ok).length, sem_empreendedor: envios.length === 0 };
@@ -163,9 +167,9 @@ router.get('/requisicoes/:id/nota', h(async (req, res) => {
 router.post('/requisicoes/:id/inventario', h(async (req) => repo.lancarNoInventario(id(req.params.id), usuario(req).sub)));
 
 export async function pdfAutorizacao(reqId: number): Promise<{ pdf: Buffer; nome: string }> {
-  const q = await repo.obterRequisicao({ id: reqId }, { assinatura: true });
+  const q = await repo.obterRequisicao({ id: reqId }, { assinatura: true, eventos: true });
   if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
-  return { pdf: await pdfDeHtml(htmlAutorizacao(q as unknown as DadosAutorizacao)), nome: `Autorizacao_${q.numero}.pdf` };
+  return { pdf: await pdfDeHtml(htmlAutorizacao(q as unknown as DadosAutorizacao, await extrasAutorizacao(String(q.codigo_validacao)))), nome: `Requerimento_${q.numero}.pdf` };
 }
 router.get('/requisicoes/:id/autorizacao.pdf', h(async (req, res) => {
   const r = await pdfAutorizacao(id(req.params.id));

@@ -44,38 +44,111 @@ export interface DadosAutorizacao {
   aprovado_por_nome: string | null; aprovado_por_cpf: string | null; aprovado_em: unknown; aprovado_ip: string | null; hash_conteudo: string | null; codigo_validacao: string;
   assinatura_png: string | null; acatado_por: string | null; acatado_em: unknown; nota_numero: string | null; nota_valor: number | null; nota_data: unknown; retirado_por_nome: string | null; nota_enviada_por: string | null; nota_enviada_em: unknown;
   retirantes: Array<{ nome: string; cpf: string; funcao: string | null }>;
-  itens: Array<{ descricao: string; unidade: string; qtd_solicitada: number; qtd_fornecida: number | null; valor_total: number | null }>;
+  itens: Array<{ descricao: string; unidade: string; qtd_solicitada: number; qtd_fornecida: number | null; valor_total: number | null; descricao_nota?: string | null }>;
   alertas: string[];
+  // v3.226.0: requerimento formal — rateio, confirmação por código, selo, trilha e logos
+  rateio_txt?: string | null; aprovado_confirmacao?: string | null; selo_autorizacao?: string | null; assinatura_sha256?: string | null; aprovado_agente?: string | null;
+  eventos?: Array<{ tipo: string; ator_nome: string | null; detalhe: string | null; criado_em: unknown }>;
 }
+export interface ExtrasPdf { logoRomatec?: string | null; parceiros?: Array<{ nome: string; logo: string }>; qr?: string | null }
 
-export function htmlAutorizacao(r: DadosAutorizacao): string {
+const ROT_EV: Record<string, string> = {
+  CRIADA: 'Requerimento criado', AUTORIZADA: 'Autorizado e assinado', RECUSADA: 'Recusado', VENDA_LIBERADA: 'Venda liberada pela loja', NOTA_ENVIADA: 'Nota enviada pela loja',
+  NOTA_REENVIADA: 'Nota reenviada', CONFERIR: 'Nota conferida pela Romatec', DEVOLVER_NOTA: 'Nota devolvida para correção', CANCELAR: 'Cancelado', REENVIAR_APROVACAO: 'Reenviado para autorização',
+  ITENS_ALTERADOS: 'Itens alterados', ACERTO: 'Incluído em acerto', INVENTARIO: 'Lançado no inventário', MENSAGEM: 'Mensagem',
+};
+const CSS_REQ = `
+  .cab { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #C9A84C; padding-bottom: 8px; margin-bottom: 10px; }
+  .cab img.lg { height: 46px; }
+  .cab .t { flex: 1; }
+  .cab .t .k { color: #8a7a45; letter-spacing: 2px; font-size: 8.5px; text-transform: uppercase; }
+  .cab .t h1 { margin: 2px 0 0; font-size: 15.5px; color: #0C3320; line-height: 1.2; }
+  .cab .n { text-align: right; font-weight: 800; color: #0C3320; font-size: 13px; }
+  .cab .n small { display: block; font-weight: 600; color: #6a6656; font-size: 9px; }
+  .sec { break-after: avoid; page-break-after: avoid; font-size: 11px; font-weight: 800; color: #0C3320; margin: 12px 0 5px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid #d8d3c4; padding-bottom: 2px; }
+  .txt { text-align: justify; }
+  ol.cond { margin: 4px 0 0 16px; padding: 0; } ol.cond li { margin: 2px 0; text-align: justify; }
+  .assin { break-inside: avoid; text-align: center; margin: 16px auto 4px; width: 70%; }
+  .assin img { height: 78px; max-width: 300px; object-fit: contain; display: block; margin: 0 auto; }
+  .assin .linha { border-top: 1px solid #1c1c18; margin: 2px auto 3px; width: 100%; }
+  .assin b { font-size: 11.5px; }
+  .aud { break-inside: avoid; border: 1px solid #C9A84C; border-radius: 8px; padding: 8px 10px; display: flex; gap: 10px; align-items: flex-start; background: #fbfaf5; }
+  .aud .qr img { width: 92px; height: 92px; }
+  .aud .d { flex: 1; font-size: 9px; }
+  .aud .d div { margin: 1px 0; }
+  .trilha td, .trilha th { font-size: 8.8px; }
+  .parc { position: fixed; left: 0; right: 0; bottom: 0; border-top: 1px solid #d8d3c4; padding-top: 4px; display: flex; align-items: center; justify-content: center; gap: 18px; background: #fff; }
+  .parc span { font-size: 7.5px; color: #8a7a45; letter-spacing: 2px; text-transform: uppercase; }
+  .parc img { height: 26px; max-width: 110px; object-fit: contain; }
+  .corpo { padding-bottom: 42px; }
+`;
+
+export function htmlAutorizacao(r: DadosAutorizacao, x: ExtrasPdf = {}): string {
   const link = `${getBaseUrl()}/materiais/v/${r.codigo_validacao}`;
   const temEntrega = r.itens.some((i) => i.qtd_fornecida != null);
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${CSS}</style></head><body>
-  <div class="topo"><div><div class="k">Romatec Consultoria Total · Gestão de Obra</div><h1>Autorização de Retirada de Material</h1></div>
-    <div class="n">${esc(r.numero)}<div style="font-size:10px;font-weight:600;color:#6a6656">${esc(ROTULO_STATUS[r.status as StatusRequisicao] ?? r.status)}</div></div></div>
+  const obras = r.rateio_txt ? `${esc(r.rateio_txt)} <i>(material compartilhado — cada obra responde pelo seu percentual)</i>` : esc(r.obra_nome ?? '—');
+  const limite = r.valor_limite != null ? `até o valor de <b>R$ ${fmtBRL(r.valor_limite)}</b>` : 'sem limite de valor definido';
+  const autorizante = r.aprovado_por_nome ? `<b>${esc(r.aprovado_por_nome)}</b>, CPF ${cpfMask(r.aprovado_por_cpf)}` : 'o(a) EMPREENDEDOR(A) responsável pela obra';
+  const eventos = (r.eventos ?? []).filter((e) => e.tipo !== 'MENSAGEM');
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${CSS}${CSS_REQ}</style></head><body><div class="corpo">
+  <div class="cab">${x.logoRomatec ? `<img class="lg" src="${x.logoRomatec}" alt="Romatec">` : ''}
+    <div class="t"><div class="k">Romatec Consultoria Total · Gestão de Obra</div><h1>Requerimento e Autorização de Retirada de Material de Construção</h1></div>
+    <div class="n">${esc(r.numero)}<small>${esc(ROTULO_STATUS[r.status as StatusRequisicao] ?? r.status)}</small></div></div>
+
+  <div class="sec">I — Identificação</div>
   <div class="grade">
-    <div><b>Obra:</b> ${esc(r.obra_nome ?? '—')}</div><div><b>Endereço:</b> ${esc([r.obra_endereco, r.obra_cidade].filter(Boolean).join(' · ') || '—')}</div>
-    <div><b>Loja:</b> ${esc(r.loja_nome)}${r.loja_cnpj ? ` · CNPJ ${esc(r.loja_cnpj)}` : ''}</div><div><b>Limite autorizado:</b> ${r.valor_limite != null ? 'R$ ' + fmtBRL(r.valor_limite) : 'sem limite de valor'}</div>
-    <div><b>Solicitado por:</b> ${esc(r.criado_por_nome ?? 'Romatec')} em ${dataHora(r.criado_em)}</div><div><b>Observação:</b> ${esc(r.observacao ?? '—')}</div>
+    <div><b>Obra(s):</b> ${obras}</div><div><b>Endereço:</b> ${esc([r.obra_endereco, r.obra_cidade].filter(Boolean).join(' · ') || '—')}</div>
+    <div><b>Fornecedor:</b> ${esc(r.loja_nome)}${r.loja_cnpj ? ` · CNPJ ${esc(r.loja_cnpj)}` : ''}</div><div><b>Limite:</b> ${r.valor_limite != null ? 'R$ ' + fmtBRL(r.valor_limite) : 'sem limite de valor'}</div>
+    <div><b>Requerente:</b> ${esc(r.criado_por_nome ?? 'Romatec')} — Romatec Consultoria Total (gestão da obra)</div><div><b>Data do requerimento:</b> ${dataHora(r.criado_em)}</div>
+    ${r.observacao ? `<div style="grid-column:1/3"><b>Observação:</b> ${esc(r.observacao)}</div>` : ''}
   </div>
-  <h2>Pessoas autorizadas a retirar</h2>
+
+  <div class="sec">II — Objeto</div>
+  <p class="txt">Pelo presente instrumento, a <b>ROMATEC CONSULTORIA TOTAL</b>, na qualidade de gestora da execução da(s) obra(s) acima identificada(s), <b>REQUER</b> o fornecimento dos materiais relacionados no item IV, e ${autorizante}, na qualidade de <b>EMPREENDEDOR(A) / PROPRIETÁRIO(A)</b>, <b>AUTORIZA</b> o fornecedor <b>${esc(r.loja_nome)}</b> a entregá-los, ${limite}, <b>exclusivamente</b> às pessoas relacionadas no item III, para emprego na(s) obra(s) indicada(s).</p>
+
+  <div class="sec">III — Pessoas autorizadas a retirar</div>
   <table><tr><th>Nome</th><th>CPF</th><th>Função</th></tr>
-  ${r.retirantes.map((x) => `<tr><td>${esc(x.nome)}</td><td>${cpfMask(x.cpf)}</td><td>${esc(x.funcao ?? '—')}</td></tr>`).join('')}</table>
-  <h2>Materiais</h2>
+  ${r.retirantes.map((p) => `<tr><td>${esc(p.nome)}</td><td>${cpfMask(p.cpf)}</td><td>${esc(p.funcao ?? '—')}</td></tr>`).join('')}</table>
+
+  <div class="sec">IV — Materiais</div>
   <table><tr><th>#</th><th>Descrição</th><th>Un</th><th class="r">Autorizado</th>${temEntrega ? '<th class="r">Entregue</th><th class="r">Valor</th>' : ''}</tr>
-  ${r.itens.map((i, k) => `<tr><td>${k + 1}</td><td>${esc(i.descricao)}</td><td>${esc(i.unidade)}</td><td class="r">${fmtQtd(i.qtd_solicitada)}</td>${temEntrega ? `<td class="r">${i.qtd_fornecida == null ? '—' : fmtQtd(i.qtd_fornecida)}</td><td class="r">${i.valor_total == null ? '—' : 'R$ ' + fmtBRL(i.valor_total)}</td>` : ''}</tr>`).join('')}</table>
-  <h2>Autorização do empreendedor</h2>
-  ${r.aprovado_em ? `<div class="ass">${r.assinatura_png ? `<img src="${esc(r.assinatura_png)}" alt="assinatura">` : ''}
-    <div><b>${esc(r.aprovado_por_nome)}</b><br>CPF ${cpfMask(r.aprovado_por_cpf)}<br>Assinado em ${dataHora(r.aprovado_em)} · IP ${esc(r.aprovado_ip ?? '—')}<br>
-    <span class="hash">Impressão digital do conteúdo autorizado (SHA-256): ${esc(r.hash_conteudo ?? '')}</span></div></div>`
-    : '<p>Aguardando a autorização do empreendedor.</p>'}
-  ${r.acatado_em || r.nota_numero || r.nota_valor != null ? `<h2>Loja</h2><div class="grade">
+  ${r.itens.map((i, k) => `<tr><td>${k + 1}</td><td>${esc(i.descricao)}${i.descricao_nota ? `<br><small style="color:#6a6656">Na nota: ${esc(i.descricao_nota)}</small>` : ''}</td><td>${esc(i.unidade)}</td><td class="r">${fmtQtd(i.qtd_solicitada)}</td>${temEntrega ? `<td class="r">${i.qtd_fornecida == null ? '—' : fmtQtd(i.qtd_fornecida)}</td><td class="r">${i.valor_total == null ? '—' : 'R$ ' + fmtBRL(i.valor_total)}</td>` : ''}</tr>`).join('')}</table>
+
+  <div class="sec">V — Condições</div>
+  <ol class="cond">
+    <li>A entrega somente será feita às pessoas do item III, mediante conferência de documento oficial com foto; qualquer outra pessoa não está autorizada.</li>
+    <li>Valores que excederem o limite autorizado, ou materiais não relacionados no item IV, não estão cobertos por esta autorização.</li>
+    <li>A loja deverá emitir a nota fiscal da venda, assinada por quem retirou, e registrá-la no portal com descrição, quantidade e valor exatos.</li>
+    <li>Esta autorização pode ser cancelada pela Romatec ou pelo(a) empreendedor(a) antes da retirada, com aviso imediato à loja pelo portal e WhatsApp.</li>
+    <li>A assinatura eletrônica foi feita pelo próprio autorizante no portal, com confirmação por código pessoal enviado ao seu WhatsApp, e é admitida pelas partes como válida, nos termos do art. 10, § 2º, da MP nº 2.200-2/2001 e da Lei nº 14.063/2020, observado o art. 107 do Código Civil.</li>
+    <li>Os dados pessoais são tratados apenas para o controle de materiais da obra (Lei nº 13.709/2018 — LGPD).</li>
+  </ol>
+
+  <div class="sec">VI — Assinatura do autorizante</div>
+  ${r.aprovado_em ? `<div class="assin">${r.assinatura_png ? `<img src="${esc(r.assinatura_png)}" alt="assinatura">` : ''}<div class="linha"></div>
+    <b>${esc(r.aprovado_por_nome)}</b><br>CPF ${cpfMask(r.aprovado_por_cpf)} · Empreendedor(a) / Autorizante<br>Açailândia/MA, ${dataHora(r.aprovado_em)}</div>`
+    : '<p style="text-align:center;color:#6a6656">Aguardando a assinatura do(a) empreendedor(a).</p>'}
+
+  ${r.acatado_em || r.nota_numero || r.nota_valor != null ? `<div class="sec">VII — Atendimento pelo fornecedor</div><div class="grade">
     <div><b>Venda liberada por:</b> ${esc(r.acatado_por ?? '—')} em ${dataHora(r.acatado_em)}</div>
-    <div><b>Nota:</b> ${esc(r.nota_numero ?? 's/n')} · ${data(r.nota_data)} · ${r.nota_valor != null ? 'R$ ' + fmtBRL(r.nota_valor) : '—'}</div>
-    <div><b>Retirado por:</b> ${esc(r.retirado_por_nome ?? '—')}</div><div><b>Nota enviada por:</b> ${esc(r.nota_enviada_por ?? '—')} em ${dataHora(r.nota_enviada_em)}</div></div>` : ''}
+    <div><b>Nota fiscal:</b> ${esc(r.nota_numero ?? 's/n')} · ${data(r.nota_data)} · ${r.nota_valor != null ? 'R$ ' + fmtBRL(r.nota_valor) : '—'}</div>
+    <div><b>Retirado por:</b> ${esc(r.retirado_por_nome ?? '—')}</div><div><b>Nota registrada por:</b> ${esc(r.nota_enviada_por ?? '—')} em ${dataHora(r.nota_enviada_em)}</div></div>` : ''}
   ${r.alertas.map((a) => `<div class="alerta">⚠ ${esc(a)}</div>`).join('')}
-  <div class="rod">Confira a autenticidade desta autorização em ${esc(link)} · Gerado pelo ZAYRA — Romatec Consultoria Total, Açailândia/MA.</div>
+
+  <div class="sec">${r.acatado_em || r.nota_numero ? 'VIII' : 'VII'} — Autenticidade e trilha de auditoria</div>
+  <div class="aud">${x.qr ? `<div class="qr"><img src="${x.qr}" alt="QR"></div>` : ''}<div class="d">
+    <div><b>Verificação pública:</b> ${esc(link)}</div>
+    ${r.aprovado_confirmacao ? `<div><b>Confirmação:</b> ${esc(r.aprovado_confirmacao)}</div>` : ''}
+    ${r.aprovado_em ? `<div><b>Origem:</b> IP ${esc(r.aprovado_ip ?? '—')} · ${esc(String(r.aprovado_agente ?? '').slice(0, 90) || 'dispositivo não informado')}</div>` : ''}
+    ${r.hash_conteudo ? `<div><b>Conteúdo autorizado (SHA-256):</b> <span class="hash">${esc(r.hash_conteudo)}</span></div>` : ''}
+    ${r.assinatura_sha256 ? `<div><b>Imagem da assinatura (SHA-256):</b> <span class="hash">${esc(r.assinatura_sha256)}</span></div>` : ''}
+    ${r.selo_autorizacao ? `<div><b>Selo criptográfico (HMAC-SHA256):</b> <span class="hash">${esc(r.selo_autorizacao)}</span></div>` : ''}
+    <div style="color:#6a6656">O selo vincula conteúdo, assinatura, CPF, data/hora e confirmação por código; qualquer alteração posterior é detectada na verificação.</div>
+  </div></div>
+  ${eventos.length ? `<table class="trilha" style="margin-top:6px"><tr><th>Data/hora</th><th>Evento</th><th>Quem</th><th>Detalhe</th></tr>
+    ${eventos.map((e) => `<tr><td>${dataHora(e.criado_em)}</td><td>${esc(ROT_EV[e.tipo] ?? e.tipo)}</td><td>${esc(e.ator_nome ?? '—')}</td><td>${esc(e.detalhe ?? '')}</td></tr>`).join('')}</table>` : ''}
+  </div>
+  <div class="parc"><span>Romatec Consultoria Total${x.parceiros?.length ? ' · Parceiros' : ''}</span>${x.logoRomatec ? `<img src="${x.logoRomatec}" alt="">` : ''}${(x.parceiros ?? []).map((p) => `<img src="${p.logo}" alt="${esc(p.nome)}">`).join('')}</div>
   </body></html>`;
 }
 
@@ -119,4 +192,29 @@ export function htmlQuantitativo(d: DadosQuantitativoPdf): string {
 export async function pdfDeHtml(html: string): Promise<Buffer> {
   const { htmlToPdf } = await import('../../pdf/htmlToPdf');
   return htmlToPdf(html, { format: 'A4', printBackground: true, preferCSSPageSize: true });
+}
+
+/** v3.226.0: logo da Romatec, logos dos parceiros ativos (rodapé) e QR da verificação para o requerimento. */
+export async function extrasAutorizacao(codigoValidacao: string): Promise<ExtrasPdf> {
+  const extras: ExtrasPdf = {};
+  try {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const path = await import('node:path');
+    const f = [path.resolve(__dirname, '../../public/romatec-logo-removebg-preview.png'), path.resolve(process.cwd(), 'dist/public/romatec-logo-removebg-preview.png'), path.resolve(process.cwd(), 'src/public/romatec-logo-removebg-preview.png')].find((c) => existsSync(c));
+    if (f) extras.logoRomatec = 'data:image/png;base64,' + readFileSync(f).toString('base64');
+  } catch (e) { console.warn('[materiais-pdf] logo Romatec:', (e as Error).message); }
+  try {
+    const repo = await import('./materiaisObraRepo');
+    const ps = await repo.listarParceiros(true);
+    const logos = await Promise.all(ps.filter((p) => Number(p.tem_logo)).map(async (p) => {
+      const l = await repo.logoParceiro(Number(p.id));
+      return l ? { nome: String(p.nome), logo: `data:${l.mime};base64,${l.buf.toString('base64')}` } : null;
+    }));
+    extras.parceiros = logos.filter(Boolean) as Array<{ nome: string; logo: string }>;
+  } catch (e) { console.warn('[materiais-pdf] logos dos parceiros:', (e as Error).message); }
+  try {
+    const QRCode = (await import('qrcode')).default;
+    extras.qr = await QRCode.toDataURL(`${getBaseUrl()}/materiais/v/${codigoValidacao}`, { margin: 1, width: 240 });
+  } catch (e) { console.warn('[materiais-pdf] QR:', (e as Error).message); }
+  return extras;
 }

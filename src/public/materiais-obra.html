@@ -195,7 +195,7 @@ async function abaReq() {
         <div class="row">${botoesVer(daObra) || '<span class="muted">Ninguém cadastrado ainda — cadastre o empreendedor e o vendedor na aba <b>🔑 Acessos</b>.</span>'}</div></div>
       <div class="row" style="margin-bottom:8px"><button class="btn btn-primary" onclick="S.aba='nova';mostrar()">➕ Nova requisição</button></div>
       ${requisicoes.map((q) => `<div class="card req" data-id="${q.id}"><div class="row" style="justify-content:space-between"><span class="n">${esc(q.numero)}</span><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
-        <div class="muted">🏪 ${esc(q.loja_nome)} · 👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota <b>' + brl(q.nota_valor) + '</b>' : ''}${q.acerto_id ? ' · 💰 acertada' : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
+        ${q.rateio_txt ? `<div class="muted">🔀 <b>Compartilhada:</b> ${esc(q.rateio_txt)}</div>` : ''}<div class="muted">🏪 ${esc(q.loja_nome)} · 👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota <b>' + brl(q.nota_valor) + '</b>' : ''}${q.acerto_id ? ' · 💰 acertada' : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
         <div class="muted">${dh(q.criado_em)}${q.aprovado_por_nome ? ' · ✍️ ' + esc(q.aprovado_por_nome) : ''}</div></div>`).join('') || '<div class="card muted">Nenhuma requisição nesta obra ainda.</div>'}`;
     $$('.req', c).forEach((d) => { d.onclick = () => detalhe(Number(d.dataset.id)); });
     ligarVer(c);
@@ -218,7 +218,7 @@ async function detalhe(idr) {
   if (q.status === 'conferida' && !q.inventario_nota_id) bt.push('<button class="btn btn-gold btn-sm" id="bInv">🗃️ Lançar no inventário</button>');
   modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0;border:0">${esc(q.numero)}</h2><button class="btn btn-ghost btn-sm" onclick="fecharModal()">Fechar ✕</button></div>
     <div><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
-    <div class="muted" style="margin-top:6px">🏗️ ${esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)} · limite ${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}${q.observacao ? '<br>📌 ' + esc(q.observacao) : ''}</div>
+    <div class="muted" style="margin-top:6px">🏗️ ${q.rateio_txt ? '🔀 ' + esc(q.rateio_txt) : esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)} · limite ${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}${q.observacao ? '<br>📌 ' + esc(q.observacao) : ''}</div>
     ${q.recusa_motivo ? `<div class="alerta">Recusa: ${esc(q.recusa_motivo)}</div>` : ''}${q.cancelado_motivo ? `<div class="alerta">Cancelada: ${esc(q.cancelado_motivo)}</div>` : ''}
     ${(q.alertas || []).map((a) => `<div class="alerta">⚠ ${esc(a)}</div>`).join('')}
     <h3>👷 Autorizados a retirar</h3><div class="pessoas">${q.retirantes.map((r) => `<div class="pessoa${q.retirado_por_id === r.id ? ' sel' : ''}">${r.tem_foto ? `<img src="${B}/retirantes/${r.id}/foto" alt="">` : '<div class="sem">👤</div>'}<b>${esc(r.nome)}</b><small>${esc(r.funcao || '')}<br>${cpfFmt(r.cpf)}</small>${q.retirado_por_id === r.id ? '<div class="pill p-conferida">retirou</div>' : ''}</div>`).join('')}</div>
@@ -290,19 +290,44 @@ async function abaNova() {
       ${S.retirantes.length ? `<div class="pessoas" id="nRet">${S.retirantes.map((x) => `<div class="pessoa" data-id="${x.id}" style="cursor:pointer">${Number(x.tem_foto) ? `<img src="${B}/retirantes/${x.id}/foto" alt="">` : '<div class="sem">👤</div>'}<b>${esc(x.nome)}</b><small>${esc(x.funcao || '')}</small></div>`).join('')}</div>` : '<div class="alerta">Cadastre as pessoas na aba <b>👷 Retirantes</b> (nome, CPF, telefone e foto).</div>'}
       <h3>Materiais</h3>${UNIDADES}<div id="nItens">${linhaItem()}</div>
       <button class="btn btn-ghost btn-sm" id="nAdd" type="button">+ Material</button>
+      ${S.obras.length > 1 ? `<div class="card" style="margin-top:12px;background:#f6f4ec">
+        <label class="row" style="text-transform:none;font-size:15px;margin:0"><input type="checkbox" id="nDiv" style="width:auto"> 🔀 <b>Material para mais de uma obra</b> (cimento, areia… usados nas obras em paralelo)</label>
+        <div id="nDivBox" hidden style="margin-top:8px">
+          <div class="muted" style="margin-bottom:6px">Marque as outras obras. O sistema divide por igual — ajuste o % se quiser (tem que somar 100%). Cada obra recebe a sua parte no quantitativo e no investimento.</div>
+          ${S.obras.map((o) => `<div class="row" style="align-items:center;gap:8px;margin:4px 0"><input type="checkbox" class="dvO" value="${o.id}" style="width:auto" ${o.id === S.obra ? 'checked disabled' : ''}>
+            <span style="flex:1">${esc(o.nome)}${o.id === S.obra ? ' <small class="muted">(principal)</small>' : ''}</span>
+            <input type="number" class="dvP" data-o="${o.id}" step="0.01" inputmode="decimal" style="width:90px" ${o.id === S.obra ? '' : 'disabled'}> %</div>`).join('')}
+          <div class="muted" id="nDivSoma"></div>
+        </div></div>` : ''}
       <div class="grid2"><div><label>Limite de valor (opcional)</label><input id="nLim" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 3500"></div><div><label>Observação</label><input id="nObs" placeholder="Ex.: entregar só pela manhã"></div></div>
       <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="nSalvar">📤 Enviar para autorização do empreendedor</button></div></div>`;
     const sel = new Set();
     $$('#nRet .pessoa').forEach((d) => { d.onclick = () => { const i = Number(d.dataset.id); sel.has(i) ? sel.delete(i) : sel.add(i); d.classList.toggle('sel', sel.has(i)); }; });
+    // v3.226.0: dividir o material entre obras
+    const divObras = () => $$('.dvO').filter((x) => x.checked).map((x) => Number(x.value));
+    const somaDiv = () => { const t = divObras().reduce((a, o) => a + (parseFloat($(`.dvP[data-o="${o}"]`).value) || 0), 0); if ($('#nDivSoma')) $('#nDivSoma').innerHTML = `Soma: <b style="color:${Math.abs(t - 100) < 0.01 ? '#0f7a52' : '#dc2626'}">${t.toFixed(2)}%</b>`; };
+    const igualar = () => { const os = divObras(); const b = Math.floor(10000 / os.length) / 100; os.forEach((o, i) => { $(`.dvP[data-o="${o}"]`).value = i === 0 ? (100 - b * (os.length - 1)).toFixed(2) : b.toFixed(2); }); $$('.dvP').forEach((x) => { const on = os.includes(Number(x.dataset.o)); x.disabled = !on; if (!on) x.value = ''; }); somaDiv(); };
+    if ($('#nDiv')) {
+      $('#nDiv').onchange = () => { $('#nDivBox').hidden = !$('#nDiv').checked; igualar(); };
+      $$('.dvO').forEach((x) => { x.onchange = igualar; });
+      $$('.dvP').forEach((x) => { x.oninput = somaDiv; });
+    }
     const box = $('#nItens'); const lig = ligarItens(box);
     $('#nAdd').onclick = () => { box.insertAdjacentHTML('beforeend', linhaItem()); lig(); $$('.li .d', box).pop().focus(); };
     $('#nSalvar').onclick = async () => {
       const itens = lerItens(box);
       if (!sel.size) { toast('Marque quem pode retirar.', true); return; }
       if (!itens.length) { toast('Informe os materiais.', true); return; }
+      let obras_extras = [], percentuais;
+      if ($('#nDiv') && $('#nDiv').checked) {
+        const os = divObras();
+        if (os.length < 2) { toast('Marque pelo menos mais uma obra para dividir.', true); return; }
+        obras_extras = os.filter((o) => o !== S.obra);
+        percentuais = Object.fromEntries(os.map((o) => [o, $(`.dvP[data-o="${o}"]`).value]));
+      }
       $('#nSalvar').disabled = true;
       try {
-        const r = await api(`/obras/${S.obra}/requisicoes`, { method: 'POST', body: { loja_id: Number($('#nLoja').value), retirantes_ids: Array.from(sel), itens, valor_limite: $('#nLim').value || null, observacao: $('#nObs').value } });
+        const r = await api(`/obras/${S.obra}/requisicoes`, { method: 'POST', body: { loja_id: Number($('#nLoja').value), retirantes_ids: Array.from(sel), itens, valor_limite: $('#nLim').value || null, observacao: $('#nObs').value, obras_extras, percentuais } });
         toast(`${r.numero} criada ✅ ${r.sem_empreendedor ? '— sem empreendedor ativo para avisar' : `· ${r.avisados} aviso(s) enviados`}`);
         S.aba = 'req'; mostrar();
       } catch (e) { toast(e.message, true); $('#nSalvar').disabled = false; }
@@ -365,14 +390,33 @@ async function abaPessoas() {
     c.innerHTML = `<div class="card"><h2>🔑 Acessos ao portal</h2><p class="muted" style="margin-top:0"><b>Empreendedor</b> (dono da obra) autoriza e assina. <b>Vendedor</b> (loja) libera a venda e envia a nota. Você cadastra → o sistema manda o link no WhatsApp → a pessoa completa → <b>você libera</b>.</p>
       <div class="row"><button class="btn btn-primary" id="bEmp">➕ Empreendedor</button><button class="btn btn-ghost" id="bVend">➕ Vendedor</button></div>
       <p class="muted">Portal: <b>${esc(location.origin)}/materiais</b></p></div>
+      <div class="card"><h2>📘 Passo a passo e demonstração</h2>
+        <p class="muted" style="margin-top:0">Link com o passo a passo ilustrado (cadastro, senha, instalar o app, avisos, aprovar/assinar com código ou liberar e enviar a nota). A <b>demonstração</b> mostra as telas funcionando, sem gravar nada.</p>
+        ${['empreendedor', 'vendedor'].map((t) => `<div class="row" style="align-items:center;margin-top:8px"><b style="min-width:170px">${t === 'empreendedor' ? '🏗️ Empreendedor' : '🏪 Gerente / vendedor'}</b>
+          <button class="btn btn-ghost btn-sm" data-gcop="${t}">📋 Copiar link</button>
+          <a class="btn btn-ghost btn-sm" href="/materiais/guia/${t}" target="_blank" rel="noopener">📘 Abrir</a>
+          <a class="btn btn-ghost btn-sm" href="/materiais#demo-${t}" target="_blank" rel="noopener">👀 Demonstração</a></div>`).join('')}
+      </div>
       ${participantes.map((p) => `<div class="card"><div class="row" style="justify-content:space-between"><b>${p.tipo === 'empreendedor' ? '🏗️' : '🏪'} ${esc(p.nome)}</b><span class="pill p-${p.status}">${esc(ROT_P[p.status])}</span></div>
         <div class="muted">${p.tipo === 'empreendedor' ? 'Empreendedor · obras: ' + (p.obras.map(nomeObra).map(esc).join(', ') || '—') : 'Vendedor · ' + esc(p.loja_nome || '—')} · CPF ${cpfFmt(p.cpf)} · ${foneFmt(p.whatsapp)}${p.ultimo_acesso ? ' · último acesso ' + dh(p.ultimo_acesso) : ''}</div>
         <div class="row" style="margin-top:8px">${p.status === 'aguardando_liberacao' ? `<button class="btn btn-primary btn-sm" data-lib="${p.id}">✅ Liberar acesso</button>` : ''}
           ${['convidado', 'aguardando_liberacao'].includes(p.status) ? `<button class="btn btn-ghost btn-sm" data-conv="${p.id}">📲 Reenviar link</button>` : ''}
           ${p.status === 'bloqueado' ? `<button class="btn btn-ghost btn-sm" data-lib="${p.id}">Reativar</button>` : ''}
           ${p.status !== 'bloqueado' ? `<button class="btn btn-danger btn-sm" data-blq="${p.id}">Bloquear</button>` : ''}
-          <button class="btn btn-ghost btn-sm" data-edp="${p.id}">Editar</button>${p.status !== 'bloqueado' ? `<button class="btn btn-ghost btn-sm" data-ver="${p.id}">👁️ Ver a tela dele</button>` : ''}</div></div>`).join('')}`;
+          <button class="btn btn-ghost btn-sm" data-guia="${p.id}">📘 Enviar passo a passo</button><button class="btn btn-ghost btn-sm" data-edp="${p.id}">Editar</button>${p.status !== 'bloqueado' ? `<button class="btn btn-ghost btn-sm" data-ver="${p.id}">👁️ Ver a tela dele</button>` : ''}</div></div>`).join('')}`;
     ligarVer(c);
+    // v3.226.0: link do passo a passo — copiar ou mandar pelo seu WhatsApp (mensagem individual, você confere antes de enviar)
+    const linkGuia = (t) => `${location.origin}/materiais/guia/${t}`;
+    $$('[data-gcop]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(linkGuia(b.dataset.gcop)); toast('Link copiado ✅'); } catch { prompt('Copie o link:', linkGuia(b.dataset.gcop)); } }; });
+    $$('[data-guia]').forEach((b) => { b.onclick = () => {
+      const p = participantes.find((x) => x.id === Number(b.dataset.guia)); if (!p) return;
+      const primeiro = String(p.nome).trim().split(/\s+/)[0];
+      const txt = `Olá, ${primeiro}! 👋\n\nSegue o *passo a passo* do Portal de Materiais da Obra (Romatec), com as telas:\n${linkGuia(p.tipo)}\n\n` +
+        (p.tipo === 'empreendedor' ? 'Lá mostra como entrar com CPF + senha, instalar o app, ativar os avisos e *aprovar/assinar* as requisições com o código do WhatsApp.' : 'Lá mostra como entrar com CPF + senha, instalar o app, ativar os avisos, *liberar a venda* e *enviar a nota* com a descrição, quantidade e valor.') +
+        `\n\nQuer testar antes? Demonstração (não grava nada): ${location.origin}/materiais#demo-${p.tipo}`;
+      const fone = String(p.whatsapp || '').replace(/\D/g, '');
+      window.open(`https://wa.me/${fone.length <= 11 ? '55' + fone : fone}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+    }; });
     $('#bEmp').onclick = () => formPessoa({ tipo: 'empreendedor', obras: S.obra ? [S.obra] : [] });
     $('#bVend').onclick = () => formPessoa({ tipo: 'vendedor' });
     $$('[data-edp]').forEach((b) => { b.onclick = () => formPessoa(participantes.find((x) => x.id === Number(b.dataset.edp))); });

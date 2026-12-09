@@ -86,6 +86,9 @@
   header.topo small{color:var(--gold-soft);font-size:12px}
   .admin-link{display:block;max-width:440px;margin:14px auto 0;text-align:center;color:#e8cf8a;font-size:14px;font-weight:700;text-decoration:none;padding:12px;border:1px dashed rgba(216,180,92,.5);border-radius:12px}
   .app-dicas{display:grid;gap:8px}
+  .info-cod{background:#eef4f0;border-radius:10px;padding:10px 12px;font-size:14px}
+  #faixaDemo{background:#1f6fb2;color:#fff;padding:10px 16px;font-size:14px;text-align:center}
+  #faixaDemo a{color:#fff;font-weight:700}
   .app-dicas .btn{margin:0}
   .dica{background:#f6f4ec;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
   header.topo button{background:transparent;border:1px solid var(--gold);color:var(--gold-soft);border-radius:8px;padding:6px 10px;font-size:12px}
@@ -222,7 +225,45 @@ const _ver = /^#ver=(v\.[\w.-]+)$/.exec(location.hash);
 if (_ver) { ss.set('mat_ver', _ver[1]); history.replaceState(null, '', location.pathname + location.search); }
 const S = { token: ss.get('mat_ver') || ls.get('mat_token'), ver: !!ss.get('mat_ver'), eu: null, lista: [], filtro: 'pendentes', cpf: '' };
 
+// ── v3.226.0: DEMONSTRAÇÃO — /materiais#demo-empreendedor ou #demo-vendedor (sem login; nada é gravado) ──
+const _demo = /^#demo-(empreendedor|vendedor)$/.exec(location.hash);
+const DEMO = _demo ? { tipo: _demo[1], etapa: _demo[1] === 'empreendedor' ? 'aguardando_aprovacao' : 'aprovada', assinatura: null } : null;
+const ROT_DEMO = { aguardando_aprovacao: 'Aguardando o proprietário', aprovada: 'Aprovada — aguardando a loja', acatada: 'Loja acatou — aguardando retirada', retirada: 'Retirada — nota enviada', recusada: 'Recusada pelo proprietário' };
+function demoReq() {
+  const st = DEMO.etapa; const ent = st === 'retirada';
+  const ev = [{ tipo: 'CRIADA', ator_nome: 'Romatec', criado_em: new Date(Date.now() - 3600e3).toISOString(), detalhe: '3 item(ns) · loja Central Madeiras · compartilhada entre 2 obras' }];
+  if (st !== 'aguardando_aprovacao') ev.push({ tipo: 'AUTORIZADA', ator_nome: 'Empreendedor (exemplo)', criado_em: new Date(Date.now() - 1800e3).toISOString(), detalhe: 'assinada · código confirmado via WhatsApp' });
+  if (st === 'acatada' || ent) ev.push({ tipo: 'VENDA_LIBERADA', ator_nome: 'Gerente (exemplo)', criado_em: new Date(Date.now() - 900e3).toISOString(), detalhe: '' });
+  if (ent) ev.push({ tipo: 'NOTA_ENVIADA', ator_nome: 'Gerente (exemplo)', criado_em: new Date().toISOString(), detalhe: 'NF 1234 · R$ 2.180,00' });
+  const itens = [
+    { id: 1, descricao: 'Cimento CP-II 50 kg', unidade: 'SC', qtd_solicitada: 20, qtd_fornecida: ent ? 20 : null, valor_unitario: ent ? 38 : null, valor_total: ent ? 760 : null, descricao_nota: ent ? 'CIMENTO CP II-F 32 VOTORAN 50KG' : null },
+    { id: 2, descricao: 'Areia lavada (carrada)', unidade: 'M3', qtd_solicitada: 6, qtd_fornecida: ent ? 6 : null, valor_unitario: ent ? 150 : null, valor_total: ent ? 900 : null, descricao_nota: ent ? 'AREIA MEDIA LAVADA M3' : null },
+    { id: 3, descricao: 'Tijolo cerâmico 8 furos', unidade: 'UN', qtd_solicitada: 1000, qtd_fornecida: ent ? 1000 : null, valor_unitario: ent ? 0.52 : null, valor_total: ent ? 520 : null, descricao_nota: ent ? 'TIJOLO 8F 9X19X19' : null },
+  ];
+  return { id: 9001, numero: 'REQ-EXEMPLO', status: st, status_txt: ROT_DEMO[st] || st, obra_nome: '91-VAZ · Casa Qd 16 Lt 07', obra_endereco: 'Rua João Mineiro, Qd 16 Lt 07',
+    rateio_txt: '91-VAZ · Casa Qd 16 Lt 07 (50%) + 92-VAZ · Casa Qd 16 Lt 09 (50%)', loja_nome: 'Central Madeiras', valor_limite: 2500, observacao: 'Exemplo de requisição — nada aqui é gravado.',
+    retirantes_resumo: 'Pedreiro e ajudante', retirantes: [{ id: 1, nome: 'João (pedreiro)', funcao: 'Pedreiro', cpf: '***.456.789-**', tem_foto: 0 }, { id: 2, nome: 'Pedro (ajudante)', funcao: 'Ajudante', cpf: '***.321.654-**', tem_foto: 0 }],
+    retirado_por_id: ent ? 1 : null, retirado_por_nome: ent ? 'João (pedreiro)' : null, itens, qtd_itens: 3, qtd_mensagens: 0, criado_em: ev[0].criado_em,
+    aprovado_em: st === 'aguardando_aprovacao' ? null : ev[1].criado_em, aprovado_por_nome: 'Empreendedor (exemplo)', assinatura_png: DEMO.assinatura,
+    aprovado_confirmacao: st === 'aguardando_aprovacao' ? null : 'código confirmado via WhatsApp (99) •••••-0000', selo_autorizacao: st === 'aguardando_aprovacao' ? null : 'exemplo0000selo0000criptografado',
+    nota_enviada_em: ent ? new Date().toISOString() : null, nota_numero: ent ? '1234' : null, nota_valor: ent ? 2180 : null, nota_enviada_por: 'Gerente (exemplo)', alertas: [], eventos: ev };
+}
+async function apiDemo(caminho, opts) {
+  await new Promise((r) => setTimeout(r, 250));
+  const m = opts.method || 'GET';
+  if (m === 'GET' && caminho === '/requisicoes') return { requisicoes: [demoReq()] };
+  if (m === 'GET' && caminho.startsWith('/requisicoes/')) return { requisicao: demoReq() };
+  if (caminho.endsWith('/codigo')) return { ok: true, destino: '(99) •••••-0000 — na demonstração use 123456' };
+  if (caminho.endsWith('/autorizar')) { if (opts.body.codigo !== '123456') throw new Error('Na demonstração o código é 123456.'); DEMO.assinatura = opts.body.assinatura; DEMO.etapa = 'aprovada'; return { ok: true }; }
+  if (caminho.endsWith('/recusar')) { DEMO.etapa = 'recusada'; return { ok: true }; }
+  if (caminho.endsWith('/liberar')) { DEMO.etapa = 'acatada'; return { ok: true }; }
+  if (caminho.endsWith('/nota')) { DEMO.etapa = 'retirada'; return { ok: true, alertas: [] }; }
+  if (caminho.endsWith('/mensagem')) return { ok: true };
+  throw new Error('Na demonstração esta parte não grava nada.');
+}
+
 async function api(caminho, opts = {}) {
+  if (DEMO) return apiDemo(caminho, opts);
   const headers = { 'Content-Type': 'application/json' };
   if (S.token) headers.Authorization = 'Bearer ' + S.token;
   const r = await fetch('/materiais/api' + caminho, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
@@ -232,6 +273,7 @@ async function api(caminho, opts = {}) {
   return j;
 }
 async function abrirArquivo(caminho, nome) {
+  if (DEMO) { toast('Na requisição real, aqui abre o PDF da autorização assinada.'); return; }
   try {
     const r = await fetch('/materiais/api' + caminho, { headers: { Authorization: 'Bearer ' + S.token } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || 'Erro ' + r.status); }
@@ -323,6 +365,21 @@ $('#bSair').onclick = sair;
 
 // ── APP ──────────────────────────────────────────────────────────────────────
 async function iniciar() {
+  if (DEMO) {
+    S.eu = { id: 0, tipo: DEMO.tipo, nome: DEMO.tipo === 'empreendedor' ? 'Empreendedor (demonstração)' : 'Gerente da loja (demonstração)', loja: 'Central Madeiras',
+      obras: [{ id: 0, nome: '91-VAZ · Casa Qd 16 Lt 07' }], parceiro: DEMO.tipo === 'empreendedor' ? 'dacity' : 'central-madeiras', visualizacao: false, status: 'ativo' };
+    $('#login').hidden = true; $('#app').hidden = false;
+    $('#hNome').textContent = S.eu.nome; $('#hPapel').textContent = DEMO.tipo === 'empreendedor' ? 'Empreendedor · aprova e assina' : 'Vendedor · Central Madeiras';
+    const L = { 'dacity': '/materiais/parceiros/dacity.png', 'central-madeiras': '/materiais/parceiros/central-madeiras.jpg' };
+    $('#hLogo').src = L[S.eu.parceiro]; $('#hLogo').classList.add('parc');
+    $('#bSair').textContent = 'Fechar'; $('#bSair').onclick = () => { if (history.length > 1) history.back(); else window.close(); };
+    const f = document.createElement('div'); f.id = 'faixaDemo';
+    f.innerHTML = `🎓 <b>Demonstração</b> — teste à vontade, nada é gravado. ${DEMO.tipo === 'empreendedor' ? 'Abra a requisição, assine com o dedo e use o código <b>123456</b>.' : 'Abra a requisição, libere a venda e preencha a nota.'} <a href="#" id="demoReinicia">Recomeçar</a>`;
+    $('#app').insertBefore(f, $('#app').firstChild);
+    $('#demoReinicia').onclick = (e) => { e.preventDefault(); DEMO.etapa = DEMO.tipo === 'empreendedor' ? 'aguardando_aprovacao' : 'aprovada'; DEMO.assinatura = null; location.hash = ''; listar(); };
+    if (location.hash.startsWith('#demo')) history.replaceState(null, '', location.pathname);
+    rota(); return;
+  }
   if (!S.token) { mostrarLogin(); return; }
   try { S.eu = await api('/eu'); } catch { mostrarLogin(); return; }
   $('#login').hidden = true; $('#app').hidden = false;
@@ -373,7 +430,7 @@ async function ativarAvisos() {
   } catch (e) { toast('Não consegui ativar os avisos: ' + e.message, true); }
 }
 function painelApp() {
-  if (S.eu.visualizacao) return '';
+  if (S.eu.visualizacao || DEMO) return '';
   const avisosOk = ls.get('mat_avisos') === '1' && (!('Notification' in window) || Notification.permission === 'granted');
   const partes = [];
   if (!instalado()) {
@@ -456,7 +513,7 @@ async function listar() {
 function cardReq(q) {
   return `<div class="card req s-${esc(q.status)}" data-req="${q.id}">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="n">${esc(q.numero)}</span><span class="pill">${esc(q.status_txt)}</span></div>
-    <div class="m">🏗️ ${esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)}</div>
+    <div class="m">🏗️ ${q.rateio_txt ? '🔀 ' + esc(q.rateio_txt) : esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)}</div>
     <div class="m">👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota ' + brl(q.nota_valor) : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
     <div class="m">${dh(q.criado_em)}</div></div>`;
 }
@@ -477,6 +534,7 @@ async function abrirReq(idr) {
     <div class="card req s-${esc(q.status)}" style="cursor:default">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="n" style="font-size:18px">${esc(q.numero)}</span><span class="pill">${esc(q.status_txt)}</span></div>
       <div class="m">🏗️ <b>${esc(q.obra_nome)}</b>${q.obra_endereco ? ' · ' + esc(q.obra_endereco) : ''}</div>
+      ${q.rateio_txt ? `<div class="m">🔀 <b>Material compartilhado:</b> ${esc(q.rateio_txt)}</div>` : ''}
       <div class="m">🏪 ${esc(q.loja_nome)} · limite: <b>${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}</b></div>
       ${q.observacao ? `<div class="m">📌 ${esc(q.observacao)}</div>` : ''}
       ${q.recusa_motivo ? `<div class="alerta">Recusa: ${esc(q.recusa_motivo)}</div>` : ''}
@@ -492,7 +550,7 @@ async function abrirReq(idr) {
     <table><tr><th>Material</th><th class="r">Autorizado</th>${temEntrega ? '<th class="r">Entregue</th><th class="r">Valor</th>' : ''}</tr>
     ${q.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td class="r">${qtd(i.qtd_solicitada)} ${esc(i.unidade)}</td>${temEntrega ? `<td class="r">${qtd(i.qtd_fornecida)}</td><td class="r">${brl(i.valor_total)}</td>` : ''}</tr>`).join('')}</table>
 
-    ${q.aprovado_em ? `<h3>✍️ Autorização</h3><div class="card"><img class="ass-img" src="${esc(q.assinatura_png || '')}" alt="assinatura"><div class="muted" style="margin-top:6px"><b>${esc(q.aprovado_por_nome)}</b> · ${dh(q.aprovado_em)}</div></div>` : ''}
+    ${q.aprovado_em ? `<h3>✍️ Autorização</h3><div class="card"><img class="ass-img" src="${esc(q.assinatura_png || '')}" alt="assinatura"><div class="muted" style="margin-top:6px"><b>${esc(q.aprovado_por_nome)}</b> · ${dh(q.aprovado_em)}</div>${q.aprovado_confirmacao ? `<div class="muted">🔐 ${esc(q.aprovado_confirmacao)}</div>` : ''}${q.selo_autorizacao ? `<div class="muted" style="word-break:break-all">🛡️ Selo: ${esc(String(q.selo_autorizacao).slice(0, 24))}…</div>` : ''}</div>` : ''}
     ${q.nota_enviada_em ? `<h3>🧾 Nota</h3><div class="card"><div>NF <b>${esc(q.nota_numero || 's/n')}</b> · ${brl(q.nota_valor)} · retirado por <b>${esc(q.retirado_por_nome)}</b></div><div class="muted">Enviada por ${esc(q.nota_enviada_por)} em ${dh(q.nota_enviada_em)}</div><button class="btn btn-ghost btn-sm" style="margin-top:8px" id="bVerNota">📎 Ver nota</button></div>` : ''}
 
     <div id="areaAcao"></div>
@@ -530,7 +588,13 @@ function acaoAutorizar(q) {
     <p class="muted" style="margin-top:0">Ao assinar, você autoriza a <b>${esc(q.loja_nome)}</b> a entregar os materiais acima${q.valor_limite != null ? `, até <b>${brl(q.valor_limite)}</b>,` : ''} somente às pessoas listadas.</p>
     <div class="ass-box"><canvas id="cv"></canvas><div class="dica" id="dica">Assine aqui com o dedo</div></div>
     <div class="linha"><button class="link" id="bLimpar" type="button">Limpar assinatura</button></div>
-    <div class="acoes"><button class="btn btn-primary" id="bAutorizar">✅ Assinar e autorizar</button><button class="btn btn-danger" id="bRecusar">Recusar</button></div></div>`;
+    <div class="acoes"><button class="btn btn-primary" id="bAutorizar">✅ Assinar e autorizar</button><button class="btn btn-danger" id="bRecusar">Recusar</button></div>
+    <div id="boxCodigo" hidden style="margin-top:12px">
+      <div class="info-cod">🔐 Para confirmar que é você, mandamos um código de 6 números para o seu WhatsApp <b id="codDestino"></b>.</div>
+      <input id="codAut" class="codigo" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code" style="margin-top:8px">
+      <div class="acoes"><button class="btn btn-primary" id="bConfirmar">🔒 Confirmar autorização</button></div>
+      <div class="linha"><button class="link" id="bReCod" type="button">Reenviar código</button></div>
+    </div></div>`;
   const cv = $('#cv'); const ctx = cv.getContext('2d'); let riscou = false, des = false, ult = null;
   const ajustar = () => { const r = cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.scale(d, d); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1f4d'; riscou = false; $('#dica').hidden = false; };
   ajustar();
@@ -544,12 +608,28 @@ function acaoAutorizar(q) {
     // fundo branco para o PDF
     const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
     const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
-    $('#bAutorizar').disabled = true;
-    try {
-      const r = await api(`/requisicoes/${q.id}/autorizar`, { method: 'POST', body: { assinatura: out.toDataURL('image/png') } });
-      toast(r.sem_vendedor ? 'Autorizada ✅ (a Romatec vai avisar a loja)' : 'Autorizada ✅ A loja foi avisada.');
-      abrirReq(q.id);
-    } catch (e) { toast(e.message, true); $('#bAutorizar').disabled = false; }
+    // v3.226.0: assinatura + código no WhatsApp (dupla confirmação; fica na trilha de auditoria)
+    const assinatura = out.toDataURL('image/png');
+    const pedir = async () => {
+      $('#bAutorizar').disabled = true;
+      try {
+        const r = await api(`/requisicoes/${q.id}/codigo`, { method: 'POST', body: {} });
+        $('#codDestino').textContent = r.destino; $('#boxCodigo').hidden = false; $('#codAut').value = ''; $('#codAut').focus();
+        $('#bAutorizar').textContent = '✍️ Assinatura registrada — digite o código abaixo';
+      } catch (e) { toast(e.message, true); $('#bAutorizar').disabled = false; }
+    };
+    $('#bReCod').onclick = pedir;
+    $('#bConfirmar').onclick = async () => {
+      const codigo = $('#codAut').value.replace(/\D/g, '');
+      if (codigo.length !== 6) { toast('Digite os 6 números do código.', true); return; }
+      $('#bConfirmar').disabled = true;
+      try {
+        const r = await api(`/requisicoes/${q.id}/autorizar`, { method: 'POST', body: { assinatura, codigo } });
+        toast(r.sem_vendedor ? 'Autorizada ✅ (a Romatec vai avisar a loja)' : 'Autorizada ✅ A loja foi avisada.');
+        abrirReq(q.id);
+      } catch (e) { toast(e.message, true); $('#bConfirmar').disabled = false; }
+    };
+    await pedir();
   };
   $('#bRecusar').onclick = async () => {
     const motivo = prompt('Motivo da recusa (ex.: tirar um item, trocar a loja, mudar quem retira):');
@@ -588,8 +668,10 @@ function acaoNota(q) {
     <input type="file" id="arq" accept="image/*,application/pdf" capture="environment">
     <img id="prev" class="prev-nota" hidden alt="">
     <div class="grid2"><div><label>Nº da nota</label><input id="nNum" value="${esc(q.nota_numero || '')}"></div><div><label>Data</label><input id="nData" type="date" value="${esc((q.nota_data || new Date().toISOString()).slice(0, 10))}"></div></div>
-    <label>3. Itens entregues (quantidade e valor)</label>
+    <label>3. Itens da nota — descrição exata, quantidade e valor</label>
+    <div class="muted" style="margin-bottom:6px">Copie da nota fiscal: a descrição como saiu faturada, a quantidade entregue e o valor. É isso que vira o quantitativo e o investimento real da obra.</div>
     ${q.itens.map((i) => `<div class="item-loja" data-it="${i.id}"><b>${esc(i.descricao)}</b> <span class="muted">· autorizado ${qtd(i.qtd_solicitada)} ${esc(i.unidade)}</span>
+      <label>Descrição como está na nota</label><input class="idn" value="${esc(i.descricao_nota || '')}" placeholder="${esc(i.descricao)}">
       <div class="grid3"><div><label>Entregue</label><input type="number" step="any" inputmode="decimal" class="iq" value="${i.qtd_fornecida ?? i.qtd_solicitada}"></div>
       <div><label>Valor unit.</label><input type="number" step="any" inputmode="decimal" class="iu" value="${i.valor_unitario ?? ''}"></div>
       <div><label>Total</label><input type="number" step="any" inputmode="decimal" class="it" value="${i.valor_total ?? ''}"></div></div></div>`).join('')}
@@ -615,7 +697,7 @@ function acaoNota(q) {
     if (!arq) { toast('Tire a foto da nota assinada.', true); return; }
     const valor = parseFloat($('#nValor').value);
     if (!(valor > 0)) { toast('Informe o valor total da nota.', true); return; }
-    const itens = Array.from(document.querySelectorAll('.item-loja')).map((d) => ({ id: Number(d.dataset.it), qtd_fornecida: d.querySelector('.iq').value, valor_unitario: d.querySelector('.iu').value, valor_total: d.querySelector('.it').value }));
+    const itens = Array.from(document.querySelectorAll('.item-loja')).map((d) => ({ id: Number(d.dataset.it), qtd_fornecida: d.querySelector('.iq').value, valor_unitario: d.querySelector('.iu').value, valor_total: d.querySelector('.it').value, descricao_nota: d.querySelector('.idn').value }));
     $('#bNota').disabled = true; $('#bNota').textContent = 'Enviando…';
     try {
       const r = await api(`/requisicoes/${q.id}/nota`, { method: 'POST', body: { retirado_por_id: ret, nota_numero: $('#nNum').value, nota_data: $('#nData').value, nota_valor: valor, arquivo: arq.dataUrl, arquivo_nome: arq.nome, itens } });

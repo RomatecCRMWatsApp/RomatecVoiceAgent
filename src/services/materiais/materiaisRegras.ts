@@ -95,7 +95,7 @@ export const nomeProprio = (s: string) => s.trim().toLowerCase().replace(/(^|\s)
 export const resumoRetirantes = (nomes: string[]) => nomes.map((x) => nomeProprio(x).split(/\s+/).slice(0, 2).join(' ')).join(', ').slice(0, 600);
 
 /** Itens fornecidos pela loja: casa com os solicitados pelo id; calcula total da linha. */
-export function itensFornecidos(solicitados: Array<{ id: number; descricao: string }>, enviados: unknown): Array<{ id: number; qtd_fornecida: number; valor_unitario: number | null; valor_total: number | null }> {
+export function itensFornecidos(solicitados: Array<{ id: number; descricao: string }>, enviados: unknown): Array<{ id: number; qtd_fornecida: number; valor_unitario: number | null; valor_total: number | null; descricao_nota: string | null }> {
   const lista = Array.isArray(enviados) ? enviados : [];
   const porId = new Map(lista.map((x) => { const o = (x ?? {}) as Record<string, unknown>; return [Number(o.id), o]; }));
   return solicitados.map((s) => {
@@ -105,7 +105,9 @@ export function itensFornecidos(solicitados: Array<{ id: number; descricao: stri
     const vtInf = lerNumero(o.valor_total);
     const qtd = q == null ? 0 : Math.max(0, q);
     const vt = vtInf != null ? vtInf : vu != null ? Math.round(vu * qtd * 100) / 100 : null;
-    return { id: s.id, qtd_fornecida: qtd, valor_unitario: vu, valor_total: vt };
+    // v3.226.0: descrição exatamente como está na nota da loja (vazia = mesma do pedido)
+    const dn = String(o.descricao_nota ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    return { id: s.id, qtd_fornecida: qtd, valor_unitario: vu, valor_total: vt, descricao_nota: dn && dn.toUpperCase() !== s.descricao.trim().toUpperCase() ? dn : null };
   });
 }
 
@@ -180,4 +182,25 @@ export function quantitativo(linhas: LinhaQuantitativo[]) {
   const porLoja = Array.from(lojas.values()).map((x) => ({ loja: x.loja, valor: r2(x.valor), itens: x.itens, notas: x.notas.size })).sort((a, b) => b.valor - a.valor);
   const porPessoa = Array.from(pessoas.values()).map((x) => ({ nome: x.nome, retiradas: x.retiradas.size, valor: r2(x.valor) })).sort((a, b) => b.valor - a.valor);
   return { materiais, por_loja: porLoja, por_pessoa: porPessoa, total_itens: r2(materiais.reduce((s, m) => s + m.valor, 0)) };
+}
+
+/** v3.226.0: material compartilhado entre obras. Devolve [] se for de uma obra só; senão a divisão em % (soma 100).
+ *  Sem percentuais → divide por igual (a diferença do arredondamento fica na obra principal). */
+export function normalizarRateio(principal: number, extras: unknown, percentuais?: unknown): Array<{ obra_id: number; percentual: number }> {
+  const outras = Array.from(new Set((Array.isArray(extras) ? extras : []).map(Number).filter((x) => Number.isInteger(x) && x > 0 && x !== principal)));
+  if (!outras.length) return [];
+  const obras = [principal, ...outras];
+  if (obras.length > 10) throw new RegraErro('RATEIO', 'Divida entre no máximo 10 obras.', 400);
+  const pin = (percentuais && typeof percentuais === 'object' ? percentuais : {}) as Record<string, unknown>;
+  const informados = obras.map((o) => lerNumero(pin[String(o)]));
+  if (informados.every((x) => x != null)) {
+    const v = informados as number[];
+    if (v.some((x) => !(x > 0))) throw new RegraErro('RATEIO', 'Cada obra precisa de um percentual maior que zero.', 400);
+    const soma = Math.round(v.reduce((a, b) => a + b, 0) * 100) / 100;
+    if (Math.abs(soma - 100) > 0.01) throw new RegraErro('RATEIO', `Os percentuais somam ${soma}% — precisam somar 100%.`, 400);
+    return obras.map((o, i) => ({ obra_id: o, percentual: Math.round(v[i] * 100) / 100 }));
+  }
+  const base = Math.floor((100 / obras.length) * 100) / 100;
+  const resto = Math.round((100 - base * obras.length) * 100) / 100;
+  return obras.map((o, i) => ({ obra_id: o, percentual: i === 0 ? Math.round((base + resto) * 100) / 100 : base }));
 }

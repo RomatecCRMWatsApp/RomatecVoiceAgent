@@ -301,6 +301,23 @@ export async function runMateriaisObraMigrations(): Promise<void> {
       CONSTRAINT fk_req_item_req FOREIGN KEY (requisicao_id) REFERENCES obra_requisicoes(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `, 'tabela obra_requisicao_itens');
+  // v3.226.0: descrição EXATA do item como saiu na nota da loja (o quantitativo usa ela).
+  await exec('ALTER TABLE obra_requisicao_itens ADD COLUMN descricao_nota VARCHAR(300) NULL', 'obra_requisicao_itens.descricao_nota');
+  // v3.226.0: material compartilhado entre obras (ex.: cimento/areia para 2 casas em paralelo) — percentual por obra.
+  await exec(`
+    CREATE TABLE IF NOT EXISTS obra_requisicao_rateio (
+      requisicao_id INT NOT NULL,
+      obra_id INT NOT NULL,
+      percentual DECIMAL(6,2) NOT NULL,
+      PRIMARY KEY (requisicao_id, obra_id),
+      KEY idx_rateio_obra (obra_id),
+      CONSTRAINT fk_rateio_req FOREIGN KEY (requisicao_id) REFERENCES obra_requisicoes(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `, 'tabela obra_requisicao_rateio');
+  // v3.226.0: autorização confirmada por código no WhatsApp + selo criptográfico (HMAC) para auditoria.
+  await exec('ALTER TABLE obra_requisicoes ADD COLUMN aprovado_confirmacao VARCHAR(160) NULL', 'obra_requisicoes.aprovado_confirmacao');
+  await exec('ALTER TABLE obra_requisicoes ADD COLUMN assinatura_sha256 CHAR(64) NULL', 'obra_requisicoes.assinatura_sha256');
+  await exec('ALTER TABLE obra_requisicoes ADD COLUMN selo_autorizacao CHAR(64) NULL', 'obra_requisicoes.selo_autorizacao');
 
   // Histórico imutável (quem fez o quê, quando, de onde) — trilha de auditoria; tipo MENSAGEM = conversa gestor/empreendedor/loja
   await exec(`
