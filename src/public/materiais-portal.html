@@ -83,6 +83,7 @@
   header.topo .t{flex:1;min-width:0}
   header.topo b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header.topo small{color:var(--gold-soft);font-size:12px}
+  .admin-link{display:block;max-width:440px;margin:14px auto 0;text-align:center;color:#e8cf8a;font-size:14px;font-weight:700;text-decoration:none;padding:12px;border:1px dashed rgba(216,180,92,.5);border-radius:12px}
   .app-dicas{display:grid;gap:8px}
   .app-dicas .btn{margin:0}
   .dica{background:#f6f4ec;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
@@ -181,6 +182,8 @@
     </div>
     <div id="msgLogin" class="msg" role="alert" aria-live="polite" hidden></div>
   </div>
+  <!-- v3.225.1: acesso do administrador (Romatec) — vai para o login da gestão e abre o painel de autorizações -->
+  <a class="admin-link" href="/login?next=%2Fmateriais-obra.html">🔐 Sou da Romatec — entrar como administrador</a>
 
   <div class="parceiros" id="parceiros" hidden>
     <div class="t">Parceiros</div>
