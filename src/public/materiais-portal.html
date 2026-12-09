@@ -25,7 +25,34 @@
   .msg.ok{background:#e7f6ef;color:var(--ok)}
 
   /* login */
-  #login{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px 18px;background:radial-gradient(120% 55% at 50% 0%,#1d5a39 0%,var(--green) 60%);color:#fff}
+  #login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:28px 16px 18px;background:#020806;color:#fff;position:relative;overflow-x:clip}
+  /* v3.220.0: padrão Aurora — céu animado atrás do login, cartão de vidro */
+  #login .aurora-fundo{position:fixed;inset:0;width:100%;height:100%;z-index:0;filter:blur(2px) saturate(1.15)}
+  #login > *:not(.aurora-fundo):not(.clarao){position:relative;z-index:2}
+  #login .clarao{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 40%,rgba(255,245,210,.55),rgba(120,255,200,.18) 45%,transparent 75%);transition:opacity .7s ease}
+  #login.sucesso .clarao{opacity:1}
+  #login.sucesso .cartao,#login.sucesso .marca,#login.sucesso .parceiros{display:none}
+  #login .bem-vindo{display:none;margin:auto 0;text-align:center;animation:surge .7s ease-out both}
+  #login.sucesso .bem-vindo{display:block}
+  #login .bem-vindo strong{display:block;font-family:Georgia,'Times New Roman',serif;font-weight:600;font-size:clamp(30px,8vw,40px);line-height:1.15;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.45)}
+  #login .bem-vindo span{display:block;margin-top:8px;font-size:14px;color:rgba(255,255,255,.8)}
+  #login .cartao{background:rgba(8,26,17,.46);border:1px solid rgba(216,180,92,.30);color:#edf6ef;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);border-radius:20px;animation:surge .5s ease-out both}
+  #login .cartao.tremendo{border-color:rgba(235,90,70,.6);animation:balanca .45s ease-in-out}
+  #login .cartao h2{color:#e8cf8a;font-family:Georgia,'Times New Roman',serif;font-weight:600}
+  #login .cartao .muted{color:rgba(237,246,239,.72)}
+  #login .cartao label{color:#c9a84c;font-size:13px;text-transform:none;letter-spacing:0}
+  #login .cartao input{background:rgba(0,0,0,.35);border:1px solid rgba(216,180,92,.35);color:#fff;min-height:46px}
+  #login .cartao input::placeholder{color:rgba(255,255,255,.4)}
+  #login .cartao input:focus{outline:none;border-color:#c9a84c;box-shadow:0 0 0 2px rgba(201,168,76,.45)}
+  #login .cartao .btn-primary{background:#c9a84c;color:#0c3320;min-height:48px}
+  #login .cartao .btn-ghost{background:transparent;color:#e8cf8a;border:1px solid rgba(216,180,92,.5)}
+  #login .cartao .link{color:#e8cf8a}
+  #login .cartao .msg{background:rgba(235,72,60,.12);border:1px solid rgba(235,90,70,.4);color:#ffb4a8}
+  #login .cartao .msg.ok{background:rgba(46,224,160,.12);border-color:rgba(46,224,160,.4);color:#a8f0d0}
+  #login .marca .k{color:#e8cf8a}
+  @keyframes balanca{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+  @keyframes surge{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){#login .cartao,#login .cartao.tremendo,#login .bem-vindo{animation:none!important}#login .clarao{transition:none}}
   .marca{text-align:center;margin-top:8px}
   .marca .logo{width:230px;height:100px;border-radius:20px;background:#fff;display:grid;place-items:center;margin:0 auto 10px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
   .marca .logo img{width:210px;height:86px;object-fit:contain}
@@ -111,6 +138,9 @@
 
 <!-- ══════════ LOGIN ══════════ -->
 <section id="login" hidden>
+  <canvas id="aurora" class="aurora-fundo" aria-hidden="true"></canvas>
+  <div class="clarao" aria-hidden="true"></div>
+  <div class="bem-vindo" role="status" aria-live="polite"><strong id="bemVindoTxt">Bem-vindo</strong><span>Abrindo…</span></div>
   <div class="marca">
     <div class="logo"><img src="/romatec-logo-removebg-preview.png" alt="Romatec"></div>
     <div class="k">Romatec Consultoria Total</div>
@@ -137,7 +167,7 @@
       <h2>Entrar como</h2>
       <div id="listaPerfis" class="acoes"></div>
     </div>
-    <div id="msgLogin" class="msg" hidden></div>
+    <div id="msgLogin" class="msg" role="alert" aria-live="polite" hidden></div>
   </div>
 
   <div class="parceiros" id="parceiros" hidden>
@@ -159,6 +189,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
+<script src="/js/aurora.js"></script>
 <script>
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
@@ -192,7 +223,14 @@ async function abrirArquivo(caminho, nome) {
 
 // ── LOGIN ────────────────────────────────────────────────────────────────────
 const mascaraCpf = (s) => { const d = String(s).replace(/\D/g, '').slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); };
-function msgLogin(t, ok) { const m = $('#msgLogin'); m.textContent = t || ''; m.className = 'msg' + (ok ? ' ok' : ''); m.hidden = !t; }
+// v3.220.0: aurora fica vermelha e o cartão balança a cada erro; volta ao normal ao limpar
+let ceu = { estado() {} };
+function msgLogin(t, ok) {
+  const m = $('#msgLogin'); m.textContent = t || ''; m.className = 'msg' + (ok ? ' ok' : ''); m.hidden = !t;
+  const c = $('#login .cartao');
+  if (t && !ok) { ceu.estado('erro'); c.classList.remove('tremendo'); void c.offsetWidth; c.classList.add('tremendo'); }
+  else { ceu.estado('normal'); c.classList.remove('tremendo'); }
+}
 async function carregarParceiros() {
   try {
     const { parceiros } = await api('/parceiros');
@@ -202,7 +240,9 @@ async function carregarParceiros() {
   } catch { /* sem parceiros */ }
 }
 function mostrarLogin() {
-  $('#app').hidden = true; $('#login').hidden = false;
+  $('#app').hidden = true; $('#login').hidden = false; $('#login').classList.remove('sucesso');
+  if (!mostrarLogin.ceu && window.Aurora) { mostrarLogin.ceu = window.Aurora.iniciar($('#aurora')); ceu = mostrarLogin.ceu; }
+  ceu.estado('normal');
   $('#fCpf').hidden = false; $('#fCodigo').hidden = true; $('#perfis').hidden = true; msgLogin('');
   carregarParceiros();
 }
@@ -227,13 +267,20 @@ $('#fCodigo').addEventListener('submit', async (e) => {
   $('#bEntrar').disabled = true;
   try {
     const { perfis } = await api('/entrar', { method: 'POST', body: { cpf: S.cpf, codigo } });
-    if (perfis.length === 1) { entrarComo(perfis[0].token); return; }
+    if (perfis.length === 1) { entrarComo(perfis[0].token, perfis[0].nome); return; }
     $('#fCodigo').hidden = true; $('#perfis').hidden = false;
     $('#listaPerfis').innerHTML = perfis.map((p, i) => `<button class="btn ${i ? 'btn-ghost' : 'btn-primary'}" data-i="${i}">${p.tipo === 'empreendedor' ? '🏗️ Empreendedor (dono da obra)' : '🏪 Vendedor — ' + esc(p.loja || 'loja')}</button>`).join('');
-    $('#listaPerfis').querySelectorAll('button').forEach((b) => { b.onclick = () => entrarComo(perfis[Number(b.dataset.i)].token); });
+    $('#listaPerfis').querySelectorAll('button').forEach((b) => { b.onclick = () => { const p = perfis[Number(b.dataset.i)]; entrarComo(p.token, p.nome); }; });
   } catch (e2) { msgLogin(e2.message); } finally { $('#bEntrar').disabled = false; }
 });
-function entrarComo(t) { S.token = t; ls.set('mat_token', t); iniciar(); }
+// Login que acabou de acontecer: aurora sobe e clareia, "Bem-vindo, Nome" e abre em 1,5 s.
+function entrarComo(t, nome) {
+  S.token = t; ls.set('mat_token', t);
+  const primeiro = String(nome || '').trim().split(/\s+/)[0];
+  $('#bemVindoTxt').textContent = primeiro ? 'Bem-vindo, ' + primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase() : 'Bem-vindo';
+  ceu.estado('sucesso'); $('#login').classList.add('sucesso');
+  setTimeout(iniciar, 1500);
+}
 function sair() { S.token = null; S.eu = null; ls.set('mat_token', null); mostrarLogin(); }
 $('#bSair').onclick = sair;
 
@@ -242,6 +289,7 @@ async function iniciar() {
   if (!S.token) { mostrarLogin(); return; }
   try { S.eu = await api('/eu'); } catch { mostrarLogin(); return; }
   $('#login').hidden = true; $('#app').hidden = false;
+  if (mostrarLogin.ceu) { mostrarLogin.ceu.parar(); mostrarLogin.ceu = null; ceu = { estado() {} }; }
   $('#hNome').textContent = S.eu.nome;
   $('#hPapel').textContent = S.eu.tipo === 'empreendedor' ? `Empreendedor · ${S.eu.obras.map((o) => o.nome).join(', ') || 'sem obra vinculada'}` : `Vendedor · ${S.eu.loja || ''}`;
   rota();

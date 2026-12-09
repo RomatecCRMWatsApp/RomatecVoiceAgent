@@ -3,200 +3,156 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#00ff88">
+<meta name="theme-color" content="#020806">
 <title>Entrar · ZAYRA · Romatec</title>
 <link rel="icon" type="image/png" href="/logo_R-removebg-preview.png">
 <style>
   :root {
-    --bg: #0a0e0a;
-    --bg-elev: #0f1410;
-    --surface: #131a14;
-    --border: rgba(0, 255, 136, 0.12);
-    --border-strong: rgba(0, 255, 136, 0.3);
-    --text: #e0f2e6;
-    --text-muted: #7a9988;
+    --bg: #020806;
+    --text: #edf6ef;
+    --text-muted: rgba(237, 246, 239, 0.68);
     --neon: #00ff88;
     --gold: #c9a84c;
-    --danger: #ff5555;
-    --radius: 8px;
+    --gold-light: #e8cf8a;
+    --danger: #ffb4a8;
+    --vidro: rgba(8, 26, 17, 0.46);
+    --borda: rgba(216, 180, 92, 0.30);
+    --radius: 10px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow-x: clip; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: max(env(safe-area-inset-top), 20px) max(env(safe-area-inset-right), 20px)
-             max(env(safe-area-inset-bottom), 20px) max(env(safe-area-inset-left), 20px);
-    background-image:
-      radial-gradient(circle at 20% 20%, rgba(0, 255, 136, 0.06), transparent 50%),
-      radial-gradient(circle at 80% 80%, rgba(201, 168, 76, 0.06), transparent 50%);
+    padding: max(env(safe-area-inset-top), 20px) max(env(safe-area-inset-right), 16px)
+             max(env(safe-area-inset-bottom), 20px) max(env(safe-area-inset-left), 16px);
   }
+  /* aurora: canvas fixo atrás de tudo */
+  .aurora-fundo {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 0; filter: blur(2px) saturate(1.15);
+  }
+  .clarao {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(255,245,210,.55), rgba(120,255,200,.18) 45%, transparent 75%);
+    transition: opacity .7s ease;
+  }
+  body.sucesso .clarao { opacity: 1; }
   .login-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 32px 24px;
+    position: relative; z-index: 2;
+    background: var(--vidro);
+    border: 1px solid var(--borda);
+    border-radius: 20px;
+    padding: 28px 24px;
     width: 100%;
-    max-width: 380px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    max-width: 400px;
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    animation: surge .5s ease-out both;
   }
-  .logo-wrap {
-    text-align: center;
-    margin-bottom: 24px;
+  .login-card.tremendo { border-color: rgba(235, 90, 70, 0.6); animation: balanca .45s ease-in-out; }
+  body.sucesso .login-card { display: none; }
+  @keyframes balanca { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-10px) } 40% { transform: translateX(9px) } 60% { transform: translateX(-6px) } 80% { transform: translateX(4px) } }
+  @keyframes surge { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
+  .bem-vindo {
+    position: relative; z-index: 2; display: none; text-align: center;
+    animation: surge .7s ease-out both;
   }
+  body.sucesso .bem-vindo { display: block; }
+  .bem-vindo strong {
+    display: block; font-family: Georgia, 'Times New Roman', serif; font-weight: 600;
+    font-size: clamp(30px, 8vw, 40px); line-height: 1.15; color: #fff;
+    text-shadow: 0 2px 24px rgba(0,0,0,.45);
+  }
+  .bem-vindo span { display: block; margin-top: 8px; font-size: 14px; color: rgba(255,255,255,.8); }
+  .logo-wrap { text-align: center; margin-bottom: 20px; }
   .logo-wrap img {
-    width: 64px;
-    height: 64px;
-    object-fit: contain;
-    filter: drop-shadow(0 0 12px rgba(0, 255, 136, 0.3));
+    width: 64px; height: 64px; object-fit: contain;
+    filter: drop-shadow(0 0 12px rgba(201, 168, 76, 0.35));
   }
   .logo-wrap h1 {
-    font-size: 22px;
-    color: var(--neon);
-    letter-spacing: 1.5px;
-    font-weight: 600;
-    margin-top: 10px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 24px; color: var(--gold-light); font-weight: 600; margin-top: 8px;
   }
-  .logo-wrap p {
-    font-size: 11px;
-    color: var(--text-muted);
-    margin-top: 4px;
-    letter-spacing: 0.5px;
-  }
-  .field {
-    margin-bottom: 16px;
-  }
+  .logo-wrap p { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .field { margin-bottom: 16px; }
   .field label {
-    display: block;
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-bottom: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
+    display: block; font-size: 13px; font-weight: 600; color: var(--gold); margin-bottom: 6px;
   }
   .field input {
-    width: 100%;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
+    width: 100%; padding: 12px 14px;
+    border: 1px solid rgba(216, 180, 92, 0.35);
     border-radius: var(--radius);
-    background: var(--bg-elev);
-    color: var(--text);
-    font-size: 15px;
-    font-family: inherit;
-    min-height: 44px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff; font-size: 16px; font-family: inherit; min-height: 46px;
   }
-  .field input:focus {
-    outline: none;
-    border-color: var(--neon);
-    box-shadow: 0 0 0 2px rgba(0, 255, 136, 0.15);
-  }
-  .field input:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+  .field input::placeholder { color: rgba(255,255,255,.4); }
+  .field input:focus { outline: none; border-color: var(--gold); }
+  .field input:focus-visible { box-shadow: 0 0 0 2px rgba(201, 168, 76, 0.45); }
+  .field input:disabled { opacity: 0.5; cursor: not-allowed; }
   .btn-entrar {
-    width: 100%;
-    padding: 14px;
-    background: linear-gradient(135deg, var(--neon), #00cc6e);
-    color: #06120a;
-    border: none;
-    border-radius: var(--radius);
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    margin-top: 8px;
-    transition: all 0.15s;
-    min-height: 48px;
+    width: 100%; padding: 14px;
+    background: var(--gold); color: #0c3320;
+    border: none; border-radius: var(--radius);
+    font-size: 16px; font-weight: 700; cursor: pointer;
+    margin-top: 6px; min-height: 48px;
+    transition: filter .15s ease, transform .15s ease;
   }
-  .btn-entrar:hover:not(:disabled) {
-    filter: brightness(1.1);
-    transform: translateY(-1px);
-  }
-  .btn-entrar:active:not(:disabled) {
-    transform: translateY(0);
-  }
-  .btn-entrar:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  .btn-entrar:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-entrar:active:not(:disabled) { transform: translateY(1px); }
+  .btn-entrar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .btn-entrar:disabled { opacity: 0.6; cursor: not-allowed; }
   .esqueci {
-    display: block;
-    text-align: center;
-    margin-top: 16px;
-    font-size: 13px;
-    color: var(--text-muted);
-    text-decoration: none;
+    display: block; text-align: center; margin-top: 16px;
+    font-size: 14px; color: var(--text-muted); text-decoration: underline;
   }
-  .esqueci:hover { color: var(--gold); }
+  .esqueci:hover, .esqueci:focus-visible { color: var(--gold-light); }
+  .esqueci:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
   .erro {
-    background: rgba(255, 85, 85, 0.1);
-    border: 1px solid rgba(255, 85, 85, 0.3);
-    color: var(--danger);
-    padding: 10px 14px;
-    border-radius: var(--radius);
-    font-size: 13px;
-    margin-bottom: 14px;
-    display: none;
+    background: rgba(235, 72, 60, 0.12); border: 1px solid rgba(235, 90, 70, 0.4);
+    color: var(--danger); padding: 10px 14px; border-radius: var(--radius);
+    font-size: 14px; margin-bottom: 14px; display: none;
   }
   .erro.show { display: block; }
   .footer {
-    text-align: center;
-    margin-top: 24px;
-    font-size: 11px;
-    color: var(--text-muted);
-    opacity: 0.6;
+    position: relative; z-index: 2; text-align: center; margin-top: 20px;
+    font-size: 12px; color: rgba(255,255,255,.55);
   }
-  /* v3.24.18: relogio + data + globo girando (mesma vibe da tela ZAYRA chat) */
+  /* relógio + data (identidade da ZAYRA) */
   .clock-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    margin-bottom: 18px;
-    padding: 14px 16px;
-    background: rgba(0, 255, 136, 0.04);
-    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    margin-bottom: 18px; padding: 12px 16px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(216, 180, 92, 0.2);
     border-radius: var(--radius);
   }
-  .globo {
-    font-size: 38px;
-    display: inline-block;
-    animation: spin-globo 8s linear infinite;
-    filter: drop-shadow(0 0 8px rgba(0, 255, 136, 0.25));
-    transform-origin: 50% 50%;
-  }
-  @keyframes spin-globo {
-    from { transform: rotateY(0deg); }
-    to   { transform: rotateY(360deg); }
-  }
-  .clock-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-align: left;
-  }
+  .globo { font-size: 34px; display: inline-block; animation: spin-globo 8s linear infinite; }
+  @keyframes spin-globo { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+  .clock-info { display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 0; }
   #relogio {
     font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
-    font-size: 24px;
-    color: var(--neon);
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    line-height: 1;
-    text-shadow: 0 0 10px rgba(0, 255, 136, 0.35);
+    font-size: 24px; color: var(--neon); font-weight: 700; line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
-  #data {
-    font-size: 11px;
-    color: var(--text-muted);
-    letter-spacing: 0.4px;
-    text-transform: capitalize;
+  #data { font-size: 12px; color: var(--text-muted); text-transform: capitalize; }
+  @media (prefers-reduced-motion: reduce) {
+    .login-card, .login-card.tremendo, .bem-vindo, .globo { animation: none !important; }
+    .clarao { transition: none; }
   }
 </style>
 </head>
 <body>
+  <canvas id="aurora" class="aurora-fundo" aria-hidden="true"></canvas>
+  <div class="clarao" aria-hidden="true"></div>
+  <div class="bem-vindo" role="status" aria-live="polite"><strong id="bemVindoTxt">Bem-vindo</strong><span>Abrindo…</span></div>
   <form class="login-card" id="loginForm" autocomplete="on" novalidate>
     <div class="logo-wrap">
       <img src="/logo_R-removebg-preview.png" alt="Romatec">
@@ -216,7 +172,7 @@
     <div class="erro" id="erroBox" role="alert" aria-live="polite"></div>
 
     <div class="field">
-      <label for="login">Login</label>
+      <label for="login">E-mail, celular ou CPF</label>
       <input
         type="text"
         id="login"
@@ -247,10 +203,13 @@
 
     <a href="#" class="esqueci" id="linkEsqueci">Esqueci minha senha</a>
 
-    <p class="footer">v3.24.0 · Auth ICP-Brasil-grade · bcrypt + JWT httpOnly</p>
   </form>
+  <p class="footer">Romatec Consultoria Total · acesso seguro</p>
 
+<script src="/js/aurora.js"></script>
 <script>
+// v3.220.0: padrão Aurora — aurora reage ao erro (vermelha + balanço) e ao sucesso ("Bem-vindo")
+const ceu = window.Aurora ? Aurora.iniciar(document.getElementById('aurora')) : { estado: function () {} };
 const form = document.getElementById('loginForm');
 const inputLogin = document.getElementById('login');
 const inputSenha = document.getElementById('senha');
@@ -261,10 +220,23 @@ const linkEsqueci = document.getElementById('linkEsqueci');
 function mostrarErro(msg) {
   erroBox.textContent = msg;
   erroBox.classList.add('show');
+  // aurora vermelha + cartão balança (reinicia a animação a cada erro)
+  ceu.estado('erro');
+  form.classList.remove('tremendo'); void form.offsetWidth; form.classList.add('tremendo');
 }
 function limparErro() {
   erroBox.textContent = '';
   erroBox.classList.remove('show');
+  form.classList.remove('tremendo');
+  ceu.estado('normal');
+}
+// Acesso liberado: a aurora sobe e clareia, aparece "Bem-vindo" e só então abre o sistema
+function entrarCom(nome, destino) {
+  const primeiro = String(nome || '').trim().split(/\s+/)[0];
+  document.getElementById('bemVindoTxt').textContent = primeiro ? 'Bem-vindo, ' + primeiro : 'Bem-vindo';
+  ceu.estado('sucesso');
+  document.body.classList.add('sucesso');
+  setTimeout(function () { window.location.href = destino; }, 1500);
 }
 function setLoading(loading) {
   btnEntrar.disabled = loading;
@@ -304,13 +276,14 @@ form.addEventListener('submit', async (e) => {
     // open-redirect). Colaborador sempre vai pra /minha-quinzena.
     let next = new URLSearchParams(location.search).get('next') || '';
     if (next && !(next.charAt(0) === '/' && next.charAt(1) !== '/')) next = '';
+    const nome = data.user && data.user.name;
     if (data.destino) {
       // v3.169.0: equipe do PA só usa a Gestão de PA
-      window.location.href = data.destino;
+      entrarCom(nome, data.destino);
     } else if (role === 'colaborador') {
-      window.location.href = '/minha-quinzena';
+      entrarCom(nome, '/minha-quinzena');
     } else {
-      window.location.href = next || '/obras';
+      entrarCom(nome, next || '/obras');
     }
   } catch (err) {
     mostrarErro('Erro de conexão. Verifique sua internet.');
