@@ -90,7 +90,8 @@ router.get('/manifest.webmanifest', (_req, res) => {
   res.send(JSON.stringify({
     name: 'Materiais da Obra — Romatec', short_name: 'Materiais Obra', description: 'Requisições de material: aprovação do empreendedor e liberação da loja.',
     id: '/materiais', start_url: '/materiais', scope: '/materiais', display: 'standalone', orientation: 'portrait', background_color: '#0C3320', theme_color: '#0C3320', lang: 'pt-BR',
-    icons: [192, 512].flatMap((s) => [{ src: '/materiais/icone-' + s + '.png', sizes: `${s}x${s}`, type: 'image/png', purpose: 'any' }, { src: '/materiais/icone-' + s + '.png', sizes: `${s}x${s}`, type: 'image/png', purpose: 'maskable' }]),
+    // v3.226.2: ícone novo (bússola Romatec + caixa); maskable com a arte na zona segura
+    icons: [192, 512].flatMap((s) => [{ src: `/materiais/icone-${s}.png?v=2`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any' }, { src: `/materiais/icone-${s}-mask.png?v=2`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'maskable' }]),
   }));
 });
 router.get('/sw.js', (_req, res) => {
