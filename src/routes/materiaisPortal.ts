@@ -179,6 +179,7 @@ async function requisicaoVisivel(p: repo.Participante, reqId: number, opts: { ev
   const q = await repo.obterRequisicao({ id: reqId }, opts);
   if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
   if (p.tipo === 'empreendedor') {
+    if (q.finalidade === 'empresa') throw new RegraErro('SEM_ACESSO', 'Requisição interna da Romatec.', 403); // v3.227.0
     const minhas = await repo.obrasDoParticipante(p.id);
     if (!(await repo.obrasDaRequisicao(Number(q.id), Number(q.obra_id))).some((o) => minhas.includes(o))) throw new RegraErro('SEM_ACESSO', 'Requisição de outra obra.', 403);
   } else if (Number(q.loja_id) !== Number(p.loja_id) || !STATUS_LOJA.includes(String(q.status)) && !(q.status === 'cancelada' && q.aprovado_em)) {
@@ -329,7 +330,7 @@ router.post('/api/senha', h(async (req) => {
 router.get('/api/requisicoes', h(async (req) => {
   const p = await participante(req);
   const lista = p.tipo === 'empreendedor'
-    ? await repo.listarRequisicoes({ obras: await repo.obrasDoParticipante(p.id) })
+    ? await repo.listarRequisicoes({ obras: await repo.obrasDoParticipante(p.id), finalidade: 'obra' })
     : (await repo.listarRequisicoes({ loja_id: Number(p.loja_id) })).filter((q) => STATUS_LOJA.includes(String(q.status)) || (q.status === 'cancelada' && q.aprovado_em));
   return { requisicoes: lista.map((q) => paraPortal(q)) };
 }));

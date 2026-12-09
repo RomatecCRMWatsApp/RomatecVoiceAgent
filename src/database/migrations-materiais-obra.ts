@@ -318,6 +318,8 @@ export async function runMateriaisObraMigrations(): Promise<void> {
   await exec('ALTER TABLE obra_requisicoes ADD COLUMN aprovado_confirmacao VARCHAR(160) NULL', 'obra_requisicoes.aprovado_confirmacao');
   await exec('ALTER TABLE obra_requisicoes ADD COLUMN assinatura_sha256 CHAR(64) NULL', 'obra_requisicoes.assinatura_sha256');
   await exec('ALTER TABLE obra_requisicoes ADD COLUMN selo_autorizacao CHAR(64) NULL', 'obra_requisicoes.selo_autorizacao');
+  // v3.227.0: requisição para uso da empresa (ferramenta/material da equipe Romatec) — vai direto à loja, fora do controle da obra.
+  await exec("ALTER TABLE obra_requisicoes ADD COLUMN finalidade VARCHAR(10) NOT NULL DEFAULT 'obra'", 'obra_requisicoes.finalidade');
 
   // Histórico imutável (quem fez o quê, quando, de onde) — trilha de auditoria; tipo MENSAGEM = conversa gestor/empreendedor/loja
   await exec(`

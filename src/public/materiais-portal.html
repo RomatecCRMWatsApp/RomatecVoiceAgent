@@ -514,7 +514,7 @@ async function listar() {
 function cardReq(q) {
   return `<div class="card req s-${esc(q.status)}" data-req="${q.id}">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="n">${esc(q.numero)}</span><span class="pill">${esc(q.status_txt)}</span></div>
-    <div class="m">🏗️ ${q.rateio_txt ? '🔀 ' + esc(q.rateio_txt) : esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)}</div>
+    <div class="m">${q.finalidade === 'empresa' ? '🏢 <b>Pedido da Romatec · uso da empresa</b> · ' : ''}🏗️ ${q.rateio_txt ? '🔀 ' + esc(q.rateio_txt) : esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)}</div>
     <div class="m">👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota ' + brl(q.nota_valor) : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
     <div class="m">${dh(q.criado_em)}</div></div>`;
 }
@@ -535,7 +535,7 @@ async function abrirReq(idr) {
     <div class="card req s-${esc(q.status)}" style="cursor:default">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="n" style="font-size:18px">${esc(q.numero)}</span><span class="pill">${esc(q.status_txt)}</span></div>
       <div class="m">🏗️ <b>${esc(q.obra_nome)}</b>${q.obra_endereco ? ' · ' + esc(q.obra_endereco) : ''}</div>
-      ${q.rateio_txt ? `<div class="m">🔀 <b>Material compartilhado:</b> ${esc(q.rateio_txt)}</div>` : ''}
+      ${q.finalidade === 'empresa' ? '<div class="m">🏢 <b>Pedido da Romatec — uso da empresa.</b> Autorizado pela própria Romatec; cobrança direto com a Romatec.</div>' : ''}${q.rateio_txt ? `<div class="m">🔀 <b>Material compartilhado:</b> ${esc(q.rateio_txt)}</div>` : ''}
       <div class="m">🏪 ${esc(q.loja_nome)} · limite: <b>${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}</b></div>
       ${q.observacao ? `<div class="m">📌 ${esc(q.observacao)}</div>` : ''}
       ${q.recusa_motivo ? `<div class="alerta">Recusa: ${esc(q.recusa_motivo)}</div>` : ''}

@@ -49,6 +49,7 @@ export interface DadosAutorizacao {
   // v3.226.0: requerimento formal — rateio, confirmação por código, selo, trilha e logos
   rateio_txt?: string | null; aprovado_confirmacao?: string | null; selo_autorizacao?: string | null; assinatura_sha256?: string | null; aprovado_agente?: string | null;
   eventos?: Array<{ tipo: string; ator_nome: string | null; detalhe: string | null; criado_em: unknown }>;
+  finalidade?: string | null; // v3.227.0: 'empresa' = uso da equipe Romatec
 }
 export interface ExtrasPdf { logoRomatec?: string | null; parceiros?: Array<{ nome: string; logo: string }>; qr?: string | null }
 
@@ -90,6 +91,7 @@ export function htmlAutorizacao(r: DadosAutorizacao, x: ExtrasPdf = {}): string 
   const limite = r.valor_limite != null ? `até o valor de <b>R$ ${fmtBRL(r.valor_limite)}</b>` : 'sem limite de valor definido';
   const autorizante = r.aprovado_por_nome ? `<b>${esc(r.aprovado_por_nome)}</b>, CPF ${cpfMask(r.aprovado_por_cpf)}` : 'o(a) EMPREENDEDOR(A) responsável pela obra';
   const eventos = (r.eventos ?? []).filter((e) => e.tipo !== 'MENSAGEM');
+  const empresa = r.finalidade === 'empresa';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${CSS}${CSS_REQ}</style></head><body><div class="corpo">
   <div class="cab">${x.logoRomatec ? `<img class="lg" src="${x.logoRomatec}" alt="Romatec">` : ''}
     <div class="t"><div class="k">Romatec Consultoria Total · Gestão de Obra</div><h1>Requerimento e Autorização de Retirada de Material de Construção</h1></div>
@@ -104,7 +106,7 @@ export function htmlAutorizacao(r: DadosAutorizacao, x: ExtrasPdf = {}): string 
   </div>
 
   <div class="sec">II — Objeto</div>
-  <p class="txt">Pelo presente instrumento, a <b>ROMATEC CONSULTORIA TOTAL</b>, na qualidade de gestora da execução da(s) obra(s) acima identificada(s), <b>REQUER</b> o fornecimento dos materiais relacionados no item IV, e ${autorizante}, na qualidade de <b>EMPREENDEDOR(A) / PROPRIETÁRIO(A)</b>, <b>AUTORIZA</b> o fornecedor <b>${esc(r.loja_nome)}</b> a entregá-los, ${limite}, <b>exclusivamente</b> às pessoas relacionadas no item III, para emprego na(s) obra(s) indicada(s).</p>
+  ${empresa ? `<p class="txt">Pelo presente instrumento, a <b>ROMATEC CONSULTORIA TOTAL</b> <b>REQUER e AUTORIZA</b> o fornecedor <b>${esc(r.loja_nome)}</b> a vender-lhe os materiais e/ou ferramentas relacionados no item IV, ${limite}, entregando-os <b>exclusivamente</b> às pessoas relacionadas no item III. Trata-se de aquisição <b>para uso da própria empresa e de sua equipe</b>${r.obra_nome ? ` (referência de local: ${esc(r.obra_nome)})` : ''}, <b>sem ônus para o(a) proprietário(a) da obra</b> e fora do controle de materiais da obra; a cobrança é feita diretamente à Romatec.</p>` : `<p class="txt">Pelo presente instrumento, a <b>ROMATEC CONSULTORIA TOTAL</b>, na qualidade de gestora da execução da(s) obra(s) acima identificada(s), <b>REQUER</b> o fornecimento dos materiais relacionados no item IV, e ${autorizante}, na qualidade de <b>EMPREENDEDOR(A) / PROPRIETÁRIO(A)</b>, <b>AUTORIZA</b> o fornecedor <b>${esc(r.loja_nome)}</b> a entregá-los, ${limite}, <b>exclusivamente</b> às pessoas relacionadas no item III, para emprego na(s) obra(s) indicada(s).</p>`}
 
   <div class="sec">III — Pessoas autorizadas a retirar</div>
   <table><tr><th>Nome</th><th>CPF</th><th>Função</th></tr>
@@ -125,7 +127,8 @@ export function htmlAutorizacao(r: DadosAutorizacao, x: ExtrasPdf = {}): string 
   </ol>
 
   <div class="sec">VI — Assinatura do autorizante</div>
-  ${r.aprovado_em ? `<div class="assin">${r.assinatura_png ? `<img src="${esc(r.assinatura_png)}" alt="assinatura">` : ''}<div class="linha"></div>
+  ${empresa && r.aprovado_em ? `<div class="assin"><div class="linha"></div>
+    <b>ROMATEC CONSULTORIA TOTAL</b><br>${esc(r.aprovado_por_nome)} · Gestão / Requerente e Autorizante<br>Autorização eletrônica emitida pelo sistema em Açailândia/MA, ${dataHora(r.aprovado_em)}</div>` : r.aprovado_em ? `<div class="assin">${r.assinatura_png ? `<img src="${esc(r.assinatura_png)}" alt="assinatura">` : ''}<div class="linha"></div>
     <b>${esc(r.aprovado_por_nome)}</b><br>CPF ${cpfMask(r.aprovado_por_cpf)} · Empreendedor(a) / Autorizante<br>Açailândia/MA, ${dataHora(r.aprovado_em)}</div>`
     : '<p style="text-align:center;color:#6a6656">Aguardando a assinatura do(a) empreendedor(a).</p>'}
 

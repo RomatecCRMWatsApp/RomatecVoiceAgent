@@ -122,7 +122,18 @@ router.post('/obras/:obraId/requisicoes', h(async (req) => {
     loja_id: id(b.loja_id), retirantes_ids: Array.isArray(b.retirantes_ids) ? b.retirantes_ids : [],
     valor_limite: lerNumero(b.valor_limite), observacao: b.observacao ?? null, itens: validarItens(b.itens),
     obras_extras: Array.isArray(b.obras_extras) ? b.obras_extras : [], percentuais: b.percentuais && typeof b.percentuais === 'object' ? b.percentuais : undefined,
+    finalidade: b.finalidade === 'empresa' ? 'empresa' : 'obra',
   }, usuario(req));
+  if (b.finalidade === 'empresa') {
+    // v3.227.0: uso da empresa → direto para o vendedor da loja (sem empreendedor) e PDF para quem vai retirar.
+    const q = await repo.obterRequisicao({ id: r.id });
+    const vs = q ? await repo.vendedoresDaLoja(Number(q.loja_id)) : [];
+    const autorizou = String(q?.aprovado_por_nome ?? 'Romatec Consultoria Total');
+    const envios = await Promise.all(vs.map((v) => av.avisar(v, av.textoAutorizadaLoja(v, q as never, `${autorizou} — Romatec (uso da empresa)`), { titulo: '🏢 Pedido da Romatec — uso da empresa', corpo: `${r.numero} — toque para liberar a venda.`, tag: 'req-' + r.id })));
+    const { enviarPdfRetirantes } = await import('./materiaisPortal');
+    void enviarPdfRetirantes(r.id, `${autorizou} (Romatec)`);
+    return { ...r, empresa: true, lojas_avisadas: envios.filter((e) => e.ok).length, sem_vendedor: vs.length === 0 };
+  }
   const envios = await avisarEmpreendedores(r.id);
   return { ...r, avisados: envios.filter((e) => e.ok).length, sem_empreendedor: envios.length === 0 };
 }));
@@ -171,6 +182,7 @@ router.post('/requisicoes/:id/pdf-retirantes', h(async (req) => {
   const q = await repo.obterRequisicao({ id: id(req.params.id) });
   if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
   if (!q.aprovado_em) throw new RegraErro('STATUS', 'Só depois que o empreendedor assinar.', 409);
+  if (q.finalidade === 'empresa') { const { enviarPdfRetirantes } = await import('./materiaisPortal'); return enviarPdfRetirantes(Number(q.id), `${String(q.aprovado_por_nome ?? 'Romatec')} (Romatec)`); }
   const { enviarPdfRetirantes } = await import('./materiaisPortal');
   return enviarPdfRetirantes(Number(q.id), String(q.aprovado_por_nome ?? 'o empreendedor'));
 }));

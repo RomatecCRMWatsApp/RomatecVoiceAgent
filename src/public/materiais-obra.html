@@ -195,7 +195,7 @@ async function abaReq() {
         <div class="row">${botoesVer(daObra) || '<span class="muted">Ninguém cadastrado ainda — cadastre o empreendedor e o vendedor na aba <b>🔑 Acessos</b>.</span>'}</div></div>
       <div class="row" style="margin-bottom:8px"><button class="btn btn-primary" onclick="S.aba='nova';mostrar()">➕ Nova requisição</button></div>
       ${requisicoes.map((q) => `<div class="card req" data-id="${q.id}"><div class="row" style="justify-content:space-between"><span class="n">${esc(q.numero)}</span><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
-        ${q.rateio_txt ? `<div class="muted">🔀 <b>Compartilhada:</b> ${esc(q.rateio_txt)}</div>` : ''}<div class="muted">🏪 ${esc(q.loja_nome)} · 👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota <b>' + brl(q.nota_valor) + '</b>' : ''}${q.acerto_id ? ' · 💰 acertada' : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
+        ${q.finalidade === 'empresa' ? '<div class="muted" style="color:#1e3a8a">🏢 <b>Uso da empresa</b> — fora do controle da obra</div>' : ''}${q.rateio_txt ? `<div class="muted">🔀 <b>Compartilhada:</b> ${esc(q.rateio_txt)}</div>` : ''}<div class="muted">🏪 ${esc(q.loja_nome)} · 👷 ${esc(q.retirantes_resumo)} · ${q.qtd_itens} item(ns)${q.valor_limite != null ? ' · limite ' + brl(q.valor_limite) : ''}${q.nota_valor != null ? ' · nota <b>' + brl(q.nota_valor) + '</b>' : ''}${q.acerto_id ? ' · 💰 acertada' : ''}${q.qtd_mensagens ? ' · 💬 ' + q.qtd_mensagens : ''}</div>
         <div class="muted">${dh(q.criado_em)}${q.aprovado_por_nome ? ' · ✍️ ' + esc(q.aprovado_por_nome) : ''}</div></div>`).join('') || '<div class="card muted">Nenhuma requisição nesta obra ainda.</div>'}`;
     $$('.req', c).forEach((d) => { d.onclick = () => detalhe(Number(d.dataset.id)); });
     ligarVer(c);
@@ -226,10 +226,10 @@ async function detalhe(idr) {
   if (q.status === 'retirada' && !q.acerto_id) bt.push('<button class="btn btn-primary btn-sm" data-ac="conferir">✅ Conferir nota</button>', '<button class="btn btn-ghost btn-sm" data-ac="devolver_nota">↩️ Devolver nota</button>');
   if (['aguardando_aprovacao', 'recusada'].includes(q.status)) bt.push('<button class="btn btn-ghost btn-sm" data-ac="reenviar_aprovacao">🔁 Reenviar ao empreendedor</button>');
   if (['aguardando_aprovacao', 'aprovada', 'acatada'].includes(q.status)) bt.push('<button class="btn btn-danger btn-sm" data-ac="cancelar">⛔ Cancelar</button>');
-  if (q.status === 'conferida' && !q.inventario_nota_id) bt.push('<button class="btn btn-gold btn-sm" id="bInv">🗃️ Lançar no inventário</button>');
+  if (q.status === 'conferida' && !q.inventario_nota_id && q.finalidade !== 'empresa') bt.push('<button class="btn btn-gold btn-sm" id="bInv">🗃️ Lançar no inventário</button>');
   modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0;border:0">${esc(q.numero)}</h2><button class="btn btn-ghost btn-sm" onclick="fecharModal()">Fechar ✕</button></div>
     <div><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
-    <div class="muted" style="margin-top:6px">🏗️ ${q.rateio_txt ? '🔀 ' + esc(q.rateio_txt) : esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)} · limite ${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}${q.observacao ? '<br>📌 ' + esc(q.observacao) : ''}</div>
+    <div class="muted" style="margin-top:6px">${q.finalidade === 'empresa' ? '🏢 <b style="color:#1e3a8a">USO DA EMPRESA (Romatec)</b> — direto para a loja, fora do quantitativo/acerto da obra · ' : ''}🏗️ ${q.rateio_txt ? '🔀 ' + esc(q.rateio_txt) : esc(q.obra_nome)} · 🏪 ${esc(q.loja_nome)} · limite ${q.valor_limite != null ? brl(q.valor_limite) : 'sem limite'}${q.observacao ? '<br>📌 ' + esc(q.observacao) : ''}</div>
     ${q.recusa_motivo ? `<div class="alerta">Recusa: ${esc(q.recusa_motivo)}</div>` : ''}${q.cancelado_motivo ? `<div class="alerta">Cancelada: ${esc(q.cancelado_motivo)}</div>` : ''}
     ${(q.alertas || []).map((a) => `<div class="alerta">⚠ ${esc(a)}</div>`).join('')}
     <h3>👷 Autorizados a retirar</h3><div class="pessoas">${q.retirantes.map((r) => `<div class="pessoa${q.retirado_por_id === r.id ? ' sel' : ''}">${r.tem_foto ? `<img src="${B}/retirantes/${r.id}/foto" alt="">` : '<div class="sem">👤</div>'}<b>${esc(r.nome)}</b><small>${esc(r.funcao || '')}<br>${cpfFmt(r.cpf)}</small>${q.retirado_por_id === r.id ? '<div class="pill p-conferida">retirou</div>' : ''}</div>`).join('')}</div>
@@ -295,13 +295,20 @@ async function abaNova() {
     const emps = p.participantes.filter((x) => x.tipo === 'empreendedor' && x.obras.includes(S.obra));
     const empAtivo = emps.filter((x) => x.status === 'ativo');
     c.innerHTML = `<div class="card"><h2>Nova requisição de material</h2>
-      ${empAtivo.length ? `<div class="muted">Vai para autorização de: <b>${empAtivo.map((x) => esc(x.nome)).join(', ')}</b> (WhatsApp + portal).</div>` : `<div class="alerta">Esta obra ainda não tem empreendedor com acesso liberado. Cadastre na aba <b>🔑 Acessos</b> — a requisição fica aguardando até ele entrar.</div>`}
+      <!-- v3.227.0: finalidade — obra (empreendedor autoriza) ou uso da empresa (direto para a loja) -->
+      <label>Para quem é o material?</label>
+      <div class="row" id="nFin" style="gap:8px;margin-bottom:8px">
+        <label class="btn btn-ghost btn-sm" style="text-transform:none"><input type="radio" name="nFin" value="obra" checked style="width:auto"> 🏗️ Para a obra</label>
+        <label class="btn btn-ghost btn-sm" style="text-transform:none"><input type="radio" name="nFin" value="empresa" style="width:auto"> 🏢 Uso da empresa (equipe Romatec)</label>
+      </div>
+      <div class="alerta" id="nFinEmp" hidden style="background:#eef6ff;border-color:#93c5fd;color:#1e3a8a">🏢 <b>Uso da empresa:</b> ferramenta ou material para a equipe da Romatec. Vai <b>direto para o vendedor</b> da loja (sem passar pelo empreendedor), <b>não entra</b> no quantitativo, no inventário nem no acerto da obra — a cobrança é com a Romatec. A obra fica só como referência de local.</div>
+      <div id="nFinObra">${empAtivo.length ? `<div class="muted">Vai para autorização de: <b>${empAtivo.map((x) => esc(x.nome)).join(', ')}</b> (WhatsApp + portal).</div>` : `<div class="alerta">Esta obra ainda não tem empreendedor com acesso liberado. Cadastre na aba <b>🔑 Acessos</b> — a requisição fica aguardando até ele entrar.</div>`}</div>
       <label>Loja</label><select id="nLoja">${S.lojas.map((x) => `<option value="${x.id}">${esc(x.nome)}${Number(x.vendedores) ? '' : ' (sem vendedor com acesso)'}</option>`).join('') || '<option value="">Cadastre uma loja na aba 🏪 Lojas</option>'}</select>
       <label>Quem pode retirar (toque para marcar)</label>
       ${S.retirantes.length ? `<div class="pessoas" id="nRet">${S.retirantes.map((x) => `<div class="pessoa" data-id="${x.id}" style="cursor:pointer">${Number(x.tem_foto) ? `<img src="${B}/retirantes/${x.id}/foto" alt="">` : '<div class="sem">👤</div>'}<b>${esc(x.nome)}</b><small>${esc(x.funcao || '')}</small></div>`).join('')}</div>` : '<div class="alerta">Cadastre as pessoas na aba <b>👷 Retirantes</b> (nome, CPF, telefone e foto).</div>'}
       <h3>Materiais</h3>${UNIDADES}<div id="nItens">${linhaItem()}</div>
       <button class="btn btn-ghost btn-sm" id="nAdd" type="button">+ Material</button>
-      ${S.obras.length > 1 ? `<div class="card" style="margin-top:12px;background:#f6f4ec">
+      ${S.obras.length > 1 ? `<div class="card" id="nDivCard" style="margin-top:12px;background:#f6f4ec">
         <label class="row" style="text-transform:none;font-size:15px;margin:0"><input type="checkbox" id="nDiv" style="width:auto"> 🔀 <b>Material para mais de uma obra</b> (cimento, areia… usados nas obras em paralelo)</label>
         <div id="nDivBox" hidden style="margin-top:8px">
           <div class="muted" style="margin-bottom:6px">Marque as outras obras. O sistema divide por igual — ajuste o % se quiser (tem que somar 100%). Cada obra recebe a sua parte no quantitativo e no investimento.</div>
@@ -312,6 +319,13 @@ async function abaNova() {
         </div></div>` : ''}
       <div class="grid2"><div><label>Limite de valor (opcional)</label><input id="nLim" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 3500"></div><div><label>Observação</label><input id="nObs" placeholder="Ex.: entregar só pela manhã"></div></div>
       <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="nSalvar">📤 Enviar para autorização do empreendedor</button></div></div>`;
+    const fin = () => ($$('input[name="nFin"]').find((x) => x.checked) || {}).value || 'obra';
+    $$('input[name="nFin"]').forEach((x) => { x.onchange = () => {
+      const emp = fin() === 'empresa';
+      $('#nFinEmp').hidden = !emp; $('#nFinObra').hidden = emp;
+      if ($('#nDivCard')) { $('#nDivCard').hidden = emp; if (emp && $('#nDiv').checked) { $('#nDiv').checked = false; $('#nDivBox').hidden = true; } }
+      $('#nSalvar').textContent = emp ? '🏢 Enviar direto para o vendedor (uso da empresa)' : '📤 Enviar para autorização do empreendedor';
+    }; });
     const sel = new Set();
     $$('#nRet .pessoa').forEach((d) => { d.onclick = () => { const i = Number(d.dataset.id); sel.has(i) ? sel.delete(i) : sel.add(i); d.classList.toggle('sel', sel.has(i)); }; });
     // v3.226.0: dividir o material entre obras
@@ -330,7 +344,7 @@ async function abaNova() {
       if (!sel.size) { toast('Marque quem pode retirar.', true); return; }
       if (!itens.length) { toast('Informe os materiais.', true); return; }
       let obras_extras = [], percentuais;
-      if ($('#nDiv') && $('#nDiv').checked) {
+      if (fin() === 'obra' && $('#nDiv') && $('#nDiv').checked) {
         const os = divObras();
         if (os.length < 2) { toast('Marque pelo menos mais uma obra para dividir.', true); return; }
         obras_extras = os.filter((o) => o !== S.obra);
@@ -338,8 +352,9 @@ async function abaNova() {
       }
       $('#nSalvar').disabled = true;
       try {
-        const r = await api(`/obras/${S.obra}/requisicoes`, { method: 'POST', body: { loja_id: Number($('#nLoja').value), retirantes_ids: Array.from(sel), itens, valor_limite: $('#nLim').value || null, observacao: $('#nObs').value, obras_extras, percentuais } });
-        toast(`${r.numero} criada ✅ ${r.sem_empreendedor ? '— sem empreendedor ativo para avisar' : `· ${r.avisados} aviso(s) enviados`}`);
+        const r = await api(`/obras/${S.obra}/requisicoes`, { method: 'POST', body: { loja_id: Number($('#nLoja').value), retirantes_ids: Array.from(sel), itens, valor_limite: $('#nLim').value || null, observacao: $('#nObs').value, obras_extras, percentuais, finalidade: fin() } });
+        toast(r.empresa ? `${r.numero} enviada direto à loja ✅ ${r.sem_vendedor ? '— a loja não tem vendedor com acesso liberado' : `· ${r.lojas_avisadas} vendedor(es) avisado(s)`}`
+          : `${r.numero} criada ✅ ${r.sem_empreendedor ? '— sem empreendedor ativo para avisar' : `· ${r.avisados} aviso(s) enviados`}`);
         S.aba = 'req'; mostrar();
       } catch (e) { toast(e.message, true); $('#nSalvar').disabled = false; }
     };

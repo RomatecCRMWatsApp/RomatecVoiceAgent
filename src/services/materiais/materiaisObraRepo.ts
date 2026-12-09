@@ -343,7 +343,7 @@ async function travar(c: PoolConnection, where: string, args: unknown[]): Promis
 }
 
 // ── Requisições ──────────────────────────────────────────────────────────────
-export interface NovaRequisicao { loja_id: number; retirantes_ids: number[]; valor_limite?: number | null; observacao?: string | null; itens: ItemEntrada[]; obras_extras?: number[]; percentuais?: Record<string, unknown> }
+export interface NovaRequisicao { loja_id: number; retirantes_ids: number[]; valor_limite?: number | null; observacao?: string | null; itens: ItemEntrada[]; obras_extras?: number[]; percentuais?: Record<string, unknown>; finalidade?: 'obra' | 'empresa' }
 
 async function retirantesValidos(c: PoolConnection, obraId: number | number[], ids: number[]): Promise<RowDataPacket[]> {
   const u = Array.from(new Set(ids.map(Number).filter((x) => x > 0)));
@@ -359,7 +359,8 @@ export async function criarRequisicao(obraId: number, d: NovaRequisicao, usuario
   if (!obra) throw new RegraErro('OBRA', 'Obra não encontrada.', 404);
   const loja = await obterLoja(d.loja_id);
   if (!loja || !loja.ativo) throw new RegraErro('LOJA', 'Escolha uma loja ativa.', 400);
-  const rateio = normalizarRateio(obraId, d.obras_extras, d.percentuais);
+  const empresa = d.finalidade === 'empresa'; // v3.227.0: uso da empresa → sem rateio, sem empreendedor
+  const rateio = empresa ? [] : normalizarRateio(obraId, d.obras_extras, d.percentuais);
   for (const x of rateio) if (x.obra_id !== obraId && !(await obterObra(x.obra_id))) throw new RegraErro('OBRA', 'Uma das obras escolhidas para dividir não existe.', 400);
   return emTransacao(async (c) => {
     const rets = await retirantesValidos(c, rateio.length ? rateio.map((x) => x.obra_id) : obraId, d.retirantes_ids);
@@ -367,14 +368,26 @@ export async function criarRequisicao(obraId: number, d: NovaRequisicao, usuario
     const [s] = await c.execute<RowDataPacket[]>('SELECT COUNT(*) AS q FROM obra_requisicoes WHERE obra_id = ? FOR UPDATE', [obraId]);
     const numero = numeroRequisicao(obraId, Number(s[0].q) + 1);
     const [r] = await c.execute<ResultSetHeader>(
-      `INSERT INTO obra_requisicoes (obra_id, numero, loja_id, retirantes_resumo, valor_limite, observacao, codigo_validacao, criado_por, criado_por_nome)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [obraId, numero, loja.id, resumo, d.valor_limite ?? null, txt(d.observacao, 2000), token(), usuario.sub, usuario.nome]);
+      `INSERT INTO obra_requisicoes (obra_id, numero, loja_id, retirantes_resumo, valor_limite, observacao, codigo_validacao, criado_por, criado_por_nome, finalidade)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [obraId, numero, loja.id, resumo, d.valor_limite ?? null, txt(d.observacao, 2000), token(), usuario.sub, usuario.nome, empresa ? 'empresa' : 'obra']);
     for (const x of rets) await c.execute('INSERT INTO obra_requisicao_retirantes (requisicao_id, retirante_id) VALUES (?, ?)', [r.insertId, x.id]);
     for (const x of rateio) await c.execute('INSERT INTO obra_requisicao_rateio (requisicao_id, obra_id, percentual) VALUES (?, ?, ?)', [r.insertId, x.obra_id, x.percentual]);
     let ordem = 0;
     for (const i of d.itens) await c.execute('INSERT INTO obra_requisicao_itens (requisicao_id, ordem, descricao, unidade, qtd_solicitada) VALUES (?, ?, ?, ?, ?)', [r.insertId, ordem++, i.descricao, i.unidade ?? 'UN', i.qtd_solicitada]);
-    await evento(c, r.insertId, 'CRIADA', 'gestao', null, usuario.nome, `${d.itens.length} item(ns) · loja ${loja.nome} · podem retirar: ${resumo}${rateio.length ? ` · compartilhada entre ${rateio.length} obras` : ''}`);
+    await evento(c, r.insertId, 'CRIADA', 'gestao', null, usuario.nome, `${empresa ? 'USO DA EMPRESA (Romatec) · ' : ''}${d.itens.length} item(ns) · loja ${loja.nome} · podem retirar: ${resumo}${rateio.length ? ` · compartilhada entre ${rateio.length} obras` : ''}`);
+    if (empresa) {
+      // v3.227.0: a própria Romatec é a autorizante — já nasce autorizada (com conteúdo e selo) e segue direto para a loja.
+      const hash = hashConteudo({ numero, obra_id: obraId, loja_id: loja.id, retirantes: rets.map((x) => ({ nome: String(x.nome), cpf: String(x.cpf) })) as never, valor_limite: d.valor_limite ?? null, itens: d.itens as never });
+      const quando = new Date(); quando.setMilliseconds(0);
+      const assSha = createHash('sha256').update('').digest('hex');
+      const autorizou = usuario.nome || 'Romatec Consultoria Total';
+      const conf = `emitida pela gestão Romatec (${autorizou}) — uso da empresa`.slice(0, 160);
+      const selo = seloAutorizacao({ hash, assinatura_sha256: assSha, cpf: '', aprovado_em: quando, confirmacao: conf });
+      await c.execute(`UPDATE obra_requisicoes SET status = 'aprovada', aprovado_por_nome = ?, aprovado_por_cpf = '', aprovado_em = ?, hash_conteudo = ?,
+          aprovado_confirmacao = ?, assinatura_sha256 = ?, selo_autorizacao = ? WHERE id = ?`, [autorizou, quando, hash, conf, assSha, selo, r.insertId]);
+      await evento(c, r.insertId, 'AUTORIZADA', 'gestao', null, autorizou, `uso da empresa · autorizada pela Romatec · conteúdo ${hash.slice(0, 16)} · selo ${selo.slice(0, 16)}`);
+    }
     return { id: r.insertId, numero };
   });
 }
@@ -383,7 +396,7 @@ const COLS = `q.id, q.obra_id, q.numero, q.loja_id, q.status, q.retirantes_resum
   q.codigo_validacao, q.hash_conteudo, q.aprovado_por_id, q.aprovado_por_nome, q.aprovado_por_cpf, q.aprovado_em, q.aprovado_ip, q.recusa_motivo, q.acatado_por, q.acatado_em,
   q.loja_obs, q.nota_numero, q.nota_valor, q.nota_data, q.nota_nome, q.nota_mime, q.nota_enviada_em, q.nota_enviada_por, q.retirado_por_nome, q.retirado_por_id,
   q.conferido_em, q.conferido_por, q.conferencia_obs, q.inventario_nota_id, q.acerto_id, q.cancelado_motivo, q.criado_por_nome, q.criado_em, q.atualizado_em,
-  q.aprovado_confirmacao, q.selo_autorizacao, q.aprovado_agente, q.assinatura_sha256,
+  q.aprovado_confirmacao, q.selo_autorizacao, q.aprovado_agente, q.assinatura_sha256, q.finalidade,
   (SELECT GROUP_CONCAT(CONCAT(ro.nome, ' (', TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM rr.percentual)), '%)') ORDER BY rr.obra_id = q.obra_id DESC, ro.nome SEPARATOR ' + ')
      FROM obra_requisicao_rateio rr JOIN romatec_obras ro ON ro.id = rr.obra_id WHERE rr.requisicao_id = q.id) AS rateio_txt`;
 /** v3.226.0: fração da requisição que cabe a uma obra (1 = inteira; compartilhada = percentual/100). */
@@ -392,7 +405,7 @@ const FATOR = (obraParam = '?') => `COALESCE((SELECT rr.percentual FROM obra_req
 const DA_OBRA = (campo = 'q.obra_id') => `(${campo} = ? OR EXISTS (SELECT 1 FROM obra_requisicao_rateio ry WHERE ry.requisicao_id = q.id AND ry.obra_id = ?))`;
 const normalizar = (r: RowDataPacket): RowDataPacket => { r.valor_limite = n(r.valor_limite); r.nota_valor = n(r.nota_valor); return r; };
 
-export async function listarRequisicoes(filtro: { obra_id?: number; obras?: number[]; loja_id?: number; status?: string[]; soPrincipal?: boolean } = {}): Promise<RowDataPacket[]> {
+export async function listarRequisicoes(filtro: { obra_id?: number; obras?: number[]; loja_id?: number; status?: string[]; soPrincipal?: boolean; finalidade?: 'obra' | 'empresa' } = {}): Promise<RowDataPacket[]> {
   const w: string[] = []; const a: unknown[] = []; const sel: unknown[] = [];
   let fator = '1';
   if (filtro.obra_id) {
@@ -406,6 +419,7 @@ export async function listarRequisicoes(filtro: { obra_id?: number; obras?: numb
     w.push(`(q.obra_id IN (${ph}) OR EXISTS (SELECT 1 FROM obra_requisicao_rateio ry WHERE ry.requisicao_id = q.id AND ry.obra_id IN (${ph})))`); a.push(...filtro.obras, ...filtro.obras);
   }
   if (filtro.loja_id) { w.push('q.loja_id = ?'); a.push(filtro.loja_id); }
+  if (filtro.finalidade) { w.push('q.finalidade = ?'); a.push(filtro.finalidade); }
   if (filtro.status?.length) { w.push(`q.status IN (${filtro.status.map(() => '?').join(',')})`); a.push(...filtro.status); }
   const [r] = await pool.execute<RowDataPacket[]>(
     `SELECT ${COLS}, ${fator} AS fator_obra, l.nome AS loja_nome, o.nome AS obra_nome,
@@ -566,7 +580,7 @@ export async function editarItens(reqId: number, itens: ItemEntrada[], usuario: 
 
 // ── Acerto com a loja ────────────────────────────────────────────────────────
 export async function previaAcerto(obraId: number, lojaId: number) {
-  const reqs = await listarRequisicoes({ obra_id: obraId, loja_id: lojaId, status: ['retirada', 'conferida'], soPrincipal: true });
+  const reqs = await listarRequisicoes({ obra_id: obraId, loja_id: lojaId, status: ['retirada', 'conferida'], soPrincipal: true, finalidade: 'obra' });
   const pend = reqs.filter((r) => r.acerto_id == null);
   return { requisicoes: pend, ...totalAcerto(pend as never) };
 }
@@ -576,7 +590,7 @@ export async function criarAcerto(obraId: number, lojaId: number, d: { ids: numb
   if (!ids.length) throw new RegraErro('ACERTO', 'Selecione ao menos uma nota.', 400);
   return emTransacao(async (c) => {
     const [rs] = await c.execute<RowDataPacket[]>(
-      `SELECT id, status, nota_valor, acerto_id FROM obra_requisicoes WHERE obra_id = ? AND loja_id = ? AND id IN (${ids.map(() => '?').join(',')}) FOR UPDATE`, [obraId, lojaId, ...ids]);
+      `SELECT id, status, nota_valor, acerto_id FROM obra_requisicoes WHERE obra_id = ? AND loja_id = ? AND finalidade = 'obra' AND id IN (${ids.map(() => '?').join(',')}) FOR UPDATE`, [obraId, lojaId, ...ids]);
     if (rs.length !== ids.length) throw new RegraErro('ACERTO', 'Alguma nota não é desta obra/loja.', 400);
     const t = totalAcerto(rs.map((r) => ({ status: String(r.status), nota_valor: n(r.nota_valor), acerto_id: n(r.acerto_id) })));
     if (t.qtd !== ids.length) throw new RegraErro('ACERTO', 'Só entram notas enviadas pela loja e ainda sem acerto.', 409);
@@ -626,6 +640,7 @@ export async function lancarNoInventario(reqId: number, usuario: string | null):
   const q = await obterRequisicao({ id: reqId });
   if (!q) throw new RegraErro('NAO_ENCONTRADA', 'Requisição não encontrada.', 404);
   if (q.status !== 'conferida') throw new RegraErro('CONFERIR', 'Confira a nota antes de lançar no inventário.', 409);
+  if (q.finalidade === 'empresa') throw new RegraErro('EMPRESA', 'Requisição de uso da empresa não entra no inventário da obra.', 409);
   if (q.inventario_nota_id) throw new RegraErro('JA_LANCADA', 'Esta nota já está no inventário.', 409);
   const arq = await arquivoNota(reqId);
   if (!arq) throw new RegraErro('SEM_NOTA', 'A loja ainda não enviou a nota.', 409);
@@ -651,13 +666,13 @@ export async function lancarNoInventario(reqId: number, usuario: string | null):
 /** Resumo por obra: quantas em cada etapa, quanto já saiu e quanto falta acertar. */
 export async function resumoObra(obraId: number) {
   // v3.226.0: compartilhadas entram com o percentual desta obra
-  const [r] = await pool.execute<RowDataPacket[]>(`SELECT q.status, COUNT(*) AS q, COALESCE(SUM(q.nota_valor * ${FATOR()}),0) AS v FROM obra_requisicoes q WHERE ${DA_OBRA()} GROUP BY q.status`, [obraId, obraId, obraId]);
+  const [r] = await pool.execute<RowDataPacket[]>(`SELECT q.status, COUNT(*) AS q, COALESCE(SUM(q.nota_valor * ${FATOR()}),0) AS v FROM obra_requisicoes q WHERE q.finalidade = 'obra' AND ${DA_OBRA()} GROUP BY q.status`, [obraId, obraId, obraId]);
   const por: Record<string, { q: number; v: number }> = {};
   let gasto = 0;
   for (const x of r) { por[String(x.status)] = { q: Number(x.q), v: Number(x.v) }; if (x.status === 'retirada' || x.status === 'conferida') gasto += Number(x.v); }
-  const [ab] = await pool.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(q.nota_valor * ${FATOR()}),0) AS v FROM obra_requisicoes q WHERE ${DA_OBRA()} AND q.status IN ('retirada','conferida') AND q.acerto_id IS NULL`, [obraId, obraId, obraId]);
+  const [ab] = await pool.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(q.nota_valor * ${FATOR()}),0) AS v FROM obra_requisicoes q WHERE q.finalidade = 'obra' AND ${DA_OBRA()} AND q.status IN ('retirada','conferida') AND q.acerto_id IS NULL`, [obraId, obraId, obraId]);
   const [pg] = await pool.execute<RowDataPacket[]>(`SELECT COALESCE(SUM(q.nota_valor * ${FATOR()}),0) AS v FROM obra_requisicoes q
-     WHERE ${DA_OBRA()} AND q.acerto_id IN (SELECT id FROM obra_material_acertos WHERE pago_em IS NOT NULL)`, [obraId, obraId, obraId]);
+     WHERE q.finalidade = 'obra' AND ${DA_OBRA()} AND q.acerto_id IN (SELECT id FROM obra_material_acertos WHERE pago_em IS NOT NULL)`, [obraId, obraId, obraId]);
   return { por_status: por, gasto: Math.round(gasto * 100) / 100, a_acertar: Math.round(Number(ab[0].v) * 100) / 100, pago: Math.round(Number(pg[0].v) * 100) / 100 };
 }
 
@@ -665,7 +680,7 @@ export async function resumoObra(obraId: number) {
 export async function dadosQuantitativo(obraId: number, lojaId?: number) {
   const obra = await obterObra(obraId);
   if (!obra) throw new RegraErro('OBRA', 'Obra não encontrada.', 404);
-  const reqs = await listarRequisicoes({ obra_id: obraId, loja_id: lojaId, status: ['retirada', 'conferida'] });
+  const reqs = await listarRequisicoes({ obra_id: obraId, loja_id: lojaId, status: ['retirada', 'conferida'], finalidade: 'obra' });
   const completas = (await Promise.all(reqs.map((r) => obterRequisicao({ id: Number(r.id) })))).filter(Boolean) as RequisicaoCompleta[];
   // v3.226.0: compartilhada → quantidade e valor proporcionais ao percentual desta obra; descrição exata da nota
   const fator = new Map(reqs.map((r) => [Number(r.id), Number(r.fator_obra ?? 1)]));
