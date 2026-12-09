@@ -3,17 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#0C3320">
+<meta name="theme-color" content="#020806">
 <title>Materiais da Obra — Gestão · Romatec</title>
 <style>
   :root{--green:#0C3320;--green2:#14472B;--gold:#C9A84C;--gold-soft:#E3D19A;--paper:#f2f0e9;--ink:#1C1C18;--muted:#6A6656;--line:#D8D3C4;--danger:#dc2626;--ok:#0f7a52;--warn:#b45309}
   *{box-sizing:border-box}
   body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--paper);color:var(--ink);-webkit-text-size-adjust:100%}
   [hidden]{display:none!important}
-  header{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;padding:12px 16px}
+  header{background:#020806;color:#fff;padding:14px 16px 16px;position:relative;overflow:hidden}
+  /* v3.221.0: padrão Aurora na faixa do topo — vermelha num erro, clareia ao salvar */
+  header .aurora-faixa{position:absolute;inset:0;width:100%;height:100%;z-index:0;filter:blur(2px) saturate(1.15)}
+  header > *:not(.aurora-faixa){position:relative;z-index:1}
+  header h1{font-family:Georgia,'Times New Roman',serif;font-weight:600;color:#e8cf8a;text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 14px rgba(0,0,0,.6)}
+  header .k{text-shadow:0 1px 3px rgba(0,0,0,.9)}
+  header .k{color:#c9a84c}
+  header select{background:rgba(8,26,17,.55);color:#fff;border:1px solid rgba(216,180,92,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  header select option{color:#1C1C18;background:#fff}
+  header select:focus{outline:none;border-color:#c9a84c;box-shadow:0 0 0 2px rgba(201,168,76,.45)}
   header .k{color:var(--gold-soft);letter-spacing:2px;text-transform:uppercase;font-size:10px}
   header h1{margin:2px 0 8px;font-size:18px}
-  header select{background:#fff;border-radius:8px;border:0;padding:9px;font-size:15px;width:100%;max-width:480px}
+  header select{border-radius:8px;padding:9px;font-size:15px;width:100%;max-width:480px}
   nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:15}
   nav button{flex:0 0 auto;border:0;background:none;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
   nav button.on{background:var(--green);color:#fff}
@@ -75,6 +84,7 @@
 </head>
 <body>
 <header>
+  <canvas id="aurora" class="aurora-faixa" aria-hidden="true"></canvas>
   <div class="k">Romatec · Gestão de Obra</div>
   <h1>Materiais da Obra</h1>
   <select id="selObra"><option value="">Carregando obras…</option></select>
@@ -93,6 +103,7 @@
 <div id="toast" class="toast" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" id="modalIn"></div></div>
 
+<script src="/js/aurora.js"></script>
 <script>
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
@@ -104,7 +115,14 @@ const dh = (d) => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', mont
 const dt = (d) => d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—';
 const cpfFmt = (s) => { const d = String(s || '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : s || '—'; };
 const foneFmt = (s) => { const d = String(s || '').replace(/\D/g, '').replace(/^55/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : s || '—'; };
-function toast(t, erro) { const el = $('#toast'); el.textContent = t; el.className = 'toast' + (erro ? ' err' : ''); el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 4200); }
+const ceu = window.Aurora ? window.Aurora.iniciar(document.getElementById('aurora')) : { estado() {} };
+// v3.221.0: a faixa acompanha o resultado — erro deixa vermelha, salvar (✅) clareia, e volta ao normal
+function toast(t, erro) {
+  const el = $('#toast'); el.textContent = t; el.className = 'toast' + (erro ? ' err' : ''); el.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 4200);
+  ceu.estado(erro ? 'erro' : (String(t).includes('✅') ? 'sucesso' : 'normal'));
+  clearTimeout(toast._c); toast._c = setTimeout(() => ceu.estado('normal'), erro ? 2600 : 1400);
+}
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* ok */ } } };
 
 const B = '/api/gestao-obra/materiais';
