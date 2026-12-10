@@ -54,7 +54,7 @@ export interface DadosAutorizacao {
 export interface ExtrasPdf { logoRomatec?: string | null; parceiros?: Array<{ nome: string; logo: string }>; qr?: string | null }
 
 const ROT_EV: Record<string, string> = {
-  CRIADA: 'Requerimento criado', AUTORIZADA: 'Autorizado e assinado', RECUSADA: 'Recusado', VENDA_LIBERADA: 'Venda liberada pela loja', NOTA_ENVIADA: 'Nota enviada pela loja',
+  CRIADA: 'Requerimento criado', NOTA_GESTAO: 'Nota registrada pela Romatec', RETIRADA_CONFIRMADA: 'Loja confirmou a retirada', AUTORIZADA: 'Autorizado e assinado', RECUSADA: 'Recusado', VENDA_LIBERADA: 'Venda liberada pela loja', NOTA_ENVIADA: 'Nota enviada pela loja',
   NOTA_REENVIADA: 'Nota reenviada', CONFERIR: 'Nota conferida pela Romatec', DEVOLVER_NOTA: 'Nota devolvida para correção', CANCELAR: 'Cancelado', REENVIAR_APROVACAO: 'Reenviado para autorização',
   ITENS_ALTERADOS: 'Itens alterados', ACERTO: 'Incluído em acerto', INVENTARIO: 'Lançado no inventário', MENSAGEM: 'Mensagem',
 };

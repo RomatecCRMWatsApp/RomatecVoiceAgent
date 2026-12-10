@@ -396,7 +396,7 @@ const COLS = `q.id, q.obra_id, q.numero, q.loja_id, q.status, q.retirantes_resum
   q.codigo_validacao, q.hash_conteudo, q.aprovado_por_id, q.aprovado_por_nome, q.aprovado_por_cpf, q.aprovado_em, q.aprovado_ip, q.recusa_motivo, q.acatado_por, q.acatado_em,
   q.loja_obs, q.nota_numero, q.nota_valor, q.nota_data, q.nota_nome, q.nota_mime, q.nota_enviada_em, q.nota_enviada_por, q.retirado_por_nome, q.retirado_por_id,
   q.conferido_em, q.conferido_por, q.conferencia_obs, q.inventario_nota_id, q.acerto_id, q.cancelado_motivo, q.criado_por_nome, q.criado_em, q.atualizado_em,
-  q.aprovado_confirmacao, q.selo_autorizacao, q.aprovado_agente, q.assinatura_sha256, q.finalidade,
+  q.aprovado_confirmacao, q.selo_autorizacao, q.aprovado_agente, q.assinatura_sha256, q.finalidade, q.nota_pela_gestao, q.retirada_confirmada_em, q.retirada_confirmada_por,
   (SELECT GROUP_CONCAT(CONCAT(ro.nome, ' (', TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM rr.percentual)), '%)') ORDER BY rr.obra_id = q.obra_id DESC, ro.nome SEPARATOR ' + ')
      FROM obra_requisicao_rateio rr JOIN romatec_obras ro ON ro.id = rr.obra_id WHERE rr.requisicao_id = q.id) AS rateio_txt`;
 /** v3.226.0: fração da requisição que cabe a uma obra (1 = inteira; compartilhada = percentual/100). */
@@ -548,12 +548,58 @@ export async function enviarNotaVendedor(p: Participante, reqId: number, d: {
   });
 }
 
+/** v3.230.0: a gestão (Romatec) retirou o material e registra a nota (foto ou PDF) pelo painel. */
+export async function registrarNotaGestao(reqId: number, d: {
+  retirado_por_id: number | null; nota_numero: string | null; nota_valor: number | null; nota_data: string | null; arquivo: { nome: string; mime: string; b64: string }; itens: unknown;
+}, usuario: { sub: string | null; nome: string | null }) {
+  if (d.nota_valor != null && !(d.nota_valor > 0)) throw new RegraErro('VALOR', 'Valor da nota inválido.', 400);
+  const data = d.nota_data && /^\d{4}-\d{2}-\d{2}$/.test(d.nota_data) ? d.nota_data : null;
+  const quem = usuario.nome || 'Romatec';
+  return emTransacao(async (c) => {
+    const q = await travar(c, 'id = ?', [reqId]);
+    const novo = exigirTransicao('nota_gestao', q.status as StatusRequisicao, 'gestao');
+    let retirou = `${quem} (Romatec)`; let retId: number | null = null;
+    if (d.retirado_por_id) {
+      const [rr] = await c.execute<RowDataPacket[]>('SELECT r.id, r.nome FROM obra_requisicao_retirantes x JOIN obra_retirantes r ON r.id = x.retirante_id WHERE x.requisicao_id = ? AND r.id = ?', [q.id, Number(d.retirado_por_id)]);
+      if (!rr.length) throw new RegraErro('RETIROU', 'Quem retirou precisa ser uma das pessoas autorizadas nesta requisição.', 400);
+      retirou = String(rr[0].nome); retId = Number(rr[0].id);
+    }
+    const [sol] = await c.execute<RowDataPacket[]>('SELECT id, descricao FROM obra_requisicao_itens WHERE requisicao_id = ? ORDER BY ordem, id', [q.id]);
+    const forn = itensFornecidos(sol as never, d.itens);
+    for (const f of forn) {
+      await c.execute('UPDATE obra_requisicao_itens SET qtd_fornecida = ?, valor_unitario = ?, valor_total = ?, descricao_nota = ? WHERE id = ? AND requisicao_id = ?', [f.qtd_fornecida, f.valor_unitario, f.valor_total, f.descricao_nota, f.id, q.id]);
+    }
+    const somaItens = forn.reduce((s, f) => s + (f.valor_total ?? 0), 0);
+    const valor = d.nota_valor ?? (somaItens > 0 ? Math.round(somaItens * 100) / 100 : null);
+    await c.execute(`UPDATE obra_requisicoes SET status = ?, nota_numero = ?, nota_valor = ?, nota_data = ?, nota_nome = ?, nota_mime = ?, nota_b64 = ?,
+        nota_enviada_em = NOW(), nota_enviada_por = ?, nota_enviada_por_id = NULL, retirado_por_nome = ?, retirado_por_id = ?,
+        acatado_em = COALESCE(acatado_em, NOW()), acatado_por = COALESCE(acatado_por, ?), nota_pela_gestao = 1, retirada_confirmada_em = NULL, retirada_confirmada_por = NULL WHERE id = ?`,
+      [novo, txt(d.nota_numero, 50), valor, data, d.arquivo.nome, d.arquivo.mime, d.arquivo.b64, `${quem} (gestão Romatec)`, retirou, retId, `${quem} (retirada pela Romatec)`, q.id]);
+    await evento(c, q.id, 'NOTA_GESTAO', 'gestao', null, quem,
+      `Nota ${txt(d.nota_numero, 50) ?? 's/n'} registrada pela gestão (${d.arquivo.mime === 'application/pdf' ? 'PDF' : 'foto'}) · ${valor != null ? 'R$ ' + valor.toFixed(2) : 'sem valor (nota de entrega)'} · retirou ${retirou}`);
+    return Number(q.id);
+  });
+}
+
+/** v3.230.0: o vendedor confirma que a mercadoria saiu da loja (nota registrada pela gestão). */
+export async function confirmarRetiradaLoja(p: Participante, reqId: number, ip: string | null) {
+  return emTransacao(async (c) => {
+    const q = await travar(c, 'id = ? AND loja_id = ?', [reqId, p.loja_id]);
+    if (q.status !== 'retirada' || !Number(q.nota_pela_gestao)) throw new RegraErro('STATUS', 'Não há retirada da Romatec aguardando sua confirmação.', 409);
+    if (q.retirada_confirmada_em) throw new RegraErro('JA', 'Retirada já confirmada.', 409);
+    await c.execute('UPDATE obra_requisicoes SET retirada_confirmada_em = NOW(), retirada_confirmada_por = ? WHERE id = ?', [p.nome, q.id]);
+    await evento(c, q.id, 'RETIRADA_CONFIRMADA', 'loja', p.id, p.nome, `Loja confirmou que a mercadoria foi retirada (nota ${q.nota_numero ?? 's/n'} · retirou ${q.retirado_por_nome ?? '—'})`, ip);
+    return Number(q.id);
+  });
+}
+
 /** Ações do gestor: conferir, devolver nota, cancelar, reenviar para autorização. */
 export async function acaoGestao(reqId: number, acao: Extract<Acao, 'conferir' | 'devolver_nota' | 'cancelar' | 'reenviar_aprovacao'>, usuario: string | null, obs: string | null) {
   return emTransacao(async (c) => {
     const q = await travar(c, 'id = ?', [reqId]);
     if (q.acerto_id) throw new RegraErro('ACERTADA', 'Esta nota já entrou num acerto.', 409);
     const novo = exigirTransicao(acao, q.status as StatusRequisicao, 'gestao');
+    if (acao === 'conferir' && Number(q.nota_pela_gestao) && !q.retirada_confirmada_em) throw new RegraErro('LOJA', 'Aguardando a loja confirmar a retirada no portal — use 💬 para cobrar o vendedor.', 409);
     const o = txt(obs, 1000);
     if ((acao === 'cancelar' || acao === 'devolver_nota') && !o) throw new RegraErro('MOTIVO', 'Informe o motivo.', 400);
     if (acao === 'conferir') await c.execute('UPDATE obra_requisicoes SET status = ?, conferido_em = NOW(), conferido_por = ?, conferencia_obs = ? WHERE id = ?', [novo, usuario, o, q.id]);

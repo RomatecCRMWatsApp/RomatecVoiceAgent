@@ -17,7 +17,7 @@ export const ROTULO_STATUS: Record<StatusRequisicao, string> = {
 
 
 /** Transições permitidas: de → [para], e quem pode fazer cada uma. */
-export type Acao = 'aprovar' | 'recusar' | 'acatar' | 'enviar_nota' | 'conferir' | 'devolver_nota' | 'cancelar' | 'reenviar_aprovacao';
+export type Acao = 'aprovar' | 'recusar' | 'acatar' | 'enviar_nota' | 'conferir' | 'devolver_nota' | 'cancelar' | 'reenviar_aprovacao' | 'nota_gestao';
 const TRANSICOES: Record<Acao, { de: StatusRequisicao[]; ator: Ator[] }> = {
   aprovar: { de: ['aguardando_aprovacao'], ator: ['proprietario'] },
   recusar: { de: ['aguardando_aprovacao'], ator: ['proprietario'] },
@@ -27,10 +27,11 @@ const TRANSICOES: Record<Acao, { de: StatusRequisicao[]; ator: Ator[] }> = {
   devolver_nota: { de: ['retirada'], ator: ['gestao'] },
   cancelar: { de: ['aguardando_aprovacao', 'aprovada', 'acatada'], ator: ['gestao'] },
   reenviar_aprovacao: { de: ['aguardando_aprovacao', 'recusada'], ator: ['gestao'] },
+  nota_gestao: { de: ['aprovada', 'acatada', 'retirada'], ator: ['gestao'] }, // v3.230.0: a Romatec retirou e registra a nota
 };
 export const DESTINO: Record<Acao, StatusRequisicao> = {
   aprovar: 'aprovada', recusar: 'recusada', acatar: 'acatada', enviar_nota: 'retirada',
-  conferir: 'conferida', devolver_nota: 'acatada', cancelar: 'cancelada', reenviar_aprovacao: 'aguardando_aprovacao',
+  conferir: 'conferida', devolver_nota: 'acatada', cancelar: 'cancelada', reenviar_aprovacao: 'aguardando_aprovacao', nota_gestao: 'retirada',
 };
 
 export class RegraErro extends Error {

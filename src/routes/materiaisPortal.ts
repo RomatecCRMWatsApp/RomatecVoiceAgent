@@ -421,6 +421,20 @@ router.post('/api/requisicoes/:id/mensagem', h(async (req) => {
   await Promise.all([...destinos.filter((d) => d.id !== p.id).map((d) => av.avisar(d, av.textoMensagem(q as never, de, texto), { titulo: `💬 Mensagem de ${de}`, corpo: texto })), av.avisarGestor(av.textoMensagem(q as never, de, texto), `💬 ${q.numero}: mensagem de ${de}`, texto)]);
   return { ok: true };
 }));
+// v3.230.0: vendedor confirma a retirada feita pela Romatec
+router.post('/api/requisicoes/:id/confirmar-retirada', h(async (req) => {
+  const p = await participante(req);
+  if (p.tipo !== 'vendedor') throw new RegraErro('SEM_ACESSO', 'Só o vendedor da loja confirma a retirada.', 403);
+  await requisicaoVisivel(p, id(req.params.id));
+  const rid = await repo.confirmarRetiradaLoja(p, id(req.params.id), ip(req));
+  const q = await repo.obterRequisicao({ id: rid });
+  if (q) {
+    const txt = `✅ ${q.loja_nome}: ${p.nome} confirmou que a mercadoria da ${q.numero} foi retirada (nota ${q.nota_numero ?? 's/n'} · retirou ${q.retirado_por_nome}).`;
+    await av.avisarGestor(av.textoGestor(q as never, txt + '\nJá pode conferir a nota.'), `✅ ${q.numero}: loja confirmou a retirada`, txt);
+    if (q.finalidade !== 'empresa') for (const e of await empreendedoresDe(q)) await av.avisar(e, av.textoMensagem(q as never, String(q.loja_nome), txt), { titulo: `✅ ${q.numero}: retirada confirmada pela loja`, corpo: txt, tag: 'req-' + q.id });
+  }
+  return { ok: true };
+}));
 router.get('/api/requisicoes/:id/nota', h(async (req, res) => {
   const p = await participante(req);
   const q = await requisicaoVisivel(p, id(req.params.id));

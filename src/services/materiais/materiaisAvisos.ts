@@ -93,6 +93,9 @@ export const textoPedirAutorizacao = (p: Participante, r: ReqAviso, o: { semApp?
 export const textoPreAvisoLoja = (p: Participante, r: ReqAviso, empreendedores: string) =>
   `🕓 ${primeiro(p.nome)}, a Romatec abriu uma *requisição de material* para a ${r.loja_nome} — *aguardando a autorização* de ${empreendedores || 'o empreendedor'}.\n\n*${r.numero}* · ${r.obra_nome ?? 'Obra'}\n👷 Vão retirar: ${r.retirantes_resumo}` +
   `${r.valor_limite != null ? `\n💰 Limite: R$ ${fmtBRL(r.valor_limite)}` : ''}\n\n${listaItens(r)}\n\n⚠️ *Ainda NÃO entregue.* Pode separar o material; assim que ele assinar, chega outra mensagem com a autorização para liberar a venda.${ASS}`;
+// v3.230.0: a Romatec retirou e subiu a nota → a loja confirma que a mercadoria saiu
+export const textoConfirmarRetirada = (p: Participante, r: ReqAviso & { nota_numero?: string | null; retirado_por_nome?: string | null }) =>
+  `📦 ${primeiro(p.nome)}, a *Romatec retirou* o material da requisição *${r.numero}* (${r.obra_nome ?? 'Obra'}) e registrou a nota *${r.nota_numero ?? 's/n'}*.\n👤 Retirou: ${r.retirado_por_nome ?? '—'}\n\n${listaItens(r)}\n\n👉 Confirme no portal que a mercadoria *foi retirada*:\n${linkPortal('/#req-' + r.id)}${ASS}`;
 export const textoAutorizadaLoja = (p: Participante, r: ReqAviso, autorizou: string) =>
   `✅ ${primeiro(p.nome)}, nova *autorização de retirada* para a ${r.loja_nome}.\n\n*${r.numero}* · ${r.obra_nome ?? 'Obra'}\n✍️ Autorizado por: ${autorizou}\n👷 Podem retirar (confira a foto): ${r.retirantes_resumo}` +
   `${r.valor_limite != null ? `\n💰 Limite: R$ ${fmtBRL(r.valor_limite)}` : ''}\n\n${listaItens(r)}\n\nLibere a venda e, na retirada, envie a foto da nota assinada:\n${linkPortal('/#req-' + r.id)}${ASS}`;

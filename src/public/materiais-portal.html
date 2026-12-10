@@ -472,7 +472,7 @@ function bip() {
 // Com o app aberto: confere a cada 40 s; chegou pendência nova → som, vibração e aviso na tela.
 function vigiar() {
   if (vigiar._t) return;
-  const contar = (l) => l.filter((q) => PEND[S.eu.tipo].includes(q.status)).map((q) => q.id);
+  const contar = (l) => l.filter(ehPend).map((q) => q.id);
   let conhecidas = null; // 1ª leitura só memoriza (não toca som pelo que já estava pendente)
   vigiar._t = setInterval(async () => {
     if (!S.eu || S.eu.visualizacao || document.hidden) return;
@@ -497,11 +497,13 @@ function rota() {
 }
 
 const PEND = { empreendedor: ['aguardando_aprovacao'], vendedor: ['aprovada', 'acatada'] };
+// v3.230.0: retirada feita pela Romatec aguardando o vendedor confirmar também é pendência da loja
+const ehPend = (q) => PEND[S.eu.tipo].includes(q.status) || (S.eu.tipo === 'vendedor' && q.status === 'retirada' && Number(q.nota_pela_gestao) && !q.retirada_confirmada_em);
 async function listar() {
   const c = $('#conteudo');
   c.innerHTML = '<div class="vazio">Carregando…</div>';
   try { S.lista = (await api('/requisicoes')).requisicoes; } catch (e) { c.innerHTML = `<div class="msg">${esc(e.message)}</div>`; return; }
-  const pend = S.lista.filter((q) => PEND[S.eu.tipo].includes(q.status));
+  const pend = S.lista.filter(ehPend);
   const filtros = [['pendentes', `${S.eu.tipo === 'empreendedor' ? 'Para autorizar' : 'Para atender'} (${pend.length})`], ['todas', `Todas (${S.lista.length})`]];
   const lista = S.filtro === 'pendentes' ? pend : S.lista;
   c.innerHTML = `
@@ -521,7 +523,7 @@ function cardReq(q) {
     <div class="m">${dh(q.criado_em)}</div></div>`;
 }
 
-const ROT_EV = { CRIADA: '📝 Requisição criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada pela loja', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Nota conferida pela Romatec', DEVOLVER_NOTA: '↩️ Nota devolvida para correção', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada para autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Entrou no acerto', INVENTARIO: '🗃️ Lançada no inventário', PDF_RETIRANTE: '📲 Autorização em PDF enviada a quem vai retirar', AVISO_AUTORIZACAO: '📲 Aviso no WhatsApp ao empreendedor', LEMBRETE_AUTORIZACAO: '⏰ Lembrete no WhatsApp ao empreendedor', PDF_AUTORIZANTE: '📄 Requisição assinada enviada a quem assinou' };
+const ROT_EV = { CRIADA: '📝 Requisição criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada pela loja', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Nota conferida pela Romatec', DEVOLVER_NOTA: '↩️ Nota devolvida para correção', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada para autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Entrou no acerto', INVENTARIO: '🗃️ Lançada no inventário', PDF_RETIRANTE: '📲 Autorização em PDF enviada a quem vai retirar', AVISO_AUTORIZACAO: '📲 Aviso no WhatsApp ao empreendedor', LEMBRETE_AUTORIZACAO: '⏰ Lembrete no WhatsApp ao empreendedor', PDF_AUTORIZANTE: '📄 Requisição assinada enviada a quem assinou', NOTA_GESTAO: '🧾 Nota registrada pela Romatec', RETIRADA_CONFIRMADA: '✅ Loja confirmou a retirada' };
 
 async function abrirReq(idr) {
   const c = $('#conteudo');
@@ -581,7 +583,22 @@ async function abrirReq(idr) {
   };
   if (emp && q.status === 'aguardando_aprovacao') acaoAutorizar(q);
   if (vend && q.status === 'aprovada') acaoLiberar(q);
-  if (vend && (q.status === 'acatada' || q.status === 'retirada')) acaoNota(q);
+  // v3.230.0: nota subida pela Romatec → a loja só confirma a retirada
+  if (vend && q.status === 'retirada' && Number(q.nota_pela_gestao)) acaoConfirmarRetirada(q);
+  else if (vend && (q.status === 'acatada' || q.status === 'retirada')) acaoNota(q);
+}
+
+function acaoConfirmarRetirada(q) {
+  const ok = !!q.retirada_confirmada_em;
+  $('#areaAcao').innerHTML = `<h3>📦 Retirada feita pela Romatec</h3><div class="card">
+    <p class="muted" style="margin-top:0"><b>${esc(q.retirado_por_nome || 'Romatec')}</b> retirou o material e a Romatec registrou a nota <b>${esc(q.nota_numero || 's/n')}</b>${q.nota_valor != null ? ' de <b>' + brl(q.nota_valor) + '</b>' : ''}.</p>
+    ${ok ? `<div class="dica">✅ Retirada confirmada por <b>${esc(q.retirada_confirmada_por)}</b> em ${dh(q.retirada_confirmada_em)}.</div>`
+      : `<p>Confira a nota e confirme que a mercadoria <b>saiu da loja</b>.</p><div class="acoes"><button class="btn btn-primary" id="bConfRet">✅ Confirmo que a mercadoria foi retirada</button></div>`}</div>`;
+  const b = $('#bConfRet'); if (b) b.onclick = async () => {
+    if (S.eu.visualizacao) { toast('Modo visualização — só o vendedor confirma.', true); return; }
+    b.disabled = true;
+    try { await api(`/requisicoes/${q.id}/confirmar-retirada`, { method: 'POST', body: {} }); toast('Retirada confirmada ✅ — a Romatec e o empreendedor foram avisados.'); abrirReq(q.id); } catch (e) { toast(e.message, true); b.disabled = false; }
+  };
 }
 
 // ── empreendedor: assinar ────────────────────────────────────────────────────
@@ -668,7 +685,8 @@ function acaoNota(q) {
     ${q.conferencia_obs && q.status === 'acatada' ? `<div class="alerta">Romatec pediu correção: ${esc(q.conferencia_obs)}</div>` : ''}
     <label>1. Quem retirou? (toque na foto)</label><div class="muted" id="selRet">${q.retirado_por_id ? '' : 'Nenhum selecionado'}</div>
     <label>2. Foto da nota assinada por quem retirou</label>
-    <input type="file" id="arq" accept="image/*,application/pdf" capture="environment">
+    <div class="acoes" style="margin:6px 0"><label class="btn btn-primary" style="cursor:pointer">📷 Tirar foto<input type="file" id="arqCam" accept="image/*" capture="environment" hidden></label>
+      <label class="btn btn-ghost" style="cursor:pointer">📎 Foto da galeria ou PDF<input type="file" id="arq" accept="image/*,application/pdf" hidden></label></div>
     <img id="prev" class="prev-nota" hidden alt="">
     <div class="grid2"><div><label>Nº da nota</label><input id="nNum" value="${esc(q.nota_numero || '')}"></div><div><label>Data</label><input id="nData" type="date" value="${esc((q.nota_data || new Date().toISOString()).slice(0, 10))}"></div></div>
     <label>3. Itens da nota — descrição exata, quantidade e valor</label>
@@ -691,10 +709,11 @@ function acaoNota(q) {
     q1.oninput = auto; u.oninput = auto; t.oninput = recalc;
   });
   $('#nValor').oninput = () => { $('#nValor').dataset.mexeu = '1'; };
-  $('#arq').onchange = async (e) => {
+  const pegarNota = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try { arq = await comprimir(f); const p = $('#prev'); if (arq.dataUrl.startsWith('data:image')) { p.src = arq.dataUrl; p.hidden = false; } else { p.hidden = true; toast('PDF anexado ✅'); } } catch (er) { toast(er.message, true); arq = null; }
   };
+  $('#arq').onchange = pegarNota; $('#arqCam').onchange = pegarNota;
   $('#bNota').onclick = async () => {
     if (!ret) { toast('Toque na foto de quem retirou.', true); return; }
     if (!arq) { toast('Tire a foto da nota assinada.', true); return; }

@@ -165,6 +165,28 @@ router.post('/requisicoes/:id/acao', h(async (req) => {
   }
   return { ok: true, status: q?.status, avisados: envios.filter((e) => e.ok).length };
 }));
+// v3.230.0: a Romatec retirou e sobe a nota (foto ou PDF) — empreendedor e loja são avisados
+router.post('/requisicoes/:id/nota-gestao', h(async (req) => {
+  const b = req.body ?? {};
+  const valor = lerNumero(b.nota_valor);
+  const rid = await repo.registrarNotaGestao(id(req.params.id), {
+    retirado_por_id: Number(b.retirado_por_id) > 0 ? Number(b.retirado_por_id) : null, nota_numero: b.nota_numero ?? null,
+    nota_valor: valor != null && valor > 0 ? valor : null, nota_data: b.nota_data ?? null, arquivo: lerArquivoDataUrl(b.arquivo, b.arquivo_nome), itens: b.itens,
+  }, usuario(req));
+  const q = await repo.obterRequisicao({ id: rid });
+  let avisados = 0;
+  if (q) {
+    const txt = `🧾 A Romatec registrou a nota ${q.nota_numero ?? 's/n'}${q.nota_valor != null ? ` de R$ ${Number(q.nota_valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : ''} — retirado por ${q.retirado_por_nome}.`;
+    const obras = await repo.obrasDaRequisicao(Number(q.id), Number(q.obra_id));
+    const emps = q.finalidade === 'empresa' ? [] : (await Promise.all(obras.map((o) => repo.empreendedoresDaObra(o)))).flat().filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i);
+    const vs = await repo.vendedoresDaLoja(Number(q.loja_id));
+    const envE = emps.map((p) => av.avisar(p, av.textoMensagem(q as never, 'Romatec', `${txt}\nA loja vai confirmar a retirada; você recebe o aviso.`), { titulo: `🧾 ${q.numero}: material retirado pela Romatec`, corpo: txt, tag: 'req-' + q.id }));
+    const envV = vs.map((v) => av.avisar(v, av.textoConfirmarRetirada(v, q as never), { titulo: `📦 ${q.numero}: confirme a retirada`, corpo: `${q.retirado_por_nome} retirou — toque para confirmar.`, tag: 'req-' + q.id }));
+    const env = await Promise.all([...envE, ...envV]);
+    avisados = env.filter((e) => e.ok).length;
+  }
+  return { ok: true, avisados, alertas: q?.alertas ?? [] };
+}));
 router.post('/requisicoes/:id/mensagem', h(async (req) => {
   const rid = id(req.params.id);
   const q = await repo.obterRequisicao({ id: rid });

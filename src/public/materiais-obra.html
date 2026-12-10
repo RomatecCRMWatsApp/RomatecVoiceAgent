@@ -240,7 +240,7 @@ document.addEventListener('click', async (ev) => {
   } catch (e) { toast(e.message, true); }
   b.disabled = false; b.textContent = '📲 Reenviar PDF aos retirantes';
 });
-const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Conferida', DEVOLVER_NOTA: '↩️ Nota devolvida', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada p/ autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Acerto', INVENTARIO: '🗃️ Inventário', PDF_RETIRANTE: '📲 PDF enviado ao retirante', AVISO_AUTORIZACAO: '📲 Aviso no WhatsApp ao empreendedor', LEMBRETE_AUTORIZACAO: '⏰ Lembrete no WhatsApp ao empreendedor', PDF_AUTORIZANTE: '📄 Requisição assinada enviada a quem assinou' };
+const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Conferida', DEVOLVER_NOTA: '↩️ Nota devolvida', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada p/ autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Acerto', INVENTARIO: '🗃️ Inventário', PDF_RETIRANTE: '📲 PDF enviado ao retirante', AVISO_AUTORIZACAO: '📲 Aviso no WhatsApp ao empreendedor', LEMBRETE_AUTORIZACAO: '⏰ Lembrete no WhatsApp ao empreendedor', PDF_AUTORIZANTE: '📄 Requisição assinada enviada a quem assinou', NOTA_GESTAO: '🧾 Nota registrada pela Romatec', RETIRADA_CONFIRMADA: '✅ Loja confirmou a retirada' };
 async function detalhe(idr) {
   S.reqAberta = idr;
   modal('<div class="muted">Carregando…</div>');
@@ -254,6 +254,7 @@ async function detalhe(idr) {
   if (q.status === 'retirada' && !q.acerto_id) bt.push('<button class="btn btn-primary btn-sm" data-ac="conferir">✅ Conferir nota</button>', '<button class="btn btn-ghost btn-sm" data-ac="devolver_nota">↩️ Devolver nota</button>');
   if (['aguardando_aprovacao', 'recusada'].includes(q.status)) bt.push('<button class="btn btn-ghost btn-sm" data-ac="reenviar_aprovacao">🔁 Reenviar ao empreendedor</button>');
   if (['aguardando_aprovacao', 'aprovada', 'acatada'].includes(q.status)) bt.push('<button class="btn btn-danger btn-sm" data-ac="cancelar">⛔ Cancelar</button>');
+  if (['aprovada', 'acatada', 'retirada'].includes(q.status) && !q.acerto_id) bt.push(`<button class="btn btn-gold btn-sm" id="bNotaG">🧾 ${q.status === 'retirada' ? 'Substituir a nota' : 'Registrar nota (retirei)'}</button>`);
   if (q.status === 'conferida' && !q.inventario_nota_id && q.finalidade !== 'empresa') bt.push('<button class="btn btn-gold btn-sm" id="bInv">🗃️ Lançar no inventário</button>');
   modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0;border:0">${esc(q.numero)}</h2><button class="btn btn-ghost btn-sm" onclick="fecharModal()">Fechar ✕</button></div>
     <div><span class="pill p-${q.status}">${esc(ROT[q.status] || q.status)}</span></div>
@@ -265,6 +266,7 @@ async function detalhe(idr) {
     ${q.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td class="r">${qtd(i.qtd_solicitada)} ${esc(i.unidade)}</td>${temEnt ? `<td class="r">${qtd(i.qtd_fornecida)}</td><td class="r">${brl(i.valor_unitario)}</td><td class="r">${brl(i.valor_total)}</td>` : ''}</tr>`).join('')}</table></div>
     ${q.aprovado_em ? `<h3>✍️ Autorização</h3><img class="ass-img" src="${esc(q.assinatura_png || '')}" alt=""><div class="muted">${esc(q.aprovado_por_nome)} · CPF ${cpfFmt(q.aprovado_por_cpf)} · ${dh(q.aprovado_em)} · IP ${esc(q.aprovado_ip || '—')}</div>` : ''}
     ${q.nota_enviada_em ? `<h3>🧾 Nota</h3><div>NF <b>${esc(q.nota_numero || 's/n')}</b> · ${dt(q.nota_data)} · <b>${brl(q.nota_valor)}</b> · retirou <b>${esc(q.retirado_por_nome)}</b> · enviada por ${esc(q.nota_enviada_por)} em ${dh(q.nota_enviada_em)}</div>
+      ${Number(q.nota_pela_gestao) ? (q.retirada_confirmada_em ? `<div class="muted">✅ Loja confirmou a retirada: <b>${esc(q.retirada_confirmada_por)}</b> · ${dh(q.retirada_confirmada_em)}</div>` : '<div class="alerta">⏳ Aguardando o vendedor confirmar a retirada no portal (avisado no WhatsApp).</div>') : ''}
       <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="abrir('/requisicoes/${q.id}/nota')">📎 Ver nota</button>` : ''}
     <div class="row" style="margin-top:12px">${bt.join('')}<button class="btn btn-ghost btn-sm" onclick="abrir('/requisicoes/${q.id}/autorizacao.pdf')">📄 Autorização PDF</button>${q.aprovado_em && q.status !== 'cancelada' ? `<button class="btn btn-ghost btn-sm" id="bPdfRet">📲 Reenviar PDF aos retirantes</button>` : ''}${['aguardando_aprovacao', 'recusada'].includes(q.status) ? '<button class="btn btn-ghost btn-sm" id="bEditar">✏️ Editar itens</button>' : ''}</div>
     ${verAqui.length ? `<div class="row" style="margin-top:8px">${botoesVer(verAqui)}</div>` : ''}
@@ -284,7 +286,43 @@ async function detalhe(idr) {
   ligarVer($('#modalIn'));
   if ($('#bInv')) $('#bInv').onclick = async () => { try { const r = await api(`/requisicoes/${q.id}/inventario`, { method: 'POST' }); toast(`Lançada no inventário ✅ (${r.itens} itens)`); detalhe(q.id); } catch (e) { toast(e.message, true); } };
   if ($('#bEditar')) $('#bEditar').onclick = () => editarItens(q);
+  if ($('#bNotaG')) $('#bNotaG').onclick = () => formNotaGestao(q);
   $('#bMsg').onclick = async () => { const texto = $('#txtMsg').value.trim(); if (!texto) return; try { const r = await api(`/requisicoes/${q.id}/mensagem`, { method: 'POST', body: { texto } }); toast(`Enviada ✅ (${r.avisados} no WhatsApp)`); detalhe(q.id); } catch (e) { toast(e.message, true); } };
+}
+
+// v3.230.0: a Romatec retirou o material — sobe a nota (foto na hora, foto da galeria ou PDF)
+function formNotaGestao(q) {
+  modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0;border:0">🧾 Nota da ${esc(q.numero)}</h2><button class="btn btn-ghost btn-sm" onclick="detalhe(${q.id})">← Voltar</button></div>
+    <p class="muted">Só para quando <b>você mesmo</b> retirou na loja. O empreendedor é avisado e o <b>vendedor confirma a retirada</b> no portal (WhatsApp + app).</p>
+    <label>1. Nota (foto ou PDF)</label>
+    <div class="row" style="gap:8px"><label class="btn btn-primary btn-sm" style="cursor:pointer">📷 Tirar foto<input type="file" id="ngCam" accept="image/*" capture="environment" hidden></label>
+      <label class="btn btn-ghost btn-sm" style="cursor:pointer">📎 Foto da galeria ou PDF<input type="file" id="ngArq" accept="image/*,application/pdf" hidden></label></div>
+    <div class="muted" id="ngNome" style="margin-top:4px">Nenhum arquivo.</div><img id="ngPrev" alt="" hidden style="max-width:100%;max-height:260px;border-radius:10px;margin-top:6px">
+    <label>2. Quem retirou</label><select id="ngRet"><option value="0">Eu — gestão Romatec</option>${q.retirantes.map((r) => `<option value="${r.id}">${esc(r.nome)}</option>`).join('')}</select>
+    <div class="grid2"><div><label>Nº da nota</label><input id="ngNum" value="${esc(q.nota_numero || '')}" placeholder="Ex.: 037228/01"></div><div><label>Data</label><input id="ngData" type="date" value="${esc((q.nota_data || new Date().toISOString()).slice(0, 10))}"></div></div>
+    <label>3. Itens (como saíram na nota)</label>
+    ${q.itens.map((i) => `<div class="card ng-it" data-it="${i.id}" style="padding:8px;margin:6px 0"><b>${esc(i.descricao)}</b> <span class="muted">· autorizado ${qtd(i.qtd_solicitada)} ${esc(i.unidade)}</span>
+      <input class="ngD" value="${esc(i.descricao_nota || '')}" placeholder="Descrição na nota (vazio = igual ao pedido)" style="margin-top:4px">
+      <div class="grid2"><div><label>Entregue</label><input class="ngQ" type="number" step="any" inputmode="decimal" value="${i.qtd_fornecida ?? i.qtd_solicitada}"></div><div><label>Valor total (opcional)</label><input class="ngV" type="number" step="0.01" inputmode="decimal" value="${i.valor_total ?? ''}"></div></div></div>`).join('')}
+    <label>4. Valor total da nota (opcional — nota de entrega sem preço pode ficar vazio)</label><input id="ngValor" type="number" step="0.01" inputmode="decimal" value="${q.nota_valor ?? ''}">
+    <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="ngOk">📤 Registrar e avisar</button></div>`);
+  let arq = null;
+  const pegar = async (f) => {
+    if (!f) return;
+    try { arq = await lerArquivo(f, 1800); $('#ngNome').textContent = '✅ ' + arq.nome; const p = $('#ngPrev'); if (String(arq.dataUrl).startsWith('data:image')) { p.src = arq.dataUrl; p.hidden = false; } else p.hidden = true; }
+    catch (e) { arq = null; toast(e.message, true); }
+  };
+  $('#ngCam').onchange = (e) => pegar(e.target.files[0]);
+  $('#ngArq').onchange = (e) => pegar(e.target.files[0]);
+  $('#ngOk').onclick = async () => {
+    if (!arq) { toast('Tire a foto ou anexe o PDF da nota.', true); return; }
+    const itens = $$('.ng-it').map((d) => ({ id: Number(d.dataset.it), qtd_fornecida: d.querySelector('.ngQ').value, valor_total: d.querySelector('.ngV').value || null, descricao_nota: d.querySelector('.ngD').value }));
+    $('#ngOk').disabled = true;
+    try {
+      const r = await api(`/requisicoes/${q.id}/nota-gestao`, { method: 'POST', body: { arquivo: arq.dataUrl, arquivo_nome: arq.nome, retirado_por_id: Number($('#ngRet').value), nota_numero: $('#ngNum').value, nota_data: $('#ngData').value, nota_valor: $('#ngValor').value || null, itens } });
+      toast(`Nota registrada ✅ · ${r.avisados} aviso(s) no WhatsApp`); detalhe(q.id); abaReq();
+    } catch (e) { toast(e.message, true); $('#ngOk').disabled = false; }
+  };
 }
 
 function linhaItem(i = {}) {

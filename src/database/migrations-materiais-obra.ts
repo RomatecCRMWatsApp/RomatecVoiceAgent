@@ -338,6 +338,10 @@ export async function runMateriaisObraMigrations(): Promise<void> {
   await exec("ALTER TABLE obra_requisicoes ADD COLUMN finalidade VARCHAR(10) NOT NULL DEFAULT 'obra'", 'obra_requisicoes.finalidade');
   // v3.228.0: acerto separado com a loja para as compras de uso da empresa (obra_id = 0, numeração AC-EMP-xxx).
   await exec("ALTER TABLE obra_material_acertos ADD COLUMN finalidade VARCHAR(10) NOT NULL DEFAULT 'obra'", 'obra_material_acertos.finalidade');
+  // v3.230.0: nota subida pela gestão (a Romatec retirou) → a loja confirma que a mercadoria saiu
+  await exec('ALTER TABLE obra_requisicoes ADD COLUMN nota_pela_gestao TINYINT(1) NOT NULL DEFAULT 0', 'obra_requisicoes.nota_pela_gestao');
+  await exec('ALTER TABLE obra_requisicoes ADD COLUMN retirada_confirmada_em DATETIME NULL', 'obra_requisicoes.retirada_confirmada_em');
+  await exec('ALTER TABLE obra_requisicoes ADD COLUMN retirada_confirmada_por VARCHAR(150) NULL', 'obra_requisicoes.retirada_confirmada_por');
 
   // Histórico imutável (quem fez o quê, quando, de onde) — trilha de auditoria; tipo MENSAGEM = conversa gestor/empreendedor/loja
   await exec(`
