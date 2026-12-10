@@ -53,7 +53,17 @@ export function textoRetirante(nome: string, r: { numero: string; obra_nome: str
     `👉 Apresente o *PDF abaixo* e um *documento com foto* na loja. Só retire os itens listados. Na retirada, *assine a nota* da loja.${ASS}`;
 }
 
+export const textoCopiaAssinada = (nome: string, r: { numero: string; obra_nome: string | null; loja_nome: string; selo_autorizacao?: string | null }) =>
+  `✅ ${primeiro(nome)}, você *autorizou e assinou* a requisição *${r.numero}* (${r.obra_nome ?? 'Obra'} · ${r.loja_nome}).\n\nSegue abaixo o *requerimento assinado em PDF*, com o selo de autenticidade${r.selo_autorizacao ? ` ${String(r.selo_autorizacao).slice(0, 16)}…` : ''}. A loja e quem vai retirar já foram avisados.${ASS}`;
 export const gestorFone = () => process.env.MATERIAIS_GESTOR_WHATSAPP || process.env.CEO_WHATSAPP_PHONE || null;
+/** v3.229.0: gestão recebe no WhatsApp E no celular (push), como no CRM. Nunca lança erro. */
+export async function avisarGestor(texto: string, titulo: string, corpo?: string): Promise<void> {
+  const g = gestorFone();
+  await Promise.all([
+    g ? enviar(g, texto) : null,
+    import('./materiaisPush').then((m) => m.pushGestores({ titulo, corpo: corpo ?? texto.replace(/[*_]/g, '').split('\n').filter(Boolean).slice(0, 3).join(' · ') })).catch(() => 0),
+  ]);
+}
 
 export function textoConvite(p: { nome: string; tipo: 'empreendedor' | 'vendedor' }, convite: string, extra: string | null): string {
   const papel = p.tipo === 'empreendedor'
@@ -70,10 +80,19 @@ export const textoCodigo = (nome: string, codigo: string) =>
 export interface ReqAviso { id: number; numero: string; obra_nome: string | null; loja_nome: string; retirantes_resumo: string; valor_limite: number | null; itens: Array<{ descricao: string; unidade: string; qtd_solicitada: number }> }
 const listaItens = (r: ReqAviso) => r.itens.slice(0, 12).map((i) => `• ${Number(i.qtd_solicitada).toLocaleString('pt-BR')} ${i.unidade} — ${i.descricao}`).join('\n') + (r.itens.length > 12 ? `\n• … e mais ${r.itens.length - 12}` : '');
 
-export const textoPedirAutorizacao = (p: Participante, r: ReqAviso) =>
-  `📝 ${primeiro(p.nome)}, a Romatec pede sua *autorização* para retirada de material.\n\n*${r.numero}* · ${r.obra_nome ?? 'Obra'}\n🏪 Loja: ${r.loja_nome}\n👷 Podem retirar: ${r.retirantes_resumo}` +
-  `${r.valor_limite != null ? `\n💰 Limite: R$ ${fmtBRL(r.valor_limite)}` : ''}\n\n${listaItens(r)}\n\nAbra para *assinar* ou recusar:\n${linkPortal('/#req-' + r.id)}${ASS}`;
+// v3.229.0: lembrete + passo a passo do app para quem ainda não ativou os avisos
+export const passoAPassoApp = () =>
+  `\n\n📲 *Ative o aplicativo para receber os pedidos na hora:*\n1️⃣ Abra o link acima no celular e entre com seu *CPF e senha* (ou peça o código no WhatsApp)\n` +
+  `2️⃣ Instale: *iPhone* › Compartilhar › _Adicionar à Tela de Início_ · *Android* › menu ⋮ › _Instalar app_\n` +
+  `3️⃣ Abra pelo ícone da Romatec e toque em *🔔 Ativar avisos com som*\n📘 Passo a passo com fotos: ${getBaseUrl()}/materiais/guia/empreendedor`;
+export const textoPedirAutorizacao = (p: Participante, r: ReqAviso, o: { semApp?: boolean; lembrete?: number } = {}) =>
+  `${o.lembrete ? `⏰ *Lembrete:* ${primeiro(p.nome)}, a requisição abaixo ainda espera a sua autorização.` : `📝 ${primeiro(p.nome)}, a Romatec pede sua *autorização* para retirada de material.`}\n\n*${r.numero}* · ${r.obra_nome ?? 'Obra'}\n🏪 Loja: ${r.loja_nome}\n👷 Podem retirar: ${r.retirantes_resumo}` +
+  `${r.valor_limite != null ? `\n💰 Limite: R$ ${fmtBRL(r.valor_limite)}` : ''}\n\n${listaItens(r)}\n\n👉 Toque para *autorizar e assinar* pelo aplicativo (ou recusar):\n${linkPortal('/#req-' + r.id)}${o.semApp ? passoAPassoApp() : ''}${ASS}`;
 
+// v3.229.0: pré-aviso à loja — chega junto com o pedido ao empreendedor, mas só libera depois da assinatura dele
+export const textoPreAvisoLoja = (p: Participante, r: ReqAviso, empreendedores: string) =>
+  `🕓 ${primeiro(p.nome)}, a Romatec abriu uma *requisição de material* para a ${r.loja_nome} — *aguardando a autorização* de ${empreendedores || 'o empreendedor'}.\n\n*${r.numero}* · ${r.obra_nome ?? 'Obra'}\n👷 Vão retirar: ${r.retirantes_resumo}` +
+  `${r.valor_limite != null ? `\n💰 Limite: R$ ${fmtBRL(r.valor_limite)}` : ''}\n\n${listaItens(r)}\n\n⚠️ *Ainda NÃO entregue.* Pode separar o material; assim que ele assinar, chega outra mensagem com a autorização para liberar a venda.${ASS}`;
 export const textoAutorizadaLoja = (p: Participante, r: ReqAviso, autorizou: string) =>
   `✅ ${primeiro(p.nome)}, nova *autorização de retirada* para a ${r.loja_nome}.\n\n*${r.numero}* · ${r.obra_nome ?? 'Obra'}\n✍️ Autorizado por: ${autorizou}\n👷 Podem retirar (confira a foto): ${r.retirantes_resumo}` +
   `${r.valor_limite != null ? `\n💰 Limite: R$ ${fmtBRL(r.valor_limite)}` : ''}\n\n${listaItens(r)}\n\nLibere a venda e, na retirada, envie a foto da nota assinada:\n${linkPortal('/#req-' + r.id)}${ASS}`;

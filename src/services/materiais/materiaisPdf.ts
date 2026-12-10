@@ -90,7 +90,7 @@ export function htmlAutorizacao(r: DadosAutorizacao, x: ExtrasPdf = {}): string 
   const obras = r.rateio_txt ? `${esc(r.rateio_txt)} <i>(material compartilhado — cada obra responde pelo seu percentual)</i>` : esc(r.obra_nome ?? '—');
   const limite = r.valor_limite != null ? `até o valor de <b>R$ ${fmtBRL(r.valor_limite)}</b>` : 'sem limite de valor definido';
   const autorizante = r.aprovado_por_nome ? `<b>${esc(r.aprovado_por_nome)}</b>, CPF ${cpfMask(r.aprovado_por_cpf)}` : 'o(a) EMPREENDEDOR(A) responsável pela obra';
-  const eventos = (r.eventos ?? []).filter((e) => e.tipo !== 'MENSAGEM');
+  const eventos = (r.eventos ?? []).filter((e) => !['MENSAGEM', 'AVISO_AUTORIZACAO', 'LEMBRETE_AUTORIZACAO', 'PDF_AUTORIZANTE'].includes(e.tipo));
   const empresa = r.finalidade === 'empresa';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${CSS}${CSS_REQ}</style></head><body><div class="corpo">
   <div class="cab">${x.logoRomatec ? `<img class="lg" src="${x.logoRomatec}" alt="Romatec">` : ''}

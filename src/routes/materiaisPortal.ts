@@ -209,8 +209,7 @@ router.get('/api/cadastro/:convite', h(async (req) => {
 }));
 router.post('/api/cadastro/:convite', h(async (req) => {
   const p = await repo.concluirCadastro(String(req.params.convite), req.body ?? {}, ip(req));
-  const g = av.gestorFone();
-  if (g) await av.enviar(g, `🆕 *Portal de Materiais*: ${p.nome} (${p.tipo}) completou o cadastro e aguarda você liberar o acesso.\n\n${av.linkPortal('').replace('/materiais', '/materiais-obra.html#pessoas')}`);
+  await av.avisarGestor(`🆕 *Portal de Materiais*: ${p.nome} (${p.tipo}) completou o cadastro e aguarda você liberar o acesso.\n\n${av.linkPortal('').replace('/materiais', '/materiais-obra.html#pessoas')}`, '🆕 Cadastro aguardando liberação', `${p.nome} (${p.tipo}) — toque para liberar.`);
   return { ok: true, status: p.status };
 }));
 
@@ -237,7 +236,7 @@ router.post('/api/entrar', h(async (req) => {
 }));
 
 // v3.226.1: assim que o empreendedor assina, cada retirante recebe no WhatsApp o PDF da autorização para apresentar na loja.
-export async function enviarPdfRetirantes(reqId: number, autorizou: string): Promise<{ enviados: number; sem_fone: number }> {
+export async function enviarPdfRetirantes(reqId: number, autorizou: string, o: { autorizante?: { nome: string; whatsapp: string | null } } = {}): Promise<{ enviados: number; sem_fone: number }> {
   let enviados = 0, semFone = 0;
   try {
     const q = await repo.obterRequisicao({ id: reqId }, { assinatura: true, eventos: true });
@@ -251,6 +250,12 @@ export async function enviarPdfRetirantes(reqId: number, autorizou: string): Pro
     }
     await repo.registrarEvento(reqId, 'PDF_RETIRANTE', 'gestao', 'Sistema',
       `PDF da autorização enviado no WhatsApp de ${enviados} retirante(s)${semFone ? ` · ${semFone} sem telefone cadastrado` : ''}`);
+    // v3.229.0: cópia da requisição assinada para quem assinou e para a gestão
+    if (o.autorizante) {
+      const ea = await av.enviarPdf(o.autorizante.whatsapp, av.textoCopiaAssinada(o.autorizante.nome, q as never), b64, nome);
+      const g = av.gestorFone(); if (g) await av.enviarPdf(g, `📄 Requisição *${q.numero}* assinada por ${o.autorizante.nome} — cópia em PDF.`, b64, nome);
+      await repo.registrarEvento(reqId, 'PDF_AUTORIZANTE', 'gestao', 'Sistema', `Requisição assinada (PDF) ${ea.ok ? 'enviada' : `NÃO enviada (${ea.erro ?? 'falha'})`} no WhatsApp de ${o.autorizante.nome}${g ? ' e da gestão' : ''}`);
+    }
   } catch (e) { console.warn('[materiais] PDF para retirantes:', (e as Error).message); }
   return { enviados, sem_fone: semFone };
 }
@@ -302,7 +307,8 @@ router.get('/api/eu', h(async (req) => {
   const obras = p.tipo === 'empreendedor' ? await repo.obrasDoParticipante(p.id) : [];
   const todas = obras.length ? (await repo.listarObras()).filter((o) => obras.includes(Number(o.id))) : [];
   const loja = p.loja_id ? await repo.obterLoja(p.loja_id) : null;
-  return { id: p.id, tipo: p.tipo, nome: p.nome, loja: loja?.nome ?? null, obras: todas.map((o) => ({ id: o.id, nome: o.nome })), parceiro: parceiroDoConvite({ tipo: p.tipo, loja_nome: loja?.nome ?? null, obras_nomes: todas.map((o) => String(o.nome)) }), visualizacao: emVisualizacao(req), status: p.status };
+  const avisos_ativos = await push.aparelhosDe(p.id); // v3.229.0
+  return { avisos_ativos, id: p.id, tipo: p.tipo, nome: p.nome, loja: loja?.nome ?? null, obras: todas.map((o) => ({ id: o.id, nome: o.nome })), parceiro: parceiroDoConvite({ tipo: p.tipo, loja_nome: loja?.nome ?? null, obras_nomes: todas.map((o) => String(o.nome)) }), visualizacao: emVisualizacao(req), status: p.status };
 }));
 
 // v3.225.0: avisos no celular (Web Push). Sem chaves VAPID → chave null e o app usa só o aviso com som.
@@ -365,9 +371,9 @@ router.post('/api/requisicoes/:id/autorizar', h(async (req) => {
   const q = await repo.obterRequisicao({ id: rid });
   const vs = q ? await repo.vendedoresDaLoja(Number(q.loja_id)) : [];
   const envios = await Promise.all(vs.map((v) => av.avisar(v, av.textoAutorizadaLoja(v, q as never, p.nome), { titulo: '✅ Autorização liberada para venda', corpo: `${(q as { numero?: string } | null)?.numero ?? ''} assinada por ${p.nome} — toque para liberar.`, tag: 'req-' + rid })));
-  const g = av.gestorFone();
-  if (q && g) await av.enviar(g, av.textoGestor(q as never, `✍️ Autorizada e assinada por ${p.nome}. ${vs.length ? `Loja avisada (${envios.filter((e) => e.ok).length}/${vs.length}).` : '⚠️ A loja não tem vendedor com acesso liberado.'}`));
-  if (q) void enviarPdfRetirantes(rid, p.nome);
+  if (q) await av.avisarGestor(av.textoGestor(q as never, `✍️ Autorizada e assinada por ${p.nome}. ${vs.length ? `Loja avisada (${envios.filter((e) => e.ok).length}/${vs.length}).` : '⚠️ A loja não tem vendedor com acesso liberado.'}`), `✍️ ${q.numero} autorizada`, `Assinada por ${p.nome} · ${q.loja_nome}`);
+  // v3.229.0: depois da assinatura, a requisição assinada (PDF) vai para quem retira, para quem assinou e para a gestão
+  if (q) void enviarPdfRetirantes(rid, p.nome, { autorizante: p });
   return { ok: true, lojas_avisadas: envios.filter((e) => e.ok).length, sem_vendedor: vs.length === 0 };
 }));
 router.post('/api/requisicoes/:id/recusar', h(async (req) => {
@@ -375,8 +381,7 @@ router.post('/api/requisicoes/:id/recusar', h(async (req) => {
   if (p.tipo !== 'empreendedor') throw new RegraErro('SEM_ACESSO', 'Só o empreendedor recusa.', 403);
   const rid = await repo.decidirEmpreendedor(p, id(req.params.id), 'recusar', { motivo: req.body?.motivo, ip: ip(req), agente: String(req.headers['user-agent'] ?? '') });
   const q = await repo.obterRequisicao({ id: rid });
-  const g = av.gestorFone();
-  if (q && g) await av.enviar(g, av.textoGestor(q as never, `❌ Recusada por ${p.nome}: ${String(req.body?.motivo ?? '')}`));
+  if (q) await av.avisarGestor(av.textoGestor(q as never, `❌ Recusada por ${p.nome}: ${String(req.body?.motivo ?? '')}`), `❌ ${q.numero} recusada`, `${p.nome}: ${String(req.body?.motivo ?? '')}`);
   return { ok: true };
 }));
 router.post('/api/requisicoes/:id/liberar', h(async (req) => {
@@ -384,8 +389,7 @@ router.post('/api/requisicoes/:id/liberar', h(async (req) => {
   if (p.tipo !== 'vendedor') throw new RegraErro('SEM_ACESSO', 'Só o vendedor da loja libera a venda.', 403);
   const rid = await repo.acatarVendedor(p, id(req.params.id), { obs: req.body?.obs ?? null, ip: ip(req) });
   const q = await repo.obterRequisicao({ id: rid });
-  const g = av.gestorFone();
-  if (q && g) await av.enviar(g, av.textoGestor(q as never, `🏪 ${q.loja_nome}: venda liberada por ${p.nome}.`));
+  if (q) await av.avisarGestor(av.textoGestor(q as never, `🏪 ${q.loja_nome}: venda liberada por ${p.nome}.`), `🏪 ${q.numero}: venda liberada`, `${q.loja_nome} · ${p.nome}`);
   return { ok: true };
 }));
 router.post('/api/requisicoes/:id/nota', h(async (req) => {
@@ -400,8 +404,7 @@ router.post('/api/requisicoes/:id/nota', h(async (req) => {
   const q = await repo.obterRequisicao({ id: rid });
   if (q) {
     const txt = `🧾 Nota ${q.nota_numero ?? 's/n'} de R$ ${Number(q.nota_valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} — retirado por ${q.retirado_por_nome}.${q.alertas.length ? '\n⚠️ ' + q.alertas.join('\n⚠️ ') : ''}`;
-    const g = av.gestorFone();
-    if (g) await av.enviar(g, av.textoGestor(q as never, txt + '\nConfira no painel.'));
+    await av.avisarGestor(av.textoGestor(q as never, txt + '\nConfira no painel.'), `🧾 ${q.numero}: nota para conferir`, txt);
     for (const e of await empreendedoresDe(q)) await av.avisar(e, av.textoMensagem(q as never, q.loja_nome as string, txt), { titulo: '🧾 Nota enviada pela loja', corpo: txt });
   }
   return { ok: true, alertas: q?.alertas ?? [] };
@@ -415,8 +418,7 @@ router.post('/api/requisicoes/:id/mensagem', h(async (req) => {
   if (p.tipo === 'vendedor') destinos.push(...(await empreendedoresDe(q)));
   else if (STATUS_LOJA.includes(String(q.status))) destinos.push(...(await repo.vendedoresDaLoja(Number(q.loja_id))));
   const de = `${p.nome}${p.tipo === 'vendedor' ? ` (${q.loja_nome})` : ' (empreendedor)'}`;
-  const g = av.gestorFone();
-  await Promise.all([...destinos.filter((d) => d.id !== p.id).map((d) => av.avisar(d, av.textoMensagem(q as never, de, texto), { titulo: `💬 Mensagem de ${de}`, corpo: texto })), g ? av.enviar(g, av.textoMensagem(q as never, de, texto)) : null]);
+  await Promise.all([...destinos.filter((d) => d.id !== p.id).map((d) => av.avisar(d, av.textoMensagem(q as never, de, texto), { titulo: `💬 Mensagem de ${de}`, corpo: texto })), av.avisarGestor(av.textoMensagem(q as never, de, texto), `💬 ${q.numero}: mensagem de ${de}`, texto)]);
   return { ok: true };
 }));
 router.get('/api/requisicoes/:id/nota', h(async (req, res) => {

@@ -6044,6 +6044,8 @@ app.listen(PORT, () => {
     .then(m => m.iniciarTickerCobrancaParcelas()) // v3.12.0: cobranca automatica de parcelas (6h cron)
     .then(() => import('./jobs/lembretesDiligencias'))
     .then(m => m.iniciarJobLembretesDiligencias()) // v3.54.0: lembrete D-1 das diligências (08:00 BRT)
+    .then(() => import('./services/materiais/materiaisAvisoAutorizacao'))
+    .then(m => m.iniciarLembretesAutorizacao()) // v3.229.0: relembra o empreendedor no WhatsApp até autorizar
     .catch(err => console.warn('[Memory] Init failed (continuing without DB):', err));
 
   // v1.39.1: sync contatos CRM → memória ZAYRA (1x ao boot + 1x/dia 04:00 BRT)

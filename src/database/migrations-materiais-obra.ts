@@ -126,6 +126,22 @@ export async function runMateriaisObraMigrations(): Promise<void> {
       CONSTRAINT fk_push_part FOREIGN KEY (participante_id) REFERENCES obra_participantes(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `, 'tabela obra_push_inscricoes');
+  // v3.229.0: avisos no celular também para a gestão (Romatec), no painel /materiais-obra.html
+  await exec(`
+    CREATE TABLE IF NOT EXISTS obra_push_gestor (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      usuario VARCHAR(64) NULL,
+      usuario_nome VARCHAR(150) NULL,
+      endpoint VARCHAR(1000) NOT NULL,
+      endpoint_hash CHAR(64) GENERATED ALWAYS AS (SHA2(endpoint, 256)) STORED,
+      p256dh VARCHAR(200) NOT NULL,
+      auth VARCHAR(100) NOT NULL,
+      agente VARCHAR(250) NULL,
+      criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_push_gestor_endpoint (endpoint_hash)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `, 'tabela obra_push_gestor');
 
   // Empreendedor ↔ obras dele (uma pessoa pode ter várias obras; uma obra pode ter mais de um autorizador)
   await exec(`

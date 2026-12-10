@@ -431,7 +431,9 @@ async function ativarAvisos() {
   } catch (e) { toast('Não consegui ativar os avisos: ' + e.message, true); }
 }
 function painelApp() {
-  if (S.eu.visualizacao || DEMO) return '';
+  // v3.229.0: no "Ver como" mostra (sem ação) os botões que a pessoa vê no celular dela
+  if (S.eu.visualizacao) return `<div class="card app-dicas" style="opacity:.85"><div class="dica">👁️ No celular de ${esc(String(S.eu.nome || '').split(' ')[0])} aparece aqui: <b>📲 Instalar o app</b> e <b>🔔 Ativar avisos com som</b> (até ele ativar). ${S.eu.avisos_ativos ? '✅ Ele já ativou os avisos em ' + S.eu.avisos_ativos + ' aparelho(s).' : '⚠️ Ele ainda <b>não ativou</b> os avisos no celular — por isso os pedidos também vão no WhatsApp.'}</div></div>`;
+  if (DEMO) return '';
   const avisosOk = ls.get('mat_avisos') === '1' && (!('Notification' in window) || Notification.permission === 'granted');
   const partes = [];
   if (!instalado()) {
@@ -519,7 +521,7 @@ function cardReq(q) {
     <div class="m">${dh(q.criado_em)}</div></div>`;
 }
 
-const ROT_EV = { CRIADA: '📝 Requisição criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada pela loja', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Nota conferida pela Romatec', DEVOLVER_NOTA: '↩️ Nota devolvida para correção', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada para autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Entrou no acerto', INVENTARIO: '🗃️ Lançada no inventário', PDF_RETIRANTE: '📲 Autorização em PDF enviada a quem vai retirar' };
+const ROT_EV = { CRIADA: '📝 Requisição criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada pela loja', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Nota conferida pela Romatec', DEVOLVER_NOTA: '↩️ Nota devolvida para correção', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada para autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Entrou no acerto', INVENTARIO: '🗃️ Lançada no inventário', PDF_RETIRANTE: '📲 Autorização em PDF enviada a quem vai retirar', AVISO_AUTORIZACAO: '📲 Aviso no WhatsApp ao empreendedor', LEMBRETE_AUTORIZACAO: '⏰ Lembrete no WhatsApp ao empreendedor', PDF_AUTORIZANTE: '📄 Requisição assinada enviada a quem assinou' };
 
 async function abrirReq(idr) {
   const c = $('#conteudo');

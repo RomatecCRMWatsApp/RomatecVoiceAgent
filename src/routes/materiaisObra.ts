@@ -6,8 +6,10 @@ import { Router, type Request, type Response } from 'express';
 import { requireAuth, type AuthedRequest } from '../middleware/auth';
 import * as repo from '../services/materiais/materiaisObraRepo';
 import * as av from '../services/materiais/materiaisAvisos';
+import * as push from '../services/materiais/materiaisPush';
 import { validarItens, lerNumero, lerArquivoDataUrl, RegraErro } from '../services/materiais/materiaisRegras';
 import { gerarVisualizacao } from './materiaisPortal';
+import { avisarEmpreendedoresDaRequisicao } from '../services/materiais/materiaisAvisoAutorizacao';
 import { htmlAutorizacao, extrasAutorizacao, htmlQuantitativo, pdfDeHtml, type DadosAutorizacao, type DadosQuantitativoPdf } from '../services/materiais/materiaisPdf';
 
 const router = Router();
@@ -100,21 +102,24 @@ router.post('/parceiros', h(async (req) => ({ id: await repo.salvarParceiro(null
 router.put('/parceiros/:id', h(async (req) => ({ id: await repo.salvarParceiro(id(req.params.id), req.body ?? {}) })));
 router.delete('/parceiros/:id', h(async (req) => { await repo.excluirParceiro(id(req.params.id)); return { ok: true }; }));
 
+// ── v3.229.0: avisos no celular da gestão ───────────────────────────────────
+router.get('/push/chave', h(async () => ({ chave: push.pushConfigurado() ? push.chavePublicaVapid() : null })));
+router.post('/push/inscrever', h(async (req) => {
+  const s = push.lerInscricao(req.body?.inscricao);
+  if (!s) throw new RegraErro('PUSH', 'Inscrição de aviso inválida.', 400);
+  await push.inscreverGestor(usuario(req), s, String(req.headers['user-agent'] ?? '') || null);
+  return { ok: true };
+}));
+router.post('/push/testar', h(async () => ({ ok: true, enviados: await push.pushGestores({ titulo: '🔔 Avisos da gestão ativados', corpo: 'Você vai ser avisado de autorizações, recusas, notas e mensagens.', tag: 'teste' }) })));
+
 // ── Requisições ──────────────────────────────────────────────────────────────
 router.get('/requisicoes', h(async (req) => {
   const obra = req.query.obra_id ? id(req.query.obra_id) : undefined;
   return { requisicoes: await repo.listarRequisicoes({ obra_id: obra }), resumo: obra ? await repo.resumoObra(obra) : null };
 }));
 
-async function avisarEmpreendedores(reqId: number) {
-  const q = await repo.obterRequisicao({ id: reqId });
-  if (!q) return [];
-  // v3.226.0: compartilhada → avisa os empreendedores de todas as obras (sem repetir a pessoa)
-  const obras = await repo.obrasDaRequisicao(Number(q.id), Number(q.obra_id));
-  const todos = (await Promise.all(obras.map((o) => repo.empreendedoresDaObra(o)))).flat();
-  const emps = todos.filter((p, i) => todos.findIndex((x) => x.id === p.id) === i);
-  return Promise.all(emps.map((p) => av.avisar(p, av.textoPedirAutorizacao(p, q as never), { titulo: '📝 Nova requisição para aprovar', corpo: `${(q as { numero?: string }).numero ?? ''} · ${(q as { obra_nome?: string }).obra_nome ?? ''} — toque para aprovar e assinar.`, tag: 'req-' + (q as { id?: number }).id })));
-}
+// v3.229.0: WhatsApp + app para todos os empreendedores das obras, com passo a passo do app e registro na trilha.
+const avisarEmpreendedores = (reqId: number) => avisarEmpreendedoresDaRequisicao(reqId);
 
 router.post('/obras/:obraId/requisicoes', h(async (req) => {
   const b = req.body ?? {};

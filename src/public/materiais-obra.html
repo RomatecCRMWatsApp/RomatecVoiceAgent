@@ -88,7 +88,7 @@
   <canvas id="aurora" class="aurora-faixa" aria-hidden="true"></canvas>
   <div class="k">Romatec · Gestão de Obra</div>
   <h1>Materiais da Obra</h1>
-  <div class="row" style="margin:0 0 8px;gap:6px"><a href="/obras" class="hlink">← Gestão de Obras</a><a href="/materiais" target="_blank" rel="noopener" class="hlink">🔗 Portal dos parceiros</a></div>
+  <div class="row" style="margin:0 0 8px;gap:6px"><a href="/obras" class="hlink">← Gestão de Obras</a><a href="/materiais" target="_blank" rel="noopener" class="hlink">🔗 Portal dos parceiros</a><button type="button" id="bAvisosG" class="hlink" style="background:none;border:1px solid currentColor;border-radius:8px;cursor:pointer;font:inherit">🔔 Ativar avisos</button></div>
   <select id="selObra"><option value="">Carregando obras…</option></select>
 </header>
 <nav id="abas">
@@ -128,6 +128,34 @@ function toast(t, erro) {
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* ok */ } } };
 
 const B = '/api/gestao-obra/materiais';
+// v3.229.0: avisos no celular para a gestão (mesmo app/serviço do portal — escopo /materiais)
+const avG = { get() { try { return localStorage.getItem('mat_avisos_gestao'); } catch { return null; } }, set() { try { localStorage.setItem('mat_avisos_gestao', '1'); } catch { /* sem storage */ } } };
+function b64U8(b) { const p = '='.repeat((4 - b.length % 4) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); }
+function rotuloAvisosG() {
+  const bt = document.getElementById('bAvisosG'); if (!bt) return;
+  const ok = avG.get() === '1' && 'Notification' in window && Notification.permission === 'granted';
+  bt.textContent = ok ? '🔔 Avisos ativos' : '🔔 Ativar avisos'; bt.style.opacity = ok ? '.75' : '1';
+}
+async function ativarAvisosGestao() {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const inst = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    toast(ios && !inst ? 'No iPhone: Compartilhar › Adicionar à Tela de Início, abra pelo ícone e toque de novo em 🔔.' : 'Este navegador não recebe avisos. Use o Chrome (Android/PC) ou o app instalado (iPhone).', true); return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Avisos bloqueados — libere as notificações deste site nas configurações.', true); return; }
+  try {
+    const { chave } = await api('/push/chave');
+    if (!chave) { toast('Avisos no celular ainda não configurados no servidor (chaves VAPID).', true); return; }
+    const reg = await navigator.serviceWorker.register('/materiais/sw.js', { scope: '/materiais' });
+    await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64U8(chave) });
+    await api('/push/inscrever', { method: 'POST', body: { inscricao: sub.toJSON() } });
+    avG.set(); await api('/push/testar', { method: 'POST', body: {} });
+    toast('Avisos da gestão ativados! 🔔 Chegou um aviso de teste.'); rotuloAvisosG();
+  } catch (e) { toast('Não consegui ativar: ' + e.message, true); }
+}
+document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('bAvisosG'); if (b) { b.onclick = ativarAvisosGestao; rotuloAvisosG(); } });
 async function api(caminho, opts = {}) {
   const r = await fetch(B + caminho, { method: opts.method || 'GET', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash); throw new Error('Faça login'); }
@@ -212,7 +240,7 @@ document.addEventListener('click', async (ev) => {
   } catch (e) { toast(e.message, true); }
   b.disabled = false; b.textContent = '📲 Reenviar PDF aos retirantes';
 });
-const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Conferida', DEVOLVER_NOTA: '↩️ Nota devolvida', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada p/ autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Acerto', INVENTARIO: '🗃️ Inventário', PDF_RETIRANTE: '📲 PDF enviado ao retirante' };
+const ROT_EV = { CRIADA: '📝 Criada', AUTORIZADA: '✍️ Autorizada e assinada', RECUSADA: '❌ Recusada', VENDA_LIBERADA: '🏪 Venda liberada', NOTA_ENVIADA: '🧾 Nota enviada', NOTA_REENVIADA: '🧾 Nota reenviada', CONFERIR: '✅ Conferida', DEVOLVER_NOTA: '↩️ Nota devolvida', CANCELAR: '⛔ Cancelada', REENVIAR_APROVACAO: '🔁 Reenviada p/ autorização', ITENS_ALTERADOS: '✏️ Itens alterados', ACERTO: '💰 Acerto', INVENTARIO: '🗃️ Inventário', PDF_RETIRANTE: '📲 PDF enviado ao retirante', AVISO_AUTORIZACAO: '📲 Aviso no WhatsApp ao empreendedor', LEMBRETE_AUTORIZACAO: '⏰ Lembrete no WhatsApp ao empreendedor', PDF_AUTORIZANTE: '📄 Requisição assinada enviada a quem assinou' };
 async function detalhe(idr) {
   S.reqAberta = idr;
   modal('<div class="muted">Carregando…</div>');
