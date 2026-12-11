@@ -1,0 +1,23 @@
+{
+  "_leia_me": "Copie para a pasta do projeto e ajuste. Tempos em segundos. 'de'/'ate' = tempo na FALA (apresentadora); 'tela' = trecho do vídeo de telas que acompanha aquela fala (é acelerado ou desacelerado para caber). Planeje os tempos com scripts/transcrever.py. Apague esta chave se quiser.",
+  "fala": "apresentadora.mp4",
+  "tela": "telas.mp4",
+  "saida": "video-final",
+  "aviso_ia": "Apresentadora virtual (IA)",
+  "tela_recorte": [1080, 1920, 0, 0],
+  "pip": {
+    "tamanho": 320,
+    "posicao": [736, 1560],
+    "cor_borda": "#C9A84C",
+    "recorte_fala": [720, 720, 0, 0]
+  },
+  "logo": { "arquivo": "logo.png", "largura": 380, "y": 150 },
+  "segmentos": [
+    { "de": 0.0, "ate": 2.3, "modo": "cheia" },
+    { "de": 2.3, "ate": 9.1, "modo": "pip", "tela": [0.3, 8.0], "posicao": [40, 140] },
+    { "de": 9.1, "ate": 20.9, "modo": "pip", "tela": [9.3, 26.0], "logo": true },
+    { "de": 20.9, "ate": 32.0, "modo": "pip", "tela": [27.3, 38.0], "logo": true },
+    { "de": 32.0, "ate": 34.4, "modo": "fim",
+      "cartao": ["WhatsApp oficial", "(99) 9 0000-0000", "Empresa · CRECI · Responsável"] }
+  ]
+}
