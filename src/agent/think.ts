@@ -172,6 +172,19 @@ export async function think(
     await ensureChatSession(sessionId, channel).catch(() => {});
   }
 
+  // v3.231.0: perguntas simples (hora, data, versão) respondem na hora, sem chamar a IA
+  if (!options.attachments?.length) {
+    const { respostaInstantanea } = await import('./instant');
+    const pronta = respostaInstantanea(userMessage);
+    if (pronta) {
+      if (!isExplicitSession) { addToSession('user', userMessage); addToSession('assistant', pronta); }
+      void saveConversation(sessionId, 'user', userMessage).catch(() => {});
+      void saveConversation(sessionId, 'assistant', pronta).catch(() => {});
+      if (isExplicitSession) void bumpSession(sessionId, channel).catch(() => {});
+      return { text: pronta, toolsUsed: [], sessionId };
+    }
+  }
+
   const memCtx       = await getMemoryContext().catch(() => '');
 
   // RAG semântico (v1.13): busca conversas similares em todo histórico.

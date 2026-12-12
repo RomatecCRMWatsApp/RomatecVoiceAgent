@@ -2502,7 +2502,19 @@ function cacheKey(name: string, input: Record<string, unknown>): string {
   return name + ':' + JSON.stringify(input);
 }
 
+/**
+ * v3.231.0: todo resultado de tool passa pelo filtro de dados sensíveis antes de voltar à IA
+ * (senhas, chaves de API, códigos de verificação, cartão). Ver src/agent/redact.ts.
+ */
 export async function executeTool(name: string, input: Record<string, unknown>): Promise<ToolResult> {
+  const r = await executeToolBruto(name, input);
+  try {
+    const { ocultarEmDados, ocultarSensiveis } = await import('./redact');
+    return { ...r, data: ocultarEmDados(r.data), error: r.error ? ocultarSensiveis(r.error) : r.error };
+  } catch { return r; }
+}
+
+async function executeToolBruto(name: string, input: Record<string, unknown>): Promise<ToolResult> {
   console.log(`[Tool] → ${name}`, JSON.stringify(input).slice(0, 200));
 
   // v1.45.0: gate por role (multi-tenant). Admin/CEO passam direto.

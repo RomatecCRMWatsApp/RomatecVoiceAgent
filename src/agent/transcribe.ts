@@ -80,8 +80,10 @@ export async function transcribeAudio(audioBuffer: Buffer, mimeType = 'audio/web
       console.log(`[Transcribe] Groq Whisper (${model}) — "${transcription.text.substring(0, 40)}..."`);
     }
 
+    // v3.231.0: tira trechos que o Whisper "inventa" quando o áudio é só ruído
+    const limpo = limparTranscricao(transcription.text, (transcription as any).segments);
     return {
-      text:     transcription.text,
+      text:     limpo,
       language: transcription.language,
       duration: transcription.duration,
     };
@@ -92,4 +94,38 @@ export async function transcribeAudio(audioBuffer: Buffer, mimeType = 'audio/web
       catch (e) { console.warn('[Transcribe] cleanup falhou:', (e as Error).message); }
     }
   }
+}
+
+// ── v3.231.0: filtro de transcrição fantasma (inspirado no Open Ultron, Apache-2.0) ──
+/** Frases que o Whisper costuma inventar em silêncio ou ruído (vêm de legendas de vídeo do treino) */
+const FANTASMAS = [
+  /legendas? (pela|por) (a )?comunidade amara\.org/i,
+  /legenda (por|adriana zanotto)/i,
+  /obrigad[oa] por assistir/i,
+  /inscreva-se no canal/i,
+  /transcri[çc][ãa]o e legendas/i,
+  /^\s*(tchau[, ]*)+\.?\s*$/i,
+  /^\s*(obrigad[oa]\.?\s*)+$/i,
+];
+
+interface SegmentoWhisper { text?: string; no_speech_prob?: number; avg_logprob?: number }
+
+/**
+ * Puro/testável. Com segmentos (verbose_json): descarta o trecho que o modelo marca como "sem fala"
+ * (no_speech_prob > 0,6) e de baixa confiança (avg_logprob < -1), e os que são frase fantasma conhecida.
+ * Sem segmentos: só tira as frases fantasma do texto.
+ */
+export function limparTranscricao(texto: string, segmentos?: SegmentoWhisper[] | null): string {
+  const fantasma = (t: string) => FANTASMAS.some(re => re.test(t.trim()));
+  if (Array.isArray(segmentos) && segmentos.length) {
+    const bons = segmentos.filter(s => {
+      const t = String(s.text ?? '').trim();
+      if (!t || fantasma(t)) return false;
+      const semFala = (s.no_speech_prob ?? 0) > 0.6 && (s.avg_logprob ?? 0) < -1;
+      return !semFala;
+    });
+    return bons.map(s => String(s.text).trim()).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  const t = String(texto ?? '').trim();
+  return fantasma(t) ? '' : t;
 }
