@@ -71,6 +71,7 @@ Tools destrutivas/sensíveis exigem 2 chamadas: 1ª SEM confirm → preview; mos
 
 ═══ MAPA DE TOOLS (use o nome correto, sem inventar) ═══
 AGENDA: criar_evento, listar_eventos_hoje/_semana, cancelar_evento, alarme_ios_criar, criar_alarme.
+AUDITORIA: ultimas_acoes (o que você executou: tool, quem pediu, se deu certo).
 CRM: listar_leads (param score=quente/morno/frio), buscar_lead, listar_campanhas, status_campanha, crm_criar/atualizar/apagar_lead, crm_criar/atualizar/apagar_contato, crm_atualizar/apagar_campanha, sincronizar_contatos_crm, buscar_contato_memoria.
 OBRAS: listar_obras, buscar_obra, criar/atualizar/apagar_obra, listar_etapas_obra, criar/atualizar/apagar_etapa, listar_transacoes_obra, criar_transacao_obra, listar_equipe_obra, criar/atualizar/apagar_membro_equipe, listar_materiais, criar/atualizar/apagar_material, ajustar_estoque_material, listar_diario_obra, registrar_diario_obra, resumo_obras.
 VISTORIAS: listar_vistorias, buscar_vistoria, criar_vistoria, apagar_vistoria. Para PDF mande o Chefe acessar /api/vistorias/:id/relatorio.
@@ -176,7 +177,18 @@ export async function think(
   if (!options.attachments?.length) {
     const { respostaInstantanea } = await import('./instant');
     const pronta = respostaInstantanea(userMessage);
-    if (pronta) {
+    // v3.232.0: agenda de hoje/da semana direto do calendário (pela executeTool, com a permissão do papel)
+    const comDados = pronta ? null : await (async () => {
+      const { respostaInstantaneaComDados } = await import('./instant');
+      const { runWithRequestContext, executeTool } = await import('./tools');
+      return runWithRequestContext(
+        { caller: options.caller ? { role: options.caller.role, nome: options.caller.nome } : null, sessionId },
+        () => respostaInstantaneaComDados(userMessage, executeTool),
+      );
+    })().catch(() => null);
+    const prontaFinal = pronta ?? comDados;
+    if (prontaFinal) {
+      const pronta = prontaFinal;
       if (!isExplicitSession) { addToSession('user', userMessage); addToSession('assistant', pronta); }
       void saveConversation(sessionId, 'user', userMessage).catch(() => {});
       void saveConversation(sessionId, 'assistant', pronta).catch(() => {});
@@ -269,7 +281,9 @@ export async function think(
     },
     () => pensarEmCascata(systemPrompt, history, userMessage, options.attachments),
   );
-  const text      = cascade.text;
+  // v3.232.0: chaves do servidor/API nunca saem na resposta (anexos vão à IA sem filtro)
+  const { protegerResposta } = await import('./redact');
+  const text      = protegerResposta(cascade.text);
   const toolsUsed = cascade.toolsUsed;
 
   if (!isExplicitSession) {

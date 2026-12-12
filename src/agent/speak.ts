@@ -20,11 +20,47 @@ async function speakOpenAI(text: string): Promise<Buffer> {
   return Buffer.from(await mp3.arrayBuffer());
 }
 
+/**
+ * v3.232.0 (ideia do Open Ultron): resposta longa é falada em pedaços por frase, gerados EM PARALELO
+ * (até 4 ao mesmo tempo) e emendados — o MP3 do Edge (mesmo formato) concatena sem corte.
+ * Puro/testável: divide em blocos de até `max` caracteres sem quebrar frase.
+ */
+export function dividirEmFrases(texto: string, max = 320): string[] {
+  const frases = texto.replace(/\s+/g, ' ').trim().match(/[^.!?…]+[.!?…]+["')\]]*\s*|[^.!?…]+$/g) ?? [texto];
+  const blocos: string[] = [];
+  let atual = '';
+  for (const f of frases) {
+    if ((atual + f).length > max && atual) { blocos.push(atual.trim()); atual = ''; }
+    atual += f;
+  }
+  if (atual.trim()) blocos.push(atual.trim());
+  return blocos;
+}
+
+async function emParalelo<T, R>(itens: T[], limite: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(itens.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, async () => {
+    while (i < itens.length) { const k = i++; out[k] = await fn(itens[k]); }
+  }));
+  return out;
+}
+
+async function speakEdgeEmPedacos(text: string): Promise<Buffer> {
+  const blocos = text.length > 400 ? dividirEmFrases(text) : [text];
+  if (blocos.length < 2) return speakEdge(text);
+  const partes = await emParalelo(blocos, 4, b => speakEdge(b));
+  if (partes.some(p => p.length < 100)) throw new Error('Edge TTS: pedaço vazio');
+  return Buffer.concat(partes);
+}
+
 export async function speak(text: string): Promise<Buffer> {
   if (PROVIDER === 'openai') return speakOpenAI(text);
 
   try {
-    const buf = await speakEdge(text);
+    let buf: Buffer;
+    try { buf = await speakEdgeEmPedacos(text); }
+    catch (e) { console.warn('[TTS] pedaços falharam, tentando o texto inteiro:', (e as Error)?.message); buf = await speakEdge(text); }
     if (buf.length < 100) throw new Error('Edge TTS retornou áudio vazio');
     console.log(`[TTS] ✅ Edge gerou ${buf.length} bytes (${(buf.length/1024).toFixed(1)} KB)`);
     return buf;

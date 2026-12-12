@@ -370,6 +370,8 @@ void (async () => {
 void (async () => {
   try { const m = await import('./database/migrations-tool-calls'); await m.runToolCallsMigrations(); }
   catch (err) { console.error('[tool-calls-migrations] FALHA fatal:', err); }
+  try { const m = await import('./database/migrations-acoes'); await m.runAcoesMigrations(); }
+  catch (err) { console.error('[acoes-migrations] FALHA fatal:', err); }
 })();
 // v3.128.0: Assinatura formal do Diário de Obra (diario_obra_assinaturas)
 void (async () => {

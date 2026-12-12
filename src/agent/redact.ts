@@ -70,3 +70,16 @@ export function ocultarEmDados<T>(dado: T, env: NodeJS.ProcessEnv = process.env,
   }
   return dado;
 }
+
+/**
+ * v3.232.0: proteção da RESPOSTA da ZAYRA. Anexos (imagem/PDF) vão direto para a IA e não dá para filtrar o
+ * arquivo; então o que nunca deve sair nas respostas — chaves do servidor, chaves de API, chave privada — é
+ * tirado do texto final. Senha/código que o próprio José pediu para ler continuam (ele é o dono do anexo).
+ */
+export function protegerResposta(texto: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (!texto) return texto;
+  let t = texto;
+  for (const v of segredosDoAmbiente(env)) t = t.split(v).join(OCULTO);
+  for (const p of PADROES) t = t.replace(p, OCULTO);
+  return t;
+}

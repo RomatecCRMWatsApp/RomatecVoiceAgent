@@ -51,3 +51,31 @@ describe('filtro de transcrição fantasma (v3.231.0)', () => {
     expect(limparTranscricao('Marca a visita')).toBe('Marca a visita');
   });
 });
+
+describe('v3.232.0: agenda instantânea, proteção da resposta e voz em pedaços', () => {
+  it('agenda de hoje sai da tool, sem IA', async () => {
+    const { respostaInstantaneaComDados } = await import('../agent/instant');
+    const exec = async (nome: string) => ({ success: true, data: nome === 'listar_eventos_hoje'
+      ? [{ titulo: 'Visita Bom Jardims', inicio: '2026-12-12T13:00:00Z' }] : [] });
+    expect(await respostaInstantaneaComDados('Zayra, minha agenda de hoje?', exec)).toBe('Hoje você tem 1 compromisso:\n• 10:00 — Visita Bom Jardims');
+    expect(await respostaInstantaneaComDados('agenda da semana', exec)).toBe('Sua agenda está livre nos próximos 7 dias.');
+    expect(await respostaInstantaneaComDados('marca uma visita amanhã', exec)).toBeNull();
+    expect(await respostaInstantaneaComDados('minha agenda de hoje', async () => ({ success: false, error: 'Acesso negado' }))).toBeNull();
+  });
+
+  it('resposta nunca leva chave do servidor nem chave de API; código pedido pelo dono continua', async () => {
+    const { protegerResposta, OCULTO } = await import('../agent/redact');
+    const env = { GROQ_API_KEY: 'gsk_segredoMuitoLongo1234567890' } as any;
+    expect(protegerResposta('a chave é gsk_segredoMuitoLongo1234567890', env)).toBe(`a chave é ${OCULTO}`);
+    expect(protegerResposta('o código de acesso que você mandou é 482913', env)).toBe('o código de acesso que você mandou é 482913');
+  });
+
+  it('divide texto longo em blocos por frase', async () => {
+    const { dividirEmFrases } = await import('../agent/speak');
+    const texto = Array.from({ length: 12 }, (_, i) => `Esta é a frase número ${i + 1} da resposta da Zayra.`).join(' ');
+    const blocos = dividirEmFrases(texto, 120);
+    expect(blocos.length).toBeGreaterThan(3);
+    expect(blocos.every(b => b.length <= 120 && /[.!?]$/.test(b))).toBe(true);
+    expect(blocos.join(' ')).toBe(texto);
+  });
+});

@@ -111,6 +111,7 @@ import { getCurrentCaller, getCurrentSessionId } from './requestContext';
 
 // Tools que admin-only (sempre — independente do role configurado)
 const ADMIN_ONLY_TOOLS = new Set<string>([
+  'ultimas_acoes',
   'adicionar_membro_equipe', 'alterar_role_membro', 'remover_membro_equipe',
   'crm_apagar_lead', 'crm_apagar_contato', 'crm_apagar_campanha',
   'apagar_obra', 'apagar_etapa', 'apagar_membro_equipe', 'apagar_material',
@@ -279,6 +280,11 @@ const _allToolDefinitions: Anthropic.Tool[] = [
       },
       required: ['titulo', 'data', 'hora_inicio', 'hora_fim'],
     },
+  },
+  {
+    name: 'ultimas_acoes',
+    description: 'Registro do que a ZAYRA executou (tools chamadas, por quem, se deu certo, resumo do resultado já sem dados sensíveis). Use quando o CEO perguntar "o que você fez hoje", "quais ações você executou".',
+    input_schema: { type: 'object', properties: { limite: { type: 'number', description: 'Quantas ações (padrão 30, máx 100)' } } },
   },
   {
     name: 'listar_eventos_hoje',
@@ -2507,11 +2513,18 @@ function cacheKey(name: string, input: Record<string, unknown>): string {
  * (senhas, chaves de API, códigos de verificação, cartão). Ver src/agent/redact.ts.
  */
 export async function executeTool(name: string, input: Record<string, unknown>): Promise<ToolResult> {
+  const t0 = Date.now();
   const r = await executeToolBruto(name, input);
+  let filtrado = r;
   try {
     const { ocultarEmDados, ocultarSensiveis } = await import('./redact');
-    return { ...r, data: ocultarEmDados(r.data), error: r.error ? ocultarSensiveis(r.error) : r.error };
-  } catch { return r; }
+    filtrado = { ...r, data: ocultarEmDados(r.data), error: r.error ? ocultarSensiveis(r.error) : r.error };
+    // v3.232.0: registro de ações (argumentos e resultado já filtrados)
+    const { registrarAcao } = await import('../services/acoesLog');
+    registrarAcao({ tool: name, caller: getCurrentCaller(), sessionId: getCurrentSessionId(), argumentos: ocultarEmDados(input),
+      sucesso: r.success, resultado: filtrado.data, erro: filtrado.error, duracaoMs: Date.now() - t0 });
+  } catch { /* filtro/registro nunca derrubam a tool */ }
+  return filtrado;
 }
 
 async function executeToolBruto(name: string, input: Record<string, unknown>): Promise<ToolResult> {
@@ -2600,6 +2613,11 @@ async function executeToolBruto(name: string, input: Record<string, unknown>): P
       case 'criar_evento':
         data = await calendar.criarEvento(input as Parameters<typeof calendar.criarEvento>[0]);
         break;
+      case 'ultimas_acoes': {
+        const { ultimasAcoes } = await import('../services/acoesLog');
+        data = await ultimasAcoes(Number(input.limite) || 30);
+        break;
+      }
       case 'listar_eventos_hoje':
         data = await calendar.listarEventosDia();
         break;

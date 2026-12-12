@@ -47,14 +47,19 @@ Suíte completa na v3.231.0: 2.439 testes passando.
 
 ---
 
-## 2. Próximos passos opcionais (não implementados)
+## 2. Feitos na v3.232.0 (antes "próximos passos")
 
-| # | Ideia | Quando vale | Onde mexer |
-|---|---|---|---|
-| A | **Fala em streaming frase a frase** — gerar o TTS de cada frase enquanto a IA ainda escreve | Só se a ZAYRA ganhar conversa por voz ao vivo (no WhatsApp o áudio vai pronto, não muda nada) | `src/agent/speakEdge.ts` + rota de voz |
-| B | **Registro de ações** com o texto já filtrado (quem pediu, tool, argumentos, resultado resumido) | Auditoria do que a ZAYRA executou | `executeTool()` — gravar após o filtro |
-| C | **Mais respostas instantâneas** usando dados locais sem IA (ex.: "quantos leads hoje", "minha agenda de hoje") | Se essas perguntas forem frequentes | `src/agent/instant.ts` — regra que chama a função do serviço direto |
-| D | **Filtro também no texto de anexos** (PDF/e-mail lido antes de ir à IA) | Se anexos com senha/código forem comuns | ponto onde os anexos viram texto antes de `pensarEmCascata` |
+| # | O que | Onde |
+|---|---|---|
+| A | **Voz em pedaços paralelos**: resposta com mais de 400 caracteres é dividida por frase (blocos de até 320), gerada no Edge TTS até 4 ao mesmo tempo e emendada (mesmo formato MP3). Falhou um pedaço → gera o texto inteiro como antes. | `speak()` em `src/agent/speak.ts` (`dividirEmFrases`) |
+| B | **Registro de ações**: toda tool executada vai para a tabela `zayra_acoes` (tool, quem pediu, sessão, argumentos e resultado **já filtrados**, sucesso, tempo). Consulta pela tool `ultimas_acoes` (só CEO/admin): "o que você fez hoje?". | `executeTool()` em `tools.ts`, `src/services/acoesLog.ts`, `src/database/migrations-acoes.ts` |
+| C | **Agenda instantânea**: "minha agenda de hoje", "o que tenho pra hoje", "compromissos da semana" respondem direto do Google Calendar, sem IA, passando pela `executeTool` (respeita a permissão do papel; sem permissão ou erro → vai para a IA). | `respostaInstantaneaComDados()` em `src/agent/instant.ts`, chamada em `think()` |
+| D | **Proteção da resposta**: anexos (imagem/PDF) vão direto para a IA e não dá para filtrar o arquivo; então o texto final da ZAYRA passa por `protegerResposta()`, que tira chaves do servidor, chaves de API e chave privada. Senha/código que o próprio José pediu para ler do anexo continuam. | `src/agent/redact.ts`, aplicado em `think()` |
+
+Testes: `src/test/seguranca-instantaneas-v3.231.0.test.ts` (10). Suíte completa na v3.232.0: 2.442 passando.
+
+### Ainda possível no futuro
+- Fala em streaming de verdade (frase a frase enquanto a IA escreve) exige a cascata de IA em streaming; só vale com conversa por voz ao vivo.
 
 **O que não se aplica à ZAYRA** (roda no Railway e conversa pelo WhatsApp): palavra de ativação, microfone,
 orbe na tela, controle do PC, modelo local (Ollama). A confirmação antes de ações de risco a ZAYRA já tem
