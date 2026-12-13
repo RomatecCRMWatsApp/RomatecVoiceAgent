@@ -9,6 +9,7 @@
 //
 // O Groq Whisper de transcrição (/voice) NÃO é tocado — fica em transcribe.ts.
 
+import { comAjuste, temperaturaAtual } from './ajusteAutomatico';
 import Anthropic from '@anthropic-ai/sdk';
 import Cerebras from '@cerebras/cerebras_cloud_sdk';
 import OpenAI from 'openai';
@@ -341,9 +342,11 @@ async function chamarOpenAICompatible(
   const toolsUsed: string[] = [];
   let totalIn = 0, totalOut = 0;
 
+  const temp = temperaturaAtual(model); // v3.233.0: ajuste automático por tipo de pergunta
   const create = (msgs: any[]) => (client as OpenAI).chat.completions.create({
     model,
     max_completion_tokens: MAX_OUTPUT,
+    ...(temp !== undefined ? { temperature: temp } : {}),
     messages: msgs,
     tools,
     tool_choice: 'auto',
@@ -556,7 +559,7 @@ async function chamarGemini(
     model:             GEMINI_MODEL,
     systemInstruction: systemPrompt,
     tools:             [{ functionDeclarations: toolsParaGemini() }],
-    generationConfig:  { maxOutputTokens: MAX_OUTPUT },
+    generationConfig:  { maxOutputTokens: MAX_OUTPUT, ...(temperaturaAtual(GEMINI_MODEL) !== undefined ? { temperature: temperaturaAtual(GEMINI_MODEL) } : {}) },
   });
 
   // Converte histórico pra formato Gemini (role 'assistant' → 'model').
@@ -665,6 +668,7 @@ async function chamarClaude(
 
   let response = await claudeClient().messages.create({
     model:      CLAUDE_MODEL,
+    ...(temperaturaAtual(CLAUDE_MODEL) !== undefined ? { temperature: temperaturaAtual(CLAUDE_MODEL) } : {}),
     max_tokens: maxOut,
     system:     systemPrompt,
     tools:      toolDefinitions,
@@ -696,6 +700,7 @@ async function chamarClaude(
 
     response = await claudeClient().messages.create({
       model:      CLAUDE_MODEL,
+      ...(temperaturaAtual(CLAUDE_MODEL) !== undefined ? { temperature: temperaturaAtual(CLAUDE_MODEL) } : {}),
       max_tokens: MAX_OUTPUT,
       system:     systemPrompt,
       tools:      toolDefinitions,
@@ -716,6 +721,16 @@ async function chamarClaude(
 
 // ── ORQUESTRADOR DA CASCATA ────────────────────────────────────────────────
 export async function pensarEmCascata(
+  systemPrompt: string,
+  history:      CascadeMessage[],
+  userMessage:  string,
+  attachments?: ThinkAttachment[],
+): Promise<CascadeResult> {
+  // v3.233.0: temperatura escolhida pelo tipo da pergunta vale para todos os provedores desta resposta
+  return comAjuste(userMessage, () => pensarEmCascataBruto(systemPrompt, history, userMessage, attachments));
+}
+
+async function pensarEmCascataBruto(
   systemPrompt: string,
   history:      CascadeMessage[],
   userMessage:  string,
