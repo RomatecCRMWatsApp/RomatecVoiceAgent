@@ -69,17 +69,38 @@
   #relogio { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--neon); text-shadow: 0 0 12px rgba(0, 255, 136, .35); }
   #data { font-size: 12px; color: rgba(237, 246, 239, .7); }
   .esferas { position: absolute; left: 0; right: 0; bottom: -90px; height: 220px; pointer-events: none; z-index: -1; }
+  /* v3.234.2: gotas de vidro — transparentes, desfocam o que está atrás, brilho e borda dourada */
   .esferas i {
-    position: absolute; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fff1c2 0%, #e8cf8a 22%, #c9a84c 55%, #7c5f1e 100%);
-    box-shadow: inset -10px -14px 30px rgba(60, 40, 0, .35), 0 10px 40px rgba(0, 0, 0, .35);
-    opacity: .92;
-    animation: boia 7s ease-in-out infinite;
+    position: absolute;
+    border-radius: 50% 50% 47% 53% / 55% 48% 52% 45%;
+    background:
+      radial-gradient(circle at 30% 24%, rgba(255, 255, 255, .7) 0, rgba(255, 255, 255, .22) 9%, transparent 24%),
+      radial-gradient(circle at 70% 82%, rgba(232, 207, 138, .38) 0, transparent 40%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .03) 55%, rgba(255, 255, 255, .14) 100%);
+    border: 1px solid rgba(255, 255, 255, .22);
+    box-shadow:
+      inset 0 -14px 26px rgba(232, 207, 138, .26),
+      inset 10px 12px 24px rgba(255, 255, 255, .12),
+      inset -6px -4px 14px rgba(0, 40, 20, .35),
+      0 18px 40px rgba(0, 0, 0, .35);
+    backdrop-filter: blur(7px) saturate(1.5) brightness(1.08);
+    -webkit-backdrop-filter: blur(7px) saturate(1.5) brightness(1.08);
+    animation: boia 7s ease-in-out infinite, gota 9s ease-in-out infinite;
+  }
+  .esferas i::after { /* reflexo curvo de janela */
+    content: ''; position: absolute; left: 18%; top: 12%; width: 34%; height: 18%;
+    border-radius: 50%; border-top: 2px solid rgba(255, 255, 255, .55);
+    transform: rotate(-24deg); filter: blur(.4px);
   }
   .esferas i:nth-child(1) { width: 190px; height: 190px; left: 26%; bottom: 40px; }
   .esferas i:nth-child(2) { width: 120px; height: 120px; left: -30px; bottom: 0; animation-delay: -2s; }
   .esferas i:nth-child(3) { width: 110px; height: 110px; left: 66%; bottom: -10px; animation-delay: -4s; }
   @keyframes boia { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+  @keyframes gota {
+    0%,100% { border-radius: 50% 50% 47% 53% / 55% 48% 52% 45% }
+    33% { border-radius: 46% 54% 52% 48% / 49% 55% 45% 51% }
+    66% { border-radius: 53% 47% 50% 50% / 52% 46% 54% 48% }
+  }
 
   /* formulário */
   .login-card {
@@ -147,7 +168,10 @@
     .saudacao h2 { font-size: 32px; }
     .saudacao p { margin-top: 6px; }
     .relogio { margin-top: 10px; margin-bottom: 0; }
-    .esferas { display: none; }
+    .esferas { top: 0; bottom: auto; height: 100%; }
+    .esferas i:nth-child(1) { width: 92px; height: 92px; left: auto; right: 18px; bottom: auto; top: 96px; }
+    .esferas i:nth-child(2) { width: 46px; height: 46px; left: auto; right: 104px; bottom: auto; top: 54px; }
+    .esferas i:nth-child(3) { width: 34px; height: 34px; left: auto; right: 12px; bottom: auto; top: 48px; }
     .login-card { padding: 30px 22px 26px; }
     .login-card h1 { font-size: 26px; }
     .login-card .sub { margin-bottom: 20px; }
