@@ -3,22 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#eef2e8">
+<meta name="theme-color" content="#020806">
 <title>Entrar · ZAYRA · Romatec</title>
 <link rel="icon" type="image/png" href="/logo_R-removebg-preview.png">
 <style>
-  /* v3.234.0: login "líquido" — painel limão com borda de mola amortecida (120 Hz) + formulário claro */
+  /* v3.234.0: login "líquido" — painel com borda de mola amortecida (120 Hz)
+     v3.234.1: tom dark Romatec — verde profundo + dourado */
   :root {
-    --fundo: #eef2e8;
-    --cartao: #ffffff;
-    --tinta: #111511;
-    --tinta-2: #5b6359;
-    --campo: #f3f4f1;
-    --borda: #e3e6df;
-    --lima: #c6f135;
-    --lima-esc: #a9dc1c;
-    --erro-bg: #fff1ee;
-    --erro: #b4321f;
+    --fundo: #020806;
+    --cartao: #07140e;
+    --tinta: #edf6ef;
+    --tinta-2: rgba(237, 246, 239, .62);
+    --campo: rgba(0, 0, 0, .38);
+    --borda: rgba(216, 180, 92, .28);
+    --ouro: #c9a84c;
+    --ouro-claro: #e8cf8a;
+    --neon: #00ff88;
+    --lima-esc: #c9a84c;
+    --erro-bg: rgba(235, 72, 60, .12);
+    --erro: #ffb4a8;
     --raio: 12px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,8 +29,8 @@
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
     background:
-      radial-gradient(900px 500px at 10% -10%, rgba(198, 241, 53, .28), transparent 60%),
-      radial-gradient(700px 500px at 110% 110%, rgba(198, 241, 53, .18), transparent 60%),
+      radial-gradient(900px 520px at 8% -12%, rgba(0, 170, 90, .22), transparent 60%),
+      radial-gradient(700px 500px at 110% 112%, rgba(201, 168, 76, .14), transparent 60%),
       var(--fundo);
     color: var(--tinta);
     min-height: 100vh; min-height: 100dvh;
@@ -40,8 +43,9 @@
     width: 100%; max-width: 880px; min-height: 540px;
     display: grid; grid-template-columns: 46% 54%;
     background: var(--cartao);
+    border: 1px solid var(--borda);
     border-radius: 26px;
-    box-shadow: 0 30px 80px rgba(30, 45, 10, .16), 0 2px 6px rgba(30, 45, 10, .06);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, .6), 0 0 60px rgba(0, 255, 136, .05), inset 0 1px 0 rgba(255, 255, 255, .05);
     overflow: hidden;
     animation: surge .55s ease-out both;
   }
@@ -50,24 +54,26 @@
   @keyframes balanca { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-10px) } 40% { transform: translateX(9px) } 60% { transform: translateX(-6px) } 80% { transform: translateX(4px) } }
   #liquido { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 
-  /* painel limão */
+  /* painel verde */
   .painel {
     position: relative; z-index: 1;
     padding: 36px 34px; display: flex; flex-direction: column;
   }
-  .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -.2px; }
-  .marca img { width: 34px; height: 34px; object-fit: contain; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -.2px; color: #fff; }
+  .marca img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(201, 168, 76, .45)); }
   .saudacao { margin-top: auto; margin-bottom: auto; padding: 24px 0; }
-  .saudacao h2 { font-size: clamp(34px, 4.6vw, 46px); line-height: 1.02; font-weight: 800; letter-spacing: -1.2px; }
-  .saudacao p { margin-top: 12px; font-size: 14px; color: #263015; }
-  .relogio { display: flex; align-items: baseline; gap: 10px; padding-top: 14px; border-top: 1.5px solid rgba(17, 21, 17, .22); max-width: 260px; }
-  #relogio { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  #data { font-size: 12px; color: #2f3a1c; }
-  .esferas { position: absolute; left: 0; right: 0; bottom: -60px; height: 220px; pointer-events: none; z-index: -1; }
+  .saudacao h2 { font-size: clamp(34px, 4.6vw, 46px); line-height: 1.02; font-weight: 800; letter-spacing: -1.2px;
+    background: linear-gradient(180deg, #f6e3a6, #d8b45c 60%, #b08a38); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .saudacao p { margin-top: 12px; font-size: 14px; color: rgba(237, 246, 239, .82); }
+  .relogio { display: flex; align-items: baseline; gap: 10px; padding-top: 14px; border-top: 1.5px solid rgba(232, 207, 138, .35); max-width: 260px; margin-bottom: 130px; }
+  #relogio { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--neon); text-shadow: 0 0 12px rgba(0, 255, 136, .35); }
+  #data { font-size: 12px; color: rgba(237, 246, 239, .7); }
+  .esferas { position: absolute; left: 0; right: 0; bottom: -90px; height: 220px; pointer-events: none; z-index: -1; }
   .esferas i {
     position: absolute; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #eaff9a 0%, #c6f135 38%, #94c90f 78%, #7fb20a 100%);
-    box-shadow: inset -10px -14px 30px rgba(70, 100, 0, .25);
+    background: radial-gradient(circle at 35% 30%, #fff1c2 0%, #e8cf8a 22%, #c9a84c 55%, #7c5f1e 100%);
+    box-shadow: inset -10px -14px 30px rgba(60, 40, 0, .35), 0 10px 40px rgba(0, 0, 0, .35);
+    opacity: .92;
     animation: boia 7s ease-in-out infinite;
   }
   .esferas i:nth-child(1) { width: 190px; height: 190px; left: 26%; bottom: 40px; }
@@ -82,10 +88,10 @@
     display: flex; flex-direction: column; justify-content: center;
     transition: opacity .35s ease;
   }
-  .login-card h1 { font-size: 32px; font-weight: 800; letter-spacing: -.8px; }
+  .login-card h1 { font-size: 32px; font-weight: 800; letter-spacing: -.8px; color: #fff; }
   .login-card .sub { margin-top: 6px; margin-bottom: 26px; font-size: 14px; color: var(--tinta-2); }
   .field { margin-bottom: 16px; }
-  .field label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; margin-bottom: 7px; }
+  .field label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; margin-bottom: 7px; color: var(--ouro); }
   .field input {
     width: 100%; min-height: 48px; padding: 12px 14px;
     border: 1px solid var(--borda); border-radius: var(--raio);
@@ -93,13 +99,14 @@
     font-size: 16px; font-family: inherit;
     transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
   }
-  .field input::placeholder { color: #9aa196; }
-  .field input:focus { outline: none; background: #fff; border-color: #8fbf12; box-shadow: 0 0 0 3px rgba(198, 241, 53, .45); }
+  .field input::placeholder { color: rgba(255, 255, 255, .38); }
+  .field input:focus { outline: none; background: rgba(0, 0, 0, .5); border-color: var(--ouro); box-shadow: 0 0 0 3px rgba(201, 168, 76, .28); }
   .field input:disabled { opacity: .55; cursor: not-allowed; }
   .btn-entrar {
     margin-top: 10px; width: 100%; min-height: 52px; padding: 14px 20px;
     display: flex; align-items: center; justify-content: center; gap: 10px;
-    background: var(--tinta); color: #fff; border: none; border-radius: var(--raio);
+    background: linear-gradient(180deg, #e3c372, #c9a84c 55%, #a8862f); color: #0c3320; border: none; border-radius: var(--raio);
+    box-shadow: 0 8px 24px rgba(201, 168, 76, .22);
     font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer;
     position: relative; overflow: hidden;
     transition: transform .15s ease, filter .15s ease;
@@ -107,14 +114,15 @@
   .btn-entrar .seta { position: absolute; right: 20px; transition: transform .2s ease; }
   .btn-entrar:hover:not(:disabled) .seta { transform: translateX(4px); }
   .btn-entrar:active:not(:disabled) { transform: translateY(1px); }
-  .btn-entrar:focus-visible { outline: 3px solid var(--lima-esc); outline-offset: 2px; }
+  .btn-entrar:hover:not(:disabled) { filter: brightness(1.07); }
+  .btn-entrar:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .btn-entrar:disabled { opacity: .7; cursor: progress; }
   .esqueci { margin-top: 20px; text-align: center; font-size: 14px; color: var(--tinta-2); }
-  .esqueci a { display: inline-block; margin-top: 2px; color: var(--tinta); font-weight: 700; text-decoration: none; border-bottom: 1.5px solid var(--lima-esc); }
+  .esqueci a { display: inline-block; margin-top: 2px; color: var(--ouro-claro); font-weight: 700; text-decoration: none; border-bottom: 1.5px solid var(--ouro); }
   .esqueci a:focus-visible { outline: 2px solid var(--lima-esc); outline-offset: 3px; border-radius: 3px; }
   .erro {
     display: none; margin-bottom: 16px; padding: 11px 14px;
-    background: var(--erro-bg); border: 1px solid #f6c5bb; border-radius: var(--raio);
+    background: var(--erro-bg); border: 1px solid rgba(235, 90, 70, .4); border-radius: var(--raio);
     color: var(--erro); font-size: 14px;
   }
   .erro.show { display: block; }
@@ -125,11 +133,11 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
     opacity: 0; pointer-events: none; transition: opacity .5s ease .45s;
   }
-  .bem-vindo strong { font-size: clamp(32px, 6vw, 48px); font-weight: 800; letter-spacing: -1px; }
-  .bem-vindo span { margin-top: 8px; font-size: 14px; color: #2f3a1c; }
+  .bem-vindo strong { font-size: clamp(32px, 6vw, 48px); font-weight: 800; letter-spacing: -1px; color: var(--ouro-claro); text-shadow: 0 2px 24px rgba(0, 0, 0, .4); }
+  .bem-vindo span { margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, .8); }
   body.sucesso .bem-vindo { opacity: 1; }
   body.sucesso .login-card, body.sucesso .painel { opacity: 0; transition: opacity .3s ease; }
-  .rodape { margin-top: 18px; font-size: 12px; color: #7b8277; text-align: center; }
+  .rodape { margin-top: 18px; font-size: 12px; color: rgba(255, 255, 255, .5); text-align: center; }
 
   /* celular: painel em cima, onda na borda de baixo */
   @media (max-width: 720px) {
@@ -138,7 +146,7 @@
     .saudacao { padding: 16px 0 6px; margin: 0; }
     .saudacao h2 { font-size: 32px; }
     .saudacao p { margin-top: 6px; }
-    .relogio { margin-top: 10px; }
+    .relogio { margin-top: 10px; margin-bottom: 0; }
     .esferas { display: none; }
     .login-card { padding: 30px 22px 26px; }
     .login-card h1 { font-size: 26px; }
@@ -175,7 +183,7 @@
 
       <div class="field">
         <label for="login">E-mail, celular ou CPF</label>
-        <input type="text" id="login" name="login" placeholder="seu@email.com ou (99) 9 9999-9999"
+        <input type="text" id="login" name="login" placeholder="e-mail, celular ou CPF"
           autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
       </div>
 
@@ -204,7 +212,7 @@ const Liquido = (function () {
   const N = 56, DT = 1 / 120;
   const nos = Array.from({ length: N }, () => ({ x: 0, v: 0 }));
   let W = 0, H = 0, dpr = 1, vertical = true, base = 0, alvoBase = 0, t = 0, ultimo = 0, acum = 0;
-  let corA = '#d4f74f', corB = '#b2e323', alvoCor = 0, cor = 0; // 0 = limão, 1 = erro
+  let corA = '#138a50', corB = '#06402a', alvoCor = 0, cor = 0; // 0 = verde Romatec, 1 = erro
   const ponteiro = { u: -1, forca: 0 };
 
   function medir() {
@@ -261,14 +269,14 @@ const Liquido = (function () {
     if (vertical) ctx.lineTo(0, H); else ctx.lineTo(W, 0);
     ctx.closePath();
     const g = vertical ? ctx.createLinearGradient(0, 0, base, H) : ctx.createLinearGradient(0, 0, W, base);
-    g.addColorStop(0, mistura(corA, '#ffb3a3', cor));
-    g.addColorStop(1, mistura(corB, '#f0705a', cor));
+    g.addColorStop(0, mistura(corA, '#b8452f', cor));
+    g.addColorStop(1, mistura(corB, '#5a160c', cor));
     ctx.fillStyle = g;
-    ctx.shadowColor = 'rgba(120, 170, 0, .35)'; ctx.shadowBlur = 24;
+    ctx.shadowColor = 'rgba(0, 255, 136, .28)'; ctx.shadowBlur = 28;
     ctx.fill();
     ctx.shadowBlur = 0;
-    // brilho fino na crista da onda
-    ctx.strokeStyle = 'rgba(255, 255, 255, .55)'; ctx.lineWidth = 1.5;
+    // fio dourado na crista da onda
+    ctx.strokeStyle = 'rgba(232, 207, 138, .85)'; ctx.lineWidth = 1.6;
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
     ctx.stroke();
