@@ -96,17 +96,40 @@ function isPhone(login: string): boolean {
   return digits.length >= 10 && digits.length <= 15;
 }
 
+/**
+ * v3.234.0: formas do mesmo celular que podem estar no cadastro.
+ * O telefone foi gravado de jeitos diferentes ao longo do tempo (com/sem 55, com/sem o 9),
+ * e a comparação exata barrava quem digitava de outro jeito ("Login ou senha inválidos"
+ * com a senha certa). A primeira posição é sempre o que a pessoa digitou. Pura — testável.
+ */
+export function variantesTelefone(login: string): string[] {
+  const d = login.replace(/\D/g, '');
+  const nac = (d.length === 12 || d.length === 13) && d.startsWith('55') ? d.slice(2) : d;
+  const out: string[] = [d];
+  const add = (v: string) => { if (!out.includes(v)) out.push(v); };
+  if (nac.length !== 10 && nac.length !== 11) return out;
+  const nacionais = [nac];
+  if (nac.length === 11 && nac[2] === '9') nacionais.push(nac.slice(0, 2) + nac.slice(3)); // sem o 9
+  if (nac.length === 10 && /[6-9]/.test(nac[2])) nacionais.push(nac.slice(0, 2) + '9' + nac.slice(2)); // com o 9
+  nacionais.forEach((n) => { add(n); add('55' + n); });
+  return out;
+}
+
 async function buscarUserPorLogin(login: string): Promise<UserRow | null> {
   const isPhoneInput = isPhone(login);
   if (isPhoneInput) {
     const digits = login.replace(/\D/g, '');
+    const variantes = variantesTelefone(login);
+    const marcas = variantes.map(() => '?').join(', ');
+    // Prefere o cadastro idêntico ao digitado; senão, qualquer variante do mesmo número.
     const [rows] = await pool.execute<UserRow[]>(
       `SELECT * FROM users
         WHERE phone IS NOT NULL
-          AND REGEXP_REPLACE(phone, '[^0-9]', '') = ?
+          AND REGEXP_REPLACE(phone, '[^0-9]', '') IN (${marcas})
           AND deleted_at IS NULL
+        ORDER BY (REGEXP_REPLACE(phone, '[^0-9]', '') = ?) DESC, id ASC
         LIMIT 1`,
-      [digits],
+      [...variantes, digits],
     );
     if (rows[0]) return rows[0];
     // v3.169.0: equipe do PA entra com o CPF (login guardado como <cpf>@campo.romatec.local)
@@ -120,8 +143,9 @@ async function buscarUserPorLogin(login: string): Promise<UserRow | null> {
     return null;
   } else {
     const [rows] = await pool.execute<UserRow[]>(
-      `SELECT * FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1`,
-      [login.trim().toLowerCase()],
+      // v3.234.0: e-mail ditado/colado com espaço ou maiúscula (no digitado e no cadastro) não barra mais
+      `SELECT * FROM users WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL LIMIT 1`,
+      [login.replace(/\s+/g, '').toLowerCase()],
     );
     return rows[0] || null;
   }
