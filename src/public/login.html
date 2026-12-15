@@ -61,7 +61,7 @@
     padding: 36px 34px; display: flex; flex-direction: column;
   }
   .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -.2px; color: #fff; }
-  .marca img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(201, 168, 76, .45)); }
+  .marca img { width: 72px; height: 72px; /* v3.235.2: rosa dos ventos maior */ object-fit: contain; filter: drop-shadow(0 0 10px rgba(201, 168, 76, .45)); }
   .saudacao { margin-top: auto; margin-bottom: auto; padding: 24px 0; }
   .saudacao h2 { font-size: clamp(34px, 4.6vw, 46px); line-height: 1.02; font-weight: 800; letter-spacing: -1.2px;
     background: linear-gradient(180deg, #f6e3a6, #d8b45c 60%, #b08a38); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -435,6 +435,9 @@ form.addEventListener('submit', async (e) => {
 (function () {
   const CLIENT_ID = '688870857247-da6vat0qb7kqpshcfnmea0kji6jrka3h.apps.googleusercontent.com';
   const caixa = document.getElementById('googleBtn');
+  const instalado = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  const erroGoogle = new URLSearchParams(location.search).get('erro_google');
+  if (erroGoogle) setTimeout(function () { mostrarErro(erroGoogle); }, 0);
   const s = document.createElement('script');
   s.src = 'https://accounts.google.com/gsi/client?hl=pt-BR';
   s.async = true; s.defer = true;
@@ -442,7 +445,9 @@ form.addEventListener('submit', async (e) => {
     if (!window.google || !google.accounts || !google.accounts.id) return;
     google.accounts.id.initialize({
       client_id: CLIENT_ID,
-      ux_mode: 'popup',
+      // v3.235.2: app instalado na tela inicial (iPhone) não recebe a resposta do popup → usa redirect
+      ux_mode: instalado ? 'redirect' : 'popup',
+      login_uri: location.origin + '/api/auth/google/redirect',
       callback: async function (r) {
         limparErro();
         setLoading(true);

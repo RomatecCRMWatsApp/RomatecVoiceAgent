@@ -277,18 +277,21 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 // ─── POST /api/auth/google ────────────────────────────────────────────
 // v3.235.0: entrar com a conta Google. Só entra quem já tem cadastro (e-mail igual)
 // e vínculo a tenant — o Google não cria usuário na ZAYRA.
-router.post('/google', loginLimiter, async (req: Request, res: Response) => {
+type ResultadoGoogle =
+  | { ok: true; destino: string | null; user: Record<string, unknown>; expires_in: number | string }
+  | { ok: false; status: number; error: string };
+
+// v3.235.2: núcleo comum do login Google (popup = JSON; redirect = formulário do Google no app instalado)
+async function entrarComGoogle(req: Request, res: Response, credential: string): Promise<ResultadoGoogle> {
   const ip = (req.ip || req.headers['x-forwarded-for'] || 'desconhecido').toString().slice(0, 45);
   const ua = (req.headers['user-agent'] as string | undefined) || null;
-  const credential = String((req.body || {}).credential || '');
   let conta;
   try {
     const { conferirCredencialGoogle } = await import('../services/auth/loginGoogle');
     conta = await conferirCredencialGoogle(credential);
   } catch (err) {
     await registrarTentativa({ user_id: null, login_attempt: 'google', ip, user_agent: ua, sucesso: false, motivo_falha: 'google_invalido' });
-    res.status(401).json({ error: (err as Error).message });
-    return;
+    return { ok: false, status: 401, error: (err as Error).message };
   }
   const login = `google:${conta.email}`;
   let user: UserRow | null = null;
@@ -300,26 +303,22 @@ router.post('/google', loginLimiter, async (req: Request, res: Response) => {
     user = rows[0] || null;
   } catch (err) {
     console.error('[auth/google] erro buscar user:', (err as Error).message);
-    res.status(500).json({ error: 'Erro interno. Tente novamente.' });
-    return;
+    return { ok: false, status: 500, error: 'Erro interno. Tente novamente.' };
   }
   if (!user) {
     await registrarTentativa({ user_id: null, login_attempt: login, ip, user_agent: ua, sucesso: false, motivo_falha: 'usuario_nao_existe' });
-    res.status(403).json({ error: `O e-mail ${conta.email} não tem acesso à ZAYRA. Peça ao administrador para cadastrar esse e-mail.` });
-    return;
+    return { ok: false, status: 403, error: `O e-mail ${conta.email} não tem acesso à ZAYRA. Peça ao administrador para cadastrar esse e-mail.` };
   }
   if (user.locked_until) {
     const ate = user.locked_until instanceof Date ? user.locked_until : new Date(user.locked_until);
     if (ate.getTime() > Date.now()) {
-      res.status(403).json({ error: `Conta temporariamente bloqueada ate ${ate.toISOString()}.` });
-      return;
+      return { ok: false, status: 403, error: `Conta temporariamente bloqueada ate ${ate.toISOString()}.` };
     }
   }
   const tu = await buscarTenantUser(user.id);
   if (!tu) {
     await registrarTentativa({ user_id: user.id, login_attempt: login, ip, user_agent: ua, sucesso: false, motivo_falha: 'sem_tenant_user' });
-    res.status(403).json({ error: 'Usuario sem vinculo a tenant. Contate o admin.' });
-    return;
+    return { ok: false, status: 403, error: 'Usuario sem vinculo a tenant. Contate o admin.' };
   }
   await pool.execute(
     `UPDATE users SET failed_login_attempts = 0, locked_until = NULL,
@@ -339,12 +338,33 @@ router.post('/google', loginLimiter, async (req: Request, res: Response) => {
       if ((await acessoPa(String(user.id))).perfil) destino = '/pa.html';
     } catch { /* sem módulo PA */ }
   }
-  res.json({
+  return {
     ok: true, destino,
     user: { id: user.id, email: user.email, name: user.name, role: tu.role, tenant_id: tu.tenant_id, equipe_id: tu.equipe_id },
     expires_in: expiresIn,
-  });
+  };
+}
+
+router.post('/google', loginLimiter, async (req: Request, res: Response) => {
+  const r = await entrarComGoogle(req, res, String((req.body || {}).credential || ''));
+  if (!r.ok) { res.status(r.status).json({ error: r.error }); return; }
+  res.json(r);
 });
+
+// v3.235.2: modo redirect do Google (app instalado na tela do iPhone não recebe a resposta do popup).
+// O Google manda um formulário com credential + g_csrf_token; conferimos o token duplo (cookie = corpo).
+router.post('/google/redirect', loginLimiter, async (req: Request, res: Response) => {
+  const corpo = (req.body || {}) as Record<string, unknown>;
+  const csrfCorpo = String(corpo.g_csrf_token || '');
+  const csrfCookie = String((req as Request & { cookies?: Record<string, string> }).cookies?.g_csrf_token || '');
+  const voltar = (msg: string) => res.redirect(303, '/login?erro_google=' + encodeURIComponent(msg));
+  if (!csrfCorpo || csrfCorpo !== csrfCookie) { voltar('Não foi possível confirmar o login do Google. Tente de novo.'); return; }
+  const r = await entrarComGoogle(req, res, String(corpo.credential || ''));
+  if (!r.ok) { voltar(r.error); return; }
+  const role = String((r.user as { role?: unknown }).role || '');
+  res.redirect(303, r.destino || (role === 'colaborador' ? '/minha-quinzena' : '/obras'));
+});
+
 
 // ─── POST /api/auth/logout ────────────────────────────────────────────
 // Invalida JWT atual via blacklist (jti). Limpa cookie.
