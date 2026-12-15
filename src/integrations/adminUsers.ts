@@ -277,7 +277,7 @@ export async function resetarSenhaUsuario(id: number, novaSenha?: string) {
   const senha = novaSenha || gerarSenhaTemporaria();
   const hash = await hashPassword(senha);
   await pool.execute(
-    `UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ? AND deleted_at IS NULL`,
+    `UPDATE users SET password_hash = ? WHERE id = ? AND deleted_at IS NULL`,
     [hash, id],
   );
   return {

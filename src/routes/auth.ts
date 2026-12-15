@@ -609,11 +609,19 @@ router.post('/redefinir-senha', esqueciLimiter, async (req: Request, res: Respon
       res.status(400).json({ error: 'Este link já foi usado. Peça um novo em "Esqueci minha senha".' });
       return;
     }
-    await pool.execute(
-      `UPDATE users SET password_hash = ?, failed_login_attempts = 0, locked_until = NULL, updated_at = NOW()
-        WHERE id = ? AND deleted_at IS NULL`,
-      [hash, reset.user_id],
-    );
+    // v3.235.6: a tabela users de produção nasceu no esquema antigo (coluna updatedAt, sem updated_at) —
+    // setar updated_at dava "Unknown column" e o "Erro interno". updatedAt já se atualiza sozinho.
+    try {
+      await pool.execute(
+        `UPDATE users SET password_hash = ?, failed_login_attempts = 0, locked_until = NULL
+          WHERE id = ? AND deleted_at IS NULL`,
+        [hash, reset.user_id],
+      );
+    } catch (err) {
+      // não queima o link se a troca falhar: a pessoa pode tentar de novo com o mesmo link
+      await pool.execute(`UPDATE password_resets SET used_at = NULL WHERE id = ?`, [reset.id]).catch(() => undefined);
+      throw err;
+    }
     res.json({ ok: true });
   } catch (err) {
     console.error('[auth] redefinir-senha:', (err as Error).message);
