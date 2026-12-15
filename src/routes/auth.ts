@@ -259,6 +259,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
   const cookieOpts = buildAuthCookieOptions(expiresIn);
   res.cookie(COOKIE_NAME, token, cookieOpts);
+  const googleLigado = await ligarGooglePendente(req, res, user.id);
 
   await registrarTentativa({ user_id: user.id, login_attempt: login, ip, user_agent: ua, sucesso: true });
 
@@ -273,6 +274,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
   res.json({
     ok: true,
+    google_ligado: googleLigado,
     destino,
     user: {
       id: user.id,
@@ -289,6 +291,35 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 // ─── POST /api/auth/google ────────────────────────────────────────────
 // v3.235.0: entrar com a conta Google. Só entra quem já tem cadastro (e-mail igual)
 // e vínculo a tenant — o Google não cria usuário na ZAYRA.
+// v3.235.5: Google com e-mail diferente do cadastro — liga o Google à conta depois de um login com senha.
+async function garantirTabelaLoginGoogle(): Promise<void> {
+  await pool.execute(`CREATE TABLE IF NOT EXISTS login_google (
+    email VARCHAR(190) NOT NULL PRIMARY KEY,
+    user_id INT NOT NULL,
+    criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`);
+}
+const COOKIE_GOOGLE_PENDENTE = 'g_pendente';
+const opcoesGooglePendente = () => ({ httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, maxAge: 15 * 60 * 1000, path: '/' });
+
+/** Depois do login com senha: se havia um Google não reconhecido há pouco neste aparelho, liga ao usuário */
+async function ligarGooglePendente(req: Request, res: Response, userId: number): Promise<string | null> {
+  const cred = String((req as Request & { cookies?: Record<string, string> }).cookies?.[COOKIE_GOOGLE_PENDENTE] || '');
+  if (!cred) return null;
+  res.clearCookie(COOKIE_GOOGLE_PENDENTE, { path: '/' });
+  try {
+    const { conferirCredencialGoogle } = await import('../services/auth/loginGoogle');
+    const conta = await conferirCredencialGoogle(cred);
+    await garantirTabelaLoginGoogle();
+    await pool.execute(`INSERT INTO login_google (email, user_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)`, [conta.email, userId]);
+    console.log(`[auth/google] ${conta.email} ligado ao usuario ${userId}`);
+    return conta.email;
+  } catch (err) {
+    console.warn('[auth/google] nao foi possivel ligar o Google pendente:', (err as Error).message);
+    return null;
+  }
+}
+
 type ResultadoGoogle =
   | { ok: true; destino: string | null; user: Record<string, unknown>; expires_in: number | string }
   | { ok: false; status: number; error: string };
@@ -318,8 +349,21 @@ async function entrarComGoogle(req: Request, res: Response, credential: string):
     return { ok: false, status: 500, error: 'Erro interno. Tente novamente.' };
   }
   if (!user) {
+    try {
+      await garantirTabelaLoginGoogle();
+      const [lig] = await pool.execute<UserRow[]>(
+        `SELECT u.* FROM login_google g JOIN users u ON u.id = g.user_id WHERE g.email = ? AND u.deleted_at IS NULL LIMIT 1`,
+        [conta.email],
+      );
+      user = lig[0] || null;
+    } catch (err) {
+      console.error('[auth/google] erro buscar vinculo:', (err as Error).message);
+    }
+  }
+  if (!user) {
     await registrarTentativa({ user_id: null, login_attempt: login, ip, user_agent: ua, sucesso: false, motivo_falha: 'usuario_nao_existe' });
-    return { ok: false, status: 403, error: `O e-mail ${conta.email} não tem acesso à ZAYRA. Peça ao administrador para cadastrar esse e-mail.` };
+    res.cookie(COOKIE_GOOGLE_PENDENTE, credential, opcoesGooglePendente());
+    return { ok: false, status: 403, error: `O Google ${conta.email} ainda não está ligado a uma conta da ZAYRA. Entre uma vez com seu login e senha aqui embaixo: a ZAYRA liga este Google à sua conta e, nas próximas vezes, é só tocar no Google.` };
   }
   if (user.locked_until) {
     const ate = user.locked_until instanceof Date ? user.locked_until : new Date(user.locked_until);
