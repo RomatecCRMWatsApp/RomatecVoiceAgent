@@ -274,6 +274,78 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
   });
 });
 
+// ─── POST /api/auth/google ────────────────────────────────────────────
+// v3.235.0: entrar com a conta Google. Só entra quem já tem cadastro (e-mail igual)
+// e vínculo a tenant — o Google não cria usuário na ZAYRA.
+router.post('/google', loginLimiter, async (req: Request, res: Response) => {
+  const ip = (req.ip || req.headers['x-forwarded-for'] || 'desconhecido').toString().slice(0, 45);
+  const ua = (req.headers['user-agent'] as string | undefined) || null;
+  const credential = String((req.body || {}).credential || '');
+  let conta;
+  try {
+    const { conferirCredencialGoogle } = await import('../services/auth/loginGoogle');
+    conta = await conferirCredencialGoogle(credential);
+  } catch (err) {
+    await registrarTentativa({ user_id: null, login_attempt: 'google', ip, user_agent: ua, sucesso: false, motivo_falha: 'google_invalido' });
+    res.status(401).json({ error: (err as Error).message });
+    return;
+  }
+  const login = `google:${conta.email}`;
+  let user: UserRow | null = null;
+  try {
+    const [rows] = await pool.execute<UserRow[]>(
+      `SELECT * FROM users WHERE LOWER(email) = ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 1`,
+      [conta.email],
+    );
+    user = rows[0] || null;
+  } catch (err) {
+    console.error('[auth/google] erro buscar user:', (err as Error).message);
+    res.status(500).json({ error: 'Erro interno. Tente novamente.' });
+    return;
+  }
+  if (!user) {
+    await registrarTentativa({ user_id: null, login_attempt: login, ip, user_agent: ua, sucesso: false, motivo_falha: 'usuario_nao_existe' });
+    res.status(403).json({ error: `O e-mail ${conta.email} não tem acesso à ZAYRA. Peça ao administrador para cadastrar esse e-mail.` });
+    return;
+  }
+  if (user.locked_until) {
+    const ate = user.locked_until instanceof Date ? user.locked_until : new Date(user.locked_until);
+    if (ate.getTime() > Date.now()) {
+      res.status(403).json({ error: `Conta temporariamente bloqueada ate ${ate.toISOString()}.` });
+      return;
+    }
+  }
+  const tu = await buscarTenantUser(user.id);
+  if (!tu) {
+    await registrarTentativa({ user_id: user.id, login_attempt: login, ip, user_agent: ua, sucesso: false, motivo_falha: 'sem_tenant_user' });
+    res.status(403).json({ error: 'Usuario sem vinculo a tenant. Contate o admin.' });
+    return;
+  }
+  await pool.execute(
+    `UPDATE users SET failed_login_attempts = 0, locked_until = NULL,
+      last_login_at = CURRENT_TIMESTAMP, last_login_ip = ?
+     WHERE id = ?`,
+    [ip, user.id],
+  );
+  const { token, expiresIn } = issueJWT({
+    sub: String(user.id), role: tu.role, tenant_id: tu.tenant_id, equipe_id: tu.equipe_id, name: user.name,
+  });
+  res.cookie(COOKIE_NAME, token, buildAuthCookieOptions(expiresIn));
+  await registrarTentativa({ user_id: user.id, login_attempt: login, ip, user_agent: ua, sucesso: true });
+  let destino: string | null = null;
+  if (tu.role === 'viewer') {
+    try {
+      const { acessoPa } = await import('../services/pa/paEquipe');
+      if ((await acessoPa(String(user.id))).perfil) destino = '/pa.html';
+    } catch { /* sem módulo PA */ }
+  }
+  res.json({
+    ok: true, destino,
+    user: { id: user.id, email: user.email, name: user.name, role: tu.role, tenant_id: tu.tenant_id, equipe_id: tu.equipe_id },
+    expires_in: expiresIn,
+  });
+});
+
 // ─── POST /api/auth/logout ────────────────────────────────────────────
 // Invalida JWT atual via blacklist (jti). Limpa cookie.
 router.post('/logout', requireAuth, (req: Request, res: Response) => {

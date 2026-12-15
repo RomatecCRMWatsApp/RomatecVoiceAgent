@@ -158,6 +158,10 @@
   .bem-vindo span { margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, .8); }
   body.sucesso .bem-vindo { opacity: 1; }
   body.sucesso .login-card, body.sucesso .painel { opacity: 0; transition: opacity .3s ease; }
+  .google-btn { display: flex; justify-content: center; min-height: 44px; margin-bottom: 4px; }
+  .google-btn:empty { display: none; }
+  .separador-ou { display: flex; align-items: center; gap: 10px; margin: 14px 0 18px; font-size: 12px; color: rgba(255, 255, 255, .55); }
+  .separador-ou span { height: 1px; flex: 1; background: rgba(255, 255, 255, .18); }
   .rodape { margin-top: 18px; font-size: 12px; color: rgba(255, 255, 255, .5); text-align: center; }
 
   /* celular: painel em cima, onda na borda de baixo */
@@ -204,6 +208,10 @@
       <p class="sub">Entre no seu espaço de trabalho.</p>
 
       <div class="erro" id="erroBox" role="alert" aria-live="polite"></div>
+
+      <!-- v3.235.0: Entrar com Google -->
+      <div id="googleBtn" class="google-btn" aria-label="Entrar com o Google"></div>
+      <div class="separador-ou" id="separadorOu" hidden><span></span>ou entre com seu login<span></span></div>
 
       <div class="field">
         <label for="login">E-mail, celular ou CPF</label>
@@ -413,6 +421,50 @@ form.addEventListener('submit', async (e) => {
     setLoading(false);
   }
 });
+
+// v3.235.0: Entrar com Google (popup do Google Identity Services; o servidor confere o token)
+(function () {
+  const CLIENT_ID = '688870857247-da6vat0qb7kqpshcfnmea0kji6jrka3h.apps.googleusercontent.com';
+  const caixa = document.getElementById('googleBtn');
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client?hl=pt-BR';
+  s.async = true; s.defer = true;
+  s.onload = function () {
+    if (!window.google || !google.accounts || !google.accounts.id) return;
+    google.accounts.id.initialize({
+      client_id: CLIENT_ID,
+      ux_mode: 'popup',
+      callback: async function (r) {
+        limparErro();
+        setLoading(true);
+        try {
+          const resp = await fetch('/api/auth/google', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ credential: r.credential }),
+            credentials: 'same-origin',
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) { mostrarErro(data.error || 'Não foi possível entrar com o Google.'); setLoading(false); return; }
+          let next = new URLSearchParams(location.search).get('next') || '';
+          if (next && !(next.charAt(0) === '/' && next.charAt(1) !== '/')) next = '';
+          const nome = data.user && data.user.name;
+          const role = data.user && data.user.role;
+          if (data.destino) entrarCom(nome, data.destino);
+          else if (role === 'colaborador') entrarCom(nome, '/minha-quinzena');
+          else entrarCom(nome, next || '/obras');
+        } catch (e) {
+          mostrarErro('Erro de conexão. Verifique sua internet.');
+          setLoading(false);
+        }
+      },
+    });
+    const largura = Math.min(360, caixa.offsetWidth || 300);
+    google.accounts.id.renderButton(caixa, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: largura, locale: 'pt-BR' });
+    document.getElementById('separadorOu').hidden = false;
+  };
+  document.head.appendChild(s);
+})();
 
 // Foco num campo dá uma onda leve
 [inputLogin, inputSenha].forEach(function (el, i) {
