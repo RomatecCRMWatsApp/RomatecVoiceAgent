@@ -45,6 +45,18 @@ const loginLimiter = rateLimit({
   },
 });
 
+// v3.235.3: retorno do Google (modo redirect) tem trava própria e, se travar, volta para o login com o aviso
+// (antes mostrava o JSON cru na tela do celular). O token do Google já vem assinado — 20/15 min por IP basta.
+const googleRedirectLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.redirect(303, '/login?erro_google=' + encodeURIComponent('Muitas tentativas. Aguarde alguns minutos e tente de novo.'));
+  },
+});
+
 // ─── Helpers ──────────────────────────────────────────────────────────
 async function registrarTentativa(input: {
   user_id: number | null;
@@ -353,7 +365,7 @@ router.post('/google', loginLimiter, async (req: Request, res: Response) => {
 
 // v3.235.2: modo redirect do Google (app instalado na tela do iPhone não recebe a resposta do popup).
 // O Google manda um formulário com credential + g_csrf_token; conferimos o token duplo (cookie = corpo).
-router.post('/google/redirect', loginLimiter, async (req: Request, res: Response) => {
+router.post('/google/redirect', googleRedirectLimiter, async (req: Request, res: Response) => {
   const corpo = (req.body || {}) as Record<string, unknown>;
   const csrfCorpo = String(corpo.g_csrf_token || '');
   const csrfCookie = String((req as Request & { cookies?: Record<string, string> }).cookies?.g_csrf_token || '');
