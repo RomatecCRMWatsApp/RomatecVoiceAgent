@@ -356,6 +356,8 @@ const Liquido = (function () {
 const card = document.getElementById('cartao');
 const form = document.getElementById('loginForm');
 const inputLogin = document.getElementById('login');
+// v3.236.0: volta do "Esqueci minha senha" com o login já preenchido
+(function () { const l = new URLSearchParams(location.search).get('login'); if (l) inputLogin.value = l; })();
 const inputSenha = document.getElementById('senha');
 const btnEntrar = document.getElementById('btnEntrar');
 const btnTxt = document.getElementById('btnTxt');
