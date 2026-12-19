@@ -44,6 +44,10 @@ export const ROTAS_PUBLICAS_API: readonly RotaPublica[] = [
     motivo: 'badge de versão do app e checagem de deploy externa',
   },
   {
+    match: /^\/agentes\/muse(\/|$)/,
+    motivo: 'agente Muse (requisições de material da obra): autentica por Bearer MUSE_API_TOKEN com timingSafeEqual (requireMuseToken em routes/agenteMuse.ts), não pelo cookie zayra_auth',
+  },
+  {
     match: /^\/galeria(\/|$)/,
     motivo: 'integração AvalieImob: autentica por X-API-Key (requireApiKey), não por cookie de usuário',
   },

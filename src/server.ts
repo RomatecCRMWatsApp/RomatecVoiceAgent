@@ -306,6 +306,8 @@ app.use('/v/entrega', obrasEntregaPublicaRouter); // v3.81.0 — página públic
 // v3.219.0: Controle de materiais da obra — portal do empreendedor/vendedor (login próprio, fora do /api) e rotas do gestor
 app.use('/materiais', require('./routes/materiaisPortal').default);
 app.use('/api/gestao-obra/materiais', require('./routes/materiaisObra').default);
+// v3.237.0: Muse (agente) cria requisições de material da obra — Bearer MUSE_API_TOKEN, escopo só requisição da obra
+app.use('/api/agentes/muse', require('./routes/agenteMuse').default);
 void (async () => {
   try { const m = await import('./database/migrations-materiais-obra'); await m.runMateriaisObraMigrations(); }
   catch (err) { console.error('[materiais-migrations] FALHA fatal:', err); }
