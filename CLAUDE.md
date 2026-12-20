@@ -77,7 +77,8 @@ efeitos usou. Só ferramentas grátis e de código aberto (regra do José, 20/12
 (filme com câmera sobre fotos e números), `lemo-opuscar` (99 estilos de filme em código, baixa a biblioteca
 na hora), `manim-composer` + `manimce-best-practices` (animação de cálculo e medição), `video-shotcraft`
 (receitas de tomada; nunca renderizar com Remotion, que é pago para empresa). Código: skill `ponytail`
-(só o necessário).
+(só o necessário). Edição local de vídeo: `ffmpeg-skill` (cortar, juntar, enquadrar, legendas, volume)
+e `video-use` (editar conversando a partir do vídeo bruto; transcrição local grátis no lugar da ElevenLabs).
 
 ## Pesquisa e marketing
 
