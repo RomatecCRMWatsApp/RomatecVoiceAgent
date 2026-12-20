@@ -79,6 +79,13 @@ na hora), `manim-composer` + `manimce-best-practices` (animação de cálculo e 
 (receitas de tomada; nunca renderizar com Remotion, que é pago para empresa). Código: skill `ponytail`
 (só o necessário).
 
+## Pesquisa e marketing
+
+- O que falaram de um tema nos últimos 30 dias → skill `last30days` (só fontes grátis, nunca login nem
+  cookies de contas do José ou da Romatec).
+- Texto de anúncio com psicologia de marketing → skill `marketing-psychology` (sem escassez ou prazo
+  inventado; preço e condição só com dados confirmados; aprovação do José antes de publicar).
+
 ## Comandos úteis
 
 | Ação | Comando |
