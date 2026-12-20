@@ -109,3 +109,9 @@ python3 scripts/inspecionar_video.py \
 Adaptar os tempos ao vídeo real. Ouvir a mixagem; não considerar áudio aprovado apenas por existir um stream. Investigar divergências entre análise automática e quadros efetivos, especialmente orientação. Corrigir problemas materiais, sem refazer tudo por sugestões meramente estéticas.
 
 Entregar os vídeos finais com links, indicar a versão leve e, numa revisão pontual, informar onde aparece o trecho alterado. Não anexar todos os intermediários quando já estiverem incorporados ao vídeo. Não afirmar que publicou o vídeo ou instalou algo sem executar essa ação autorizada.
+
+## Movimento (regra do José, 20/12/2026)
+Todo vídeo, reel ou animação usa o vocabulário de `.claude/skills/edicao-video-romatec/references/movimento.md`: easing, motion blur, pullback, parallax, match cut, track matte, wipe, mask reveal, split text, grain, glow e som em cada movimento. Escolha os que servem à peça e diga quais usou na entrega.
+
+## Padrão aprovado (20/12/2026)
+Siga `.claude/skills/edicao-video-romatec/references/padrao-aprovado.md` (reel do Bom Jardims aprovado pelo José, para não ter cara de feito por IA): easing, pullback, parallax, mask reveal, legenda palavra por palavra, wipe com desfoque, track matte, grifagem nas telas, som em cada movimento, granulado e brilho. Modelos em `.claude/skills/edicao-video-romatec/templates/padrao-reel-2026-12/`.

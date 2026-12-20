@@ -59,3 +59,9 @@ Dependências: `ffmpeg`, `python3`, `Pillow`, `numpy`, `faster-whisper` (instala
 - Animações de número que sobe (contador) mostram valores intermediários num quadro solto — normal.
 - Legendas queimadas no vídeo de telas não acompanham a fala nova; prefira telas sem legenda quando der.
 - Rede da sessão na nuvem: se um site der 403/ENOTFOUND uma vez, não insista; peça o arquivo.
+
+## Movimento (regra do José, 20/12/2026)
+Todo vídeo, reel ou animação usa o vocabulário de `.claude/skills/edicao-video-romatec/references/movimento.md`: easing, motion blur, pullback, parallax, match cut, track matte, wipe, mask reveal, split text, grain, glow e som em cada movimento. Escolha os que servem à peça e diga quais usou na entrega.
+
+## Padrão aprovado (20/12/2026)
+Siga `.claude/skills/edicao-video-romatec/references/padrao-aprovado.md` (reel do Bom Jardims aprovado pelo José, para não ter cara de feito por IA): easing, pullback, parallax, mask reveal, legenda palavra por palavra, wipe com desfoque, track matte, grifagem nas telas, som em cada movimento, granulado e brilho. Modelos em `.claude/skills/edicao-video-romatec/templates/padrao-reel-2026-12/`.

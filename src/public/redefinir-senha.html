@@ -9,6 +9,7 @@
 <link rel="icon" type="image/png" href="/logo_R-removebg-preview.png">
 <!-- v3.236.0: mesmo padrão líquido do login (verde profundo + dourado + gotas de vidro) -->
 <link rel="stylesheet" href="/css/liquido.css">
+<link rel="stylesheet" href="/css/senha-efeito.css">
 </head>
 <body>
   <main class="cartao" id="cartao">
@@ -52,6 +53,7 @@
   <p class="rodape">Romatec Consultoria Total · acesso seguro</p>
 
 <script src="/js/liquido.js"></script>
+<script src="/js/senha-efeito.js"></script>
 <script>
 const card = document.getElementById('cartao');
 const form = document.getElementById('form');
@@ -60,6 +62,9 @@ const ceu = window.Liquido || { estado: function () {}, onda: function () {} };
 const token = new URLSearchParams(location.search).get('t') || '';
 const s1 = document.getElementById('senha'), s2 = document.getElementById('senha2');
 const btn = document.getElementById('btn'), btnTxt = document.getElementById('btnTxt');
+// v3.238.0: senhas viram pontos dourados; salvou → onda verde e ✓
+const nada = { ok: () => Promise.resolve(), erro() {}, normal() {} };
+const fx1 = (window.SenhaEfeito && SenhaEfeito.pontos(s1)) || nada, fx2 = (window.SenhaEfeito && SenhaEfeito.pontos(s2)) || nada;
 
 function mostrarErro(msg) {
   erroBox.textContent = msg; erroBox.classList.add('show');
@@ -83,8 +88,8 @@ if (!/^[a-f0-9]{64}$/.test(token)) {
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault(); limpar();
-  if (s1.value.length < 8) { mostrarErro('A senha precisa ter pelo menos 8 caracteres.'); return; }
-  if (s1.value !== s2.value) { mostrarErro('As duas senhas não são iguais.'); return; }
+  if (s1.value.length < 8) { mostrarErro('A senha precisa ter pelo menos 8 caracteres.'); fx1.erro(); return; }
+  if (s1.value !== s2.value) { mostrarErro('As duas senhas não são iguais.'); fx2.erro(); return; }
   carregando(true);
   try {
     const resp = await fetch('/api/auth/redefinir-senha', {
@@ -93,6 +98,7 @@ form.addEventListener('submit', async (e) => {
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) { mostrarErro(data.error || 'Não foi possível salvar. Tente de novo.'); carregando(false); return; }
+    await Promise.all([fx1.ok(), fx2.ok()]); // ✓ nas duas senhas
     // O líquido toma o cartão, aparece "Senha criada!" e abre o login
     document.body.classList.add('sucesso');
     ceu.estado('sucesso');

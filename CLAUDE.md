@@ -69,6 +69,13 @@ Service Worker. **Nunca** hardcode a versão em outro lugar; sempre puxe de
   (`npm run build` = `tsc && cp -r src/public dist/public`).
 - Comentários de mudança marcam a versão: `// vX.Y.Z: motivo`.
 
+## Vídeo, reel e animação
+
+Todo vídeo segue `.claude/skills/edicao-video-romatec/references/movimento.md` (vocabulário de
+movimento) e `references/padrao-aprovado.md` (padrão do reel do Bom Jardims); diga na entrega quais
+efeitos usou. Filme narrado inteiro por código: skill `cinematic-film`. Código: skill `ponytail`
+(só o necessário).
+
 ## Comandos úteis
 
 | Ação | Comando |

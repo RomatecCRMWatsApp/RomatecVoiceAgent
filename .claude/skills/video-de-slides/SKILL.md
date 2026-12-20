@@ -34,3 +34,9 @@ subprocess.run(cmd,check=True)
 - Zoom máximo 1.06: mais que isso corta o cabeçalho/rodapé do slide.
 - Duração final = soma das durações − 0,5 × (nº de slides − 1).
 - Para WhatsApp: ≤ 16 MB; se passar, `-crf 26`.
+
+## Movimento (regra do José, 20/12/2026)
+Todo vídeo, reel ou animação usa o vocabulário de `.claude/skills/edicao-video-romatec/references/movimento.md`: easing, motion blur, pullback, parallax, match cut, track matte, wipe, mask reveal, split text, grain, glow e som em cada movimento. Escolha os que servem à peça e diga quais usou na entrega.
+
+## Padrão aprovado (20/12/2026)
+Siga `.claude/skills/edicao-video-romatec/references/padrao-aprovado.md` (reel do Bom Jardims aprovado pelo José, para não ter cara de feito por IA): easing, pullback, parallax, mask reveal, legenda palavra por palavra, wipe com desfoque, track matte, grifagem nas telas, som em cada movimento, granulado e brilho. Modelos em `.claude/skills/edicao-video-romatec/templates/padrao-reel-2026-12/`.

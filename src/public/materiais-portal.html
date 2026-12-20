@@ -148,6 +148,7 @@
   .item-loja label{margin:0 0 2px;font-size:10px}
   @media (min-width:700px){ .kpis{grid-template-columns:repeat(4,1fr)} }
 </style>
+<link rel="stylesheet" href="/css/senha-efeito.css">
 </head>
 <body>
 
@@ -210,6 +211,7 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="/js/aurora.js"></script>
+<script src="/js/senha-efeito.js"></script>
 <script>
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
@@ -317,7 +319,7 @@ async function pedirCodigo() {
   try {
     const r = await api('/codigo', { method: 'POST', body: { cpf } });
     S.cpf = cpf; $('#txtDestino').textContent = `Enviamos para o WhatsApp ${r.destino}.`;
-    $('#fCpf').hidden = true; $('#fCodigo').hidden = false; $('#codigo').value = ''; $('#codigo').focus();
+    $('#fCpf').hidden = true; $('#fCodigo').hidden = false; $('#codigo').value = ''; $('#codigo').focus(); fxCodigo.normal();
   } catch (e) { msgLogin(e.message); } finally { $('#bCodigo').disabled = false; }
 }
 // v3.225.0: login com CPF + senha; o código no WhatsApp fica para quem esqueceu a senha.
@@ -327,14 +329,18 @@ function tratarPerfis(perfis) {
   $('#listaPerfis').innerHTML = perfis.map((p, i) => `<button class="btn ${i ? 'btn-ghost' : 'btn-primary'}" data-i="${i}">${p.tipo === 'empreendedor' ? '🏗️ Empreendedor (dono da obra)' : '🏪 Vendedor — ' + esc(p.loja || 'loja')}</button>`).join('');
   $('#listaPerfis').querySelectorAll('button').forEach((b) => { b.onclick = () => { const p = perfis[Number(b.dataset.i)]; entrarComo(p.token, p.nome); }; });
 }
+// v3.238.0: senha vira pontos dourados e o código vira 6 caixinhas; certo → verde e ✓, errado → vermelho e balança
+const fxNada = { ok: () => Promise.resolve(), erro() {}, normal() {} };
+const fxSenha = (window.SenhaEfeito && SenhaEfeito.pontos($('#senha'))) || fxNada;
+const fxCodigo = (window.SenhaEfeito && SenhaEfeito.codigo($('#codigo'), 6)) || fxNada;
 $('#fCpf').addEventListener('submit', async (e) => {
   e.preventDefault();
   const cpf = $('#cpf').value.replace(/\D/g, ''); const senha = $('#senha').value;
   if (cpf.length !== 11) { msgLogin('Digite os 11 números do CPF.'); return; }
   if (!senha) { msgLogin('Digite sua senha (ou entre com o código no WhatsApp).'); return; }
   $('#bSenha').disabled = true; msgLogin('');
-  try { tratarPerfis((await api('/entrar-senha', { method: 'POST', body: { cpf, senha } })).perfis); }
-  catch (e2) { msgLogin(e2.message); } finally { $('#bSenha').disabled = false; }
+  try { const r = await api('/entrar-senha', { method: 'POST', body: { cpf, senha } }); await fxSenha.ok(); tratarPerfis(r.perfis); }
+  catch (e2) { msgLogin(e2.message); fxSenha.erro(); } finally { $('#bSenha').disabled = false; }
 });
 $('#bCodigo').onclick = () => pedirCodigo();
 $('#bReenviar').onclick = () => { $('#fCodigo').hidden = true; $('#fCpf').hidden = false; pedirCodigo(); };
@@ -347,8 +353,9 @@ $('#fCodigo').addEventListener('submit', async (e) => {
   try {
     const { perfis } = await api('/entrar', { method: 'POST', body: { cpf: S.cpf, codigo } });
     S.entrouPorCodigo = true;
+    await fxCodigo.ok();
     tratarPerfis(perfis);
-  } catch (e2) { msgLogin(e2.message); } finally { $('#bEntrar').disabled = false; }
+  } catch (e2) { msgLogin(e2.message); fxCodigo.erro(); } finally { $('#bEntrar').disabled = false; }
 });
 // Login que acabou de acontecer: aurora sobe e clareia, "Bem-vindo, Nome" e abre em 1,5 s.
 function entrarComo(t, nome) {

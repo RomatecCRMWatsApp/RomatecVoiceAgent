@@ -1,0 +1,60 @@
+/* v3.238.0: efeito da senha (mesmo do CRM v1.353.0) — cada caractere vira um ponto dourado que incha e assenta;
+   senha certa: pontos verdes fazem onda, somem e aparece um ✓ desenhado; senha errada: vermelho e balança.
+   O <input> continua real (gerenciador de senhas, colar, leitor de tela). Cores mudam por tela via --se-*. */
+.se-caixa { --se-ponto: #E2C877; --se-ok: #2BD47A; --se-erro: #F2785C; position: relative; width: 100%; display: block; }
+.se-caixa > input { width: 100%; }
+.se-com-pontos .se-campo { color: transparent !important; caret-color: transparent; -webkit-text-fill-color: transparent; }
+.se-com-pontos .se-campo::placeholder { -webkit-text-fill-color: initial; }
+.se-com-pontos.se-cheio .se-campo::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+.se-pontos { position: absolute; top: 0; bottom: 0; left: 14px; right: 14px; display: flex; align-items: center; gap: 9px; overflow: hidden; pointer-events: none; }
+.se-pontos i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--se-ponto);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--se-ponto) 55%, transparent);
+  animation: se-incha .34s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes se-incha { 0% { transform: scale(0); } 55% { transform: scale(1.7); } 100% { transform: scale(1); } }
+.se-cursor { flex: none; width: 2px; height: 20px; border-radius: 2px; background: var(--se-ponto); animation: se-pisca 1s steps(1) infinite; }
+@keyframes se-pisca { 50% { opacity: 0; } }
+.se-ok .se-pontos i { background: var(--se-ok);
+  animation: se-onda .42s ease-in-out calc(var(--i) * 35ms) both, se-junta .3s ease-in calc(.42s + var(--i) * 22ms) forwards; }
+@keyframes se-onda { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px) scale(1.25); } }
+@keyframes se-junta { to { transform: scale(0); opacity: 0; } }
+.se-ok .se-campo { border-color: var(--se-ok) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--se-ok) 25%, transparent) !important; }
+.se-ok .se-cursor { display: none; }
+svg.se-ok-svg { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; translate: -50% -50%; display: none;
+  fill: none; stroke: var(--se-ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 24; stroke-dashoffset: 24; pointer-events: none; }
+.se-ok svg.se-ok-svg { display: block; animation: se-risca .38s ease-out .62s forwards, se-pula .38s cubic-bezier(.3, 1.6, .5, 1) .62s both; }
+@keyframes se-risca { to { stroke-dashoffset: 0; } }
+@keyframes se-pula { 0% { scale: .4; } 100% { scale: 1; } }
+.se-erro .se-pontos i { background: var(--se-erro); box-shadow: 0 0 10px color-mix(in srgb, var(--se-erro) 55%, transparent); animation: none; }
+.se-erro .se-campo { border-color: var(--se-erro) !important; }
+.se-balanca { animation: se-balanca .42s ease; }
+@keyframes se-balanca { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.se-olho { position: absolute; top: 0; bottom: 0; right: 0; width: 42px; display: grid; place-items: center;
+  background: none; border: 0; padding: 0; margin: 0; cursor: pointer; color: inherit; opacity: .6; min-height: 0; }
+.se-olho:hover, .se-olho:focus-visible { opacity: 1; }
+.se-olho svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.se-caixa.se-tem-olho > input { padding-right: 44px !important; }
+
+/* código de 6 números: caixinhas que ficam verdes, se juntam e viram ✓ */
+.se-codigo { --se-caixa-bg: rgba(255, 255, 255, .06); --se-caixa-borda: color-mix(in srgb, var(--se-ponto) 45%, transparent); }
+.se-codigo > input { color: transparent !important; caret-color: transparent; -webkit-text-fill-color: transparent;
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important; position: relative; z-index: 2; }
+.se-codigo > input::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+.se-caixinhas { position: absolute; inset: 0; display: flex; gap: 8px; justify-content: center; align-items: stretch; pointer-events: none; z-index: 1; }
+.se-caixinhas span { flex: 1 1 0; max-width: 52px; display: grid; place-items: center; border-radius: 12px;
+  background: var(--se-caixa-bg); border: 1.5px solid var(--se-caixa-borda);
+  font: 700 24px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: inherit;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
+.se-caixinhas span.cheia { animation: se-incha .3s cubic-bezier(.3, 1.6, .5, 1) both; border-color: var(--se-ponto); }
+.se-caixinhas span.atual { border-color: var(--se-ponto); box-shadow: 0 0 0 3px color-mix(in srgb, var(--se-ponto) 28%, transparent); }
+.se-codigo.se-ok .se-caixinhas span { background: color-mix(in srgb, var(--se-ok) 22%, transparent); border-color: var(--se-ok); color: var(--se-ok); box-shadow: none;
+  animation: se-onda .42s ease-in-out calc(var(--i) * 35ms) both, se-junta-caixa .34s ease-in calc(.42s + var(--i) * 18ms) forwards; }
+@keyframes se-junta-caixa { to { transform: translateX(var(--dx)) scale(.2); opacity: 0; } }
+.se-codigo.se-ok svg.se-ok-svg { width: 34px; height: 34px; z-index: 3; }
+.se-codigo.se-erro .se-caixinhas span { border-color: var(--se-erro); color: var(--se-erro); background: color-mix(in srgb, var(--se-erro) 12%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .se-pontos i, .se-ok .se-pontos i, .se-balanca, .se-cursor, .se-caixinhas span, .se-codigo.se-ok .se-caixinhas span { animation: none !important; }
+  .se-ok .se-pontos i, .se-codigo.se-ok .se-caixinhas span { opacity: 0; }
+  .se-ok svg.se-ok-svg { animation: none; stroke-dashoffset: 0; }
+}

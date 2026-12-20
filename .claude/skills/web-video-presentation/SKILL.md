@@ -449,3 +449,9 @@ Part 8「常见反馈速查」。**关键**：先定位是哪一层（节奏 / �
 | [`references/RECORDING.md`](references/RECORDING.md) | Phase 4 才读 | 录屏工具 + 后期合成 |
 | [`themes/`](themes) | Checkpoint Plan / Phase 1.2 时翻 | 内置主题（每个含 `theme.json` + `tokens.css`） |
 | [`scripts/scaffold.sh`](scripts/scaffold.sh) | Phase 2.1 跑一次 | 一键项目脚手架 |
+
+## Movimento (regra do José, 20/12/2026)
+Todo vídeo, reel ou animação usa o vocabulário de `.claude/skills/edicao-video-romatec/references/movimento.md`: easing, motion blur, pullback, parallax, match cut, track matte, wipe, mask reveal, split text, grain, glow e som em cada movimento. Escolha os que servem à peça e diga quais usou na entrega.
+
+## Padrão aprovado (20/12/2026)
+Siga `.claude/skills/edicao-video-romatec/references/padrao-aprovado.md` (reel do Bom Jardims aprovado pelo José, para não ter cara de feito por IA): easing, pullback, parallax, mask reveal, legenda palavra por palavra, wipe com desfoque, track matte, grifagem nas telas, som em cada movimento, granulado e brilho. Modelos em `.claude/skills/edicao-video-romatec/templates/padrao-reel-2026-12/`.

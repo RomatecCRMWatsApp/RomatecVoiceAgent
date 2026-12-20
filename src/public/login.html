@@ -191,6 +191,7 @@
     .bem-vindo, .login-card, .painel { transition: none !important; }
   }
 </style>
+<link rel="stylesheet" href="/css/senha-efeito.css">
 </head>
 <body>
   <main class="cartao" id="cartao">
@@ -240,6 +241,7 @@
   </main>
   <p class="rodape">Romatec Consultoria Total · acesso seguro</p>
 
+<script src="/js/senha-efeito.js"></script>
 <script>
 // v3.234.0: superfície líquida — mola amortecida a 120 Hz (cada nó puxa os vizinhos pelo laplaciano)
 const Liquido = (function () {
@@ -359,6 +361,8 @@ const inputLogin = document.getElementById('login');
 // v3.236.0: volta do "Esqueci minha senha" com o login já preenchido
 (function () { const l = new URLSearchParams(location.search).get('login'); if (l) inputLogin.value = l; })();
 const inputSenha = document.getElementById('senha');
+// v3.238.0: senha vira pontos dourados; certa → onda verde e ✓; errada → vermelho e balança
+const senhaFx = (window.SenhaEfeito && SenhaEfeito.pontos(inputSenha)) || { ok: () => Promise.resolve(), erro() {}, normal() {} };
 const btnEntrar = document.getElementById('btnEntrar');
 const btnTxt = document.getElementById('btnTxt');
 const erroBox = document.getElementById('erroBox');
@@ -412,6 +416,7 @@ form.addEventListener('submit', async (e) => {
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       mostrarErro(data.error || 'Erro ao entrar. Tente novamente.');
+      if (resp.status === 401) senhaFx.erro();
       setLoading(false);
       return;
     }
@@ -420,6 +425,7 @@ form.addEventListener('submit', async (e) => {
     let next = new URLSearchParams(location.search).get('next') || '';
     if (next && !(next.charAt(0) === '/' && next.charAt(1) !== '/')) next = '';
     const nome = data.user && data.user.name;
+    await senhaFx.ok(); // ✓ desenhado antes de seguir
     if (data.destino) {
       entrarCom(nome, data.destino); // v3.169.0: equipe do PA só usa a Gestão de PA
     } else if (role === 'colaborador') {
