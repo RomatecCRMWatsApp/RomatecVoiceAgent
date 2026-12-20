@@ -73,7 +73,8 @@ Service Worker. **Nunca** hardcode a versão em outro lugar; sempre puxe de
 
 Todo vídeo segue `.claude/skills/edicao-video-romatec/references/movimento.md` (vocabulário de
 movimento) e `references/padrao-aprovado.md` (padrão do reel do Bom Jardims); diga na entrega quais
-efeitos usou. Filme narrado inteiro por código: skill `cinematic-film`. Código: skill `ponytail`
+efeitos usou. Filme narrado inteiro por código: skill `cinematic-film`; vídeo de produto (Remotion): `video-shotcraft`;
+explicativo de medição/cálculo: `manim-composer` + `manimce-best-practices`. Código: skill `ponytail`
 (só o necessário).
 
 ## Comandos úteis
