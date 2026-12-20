@@ -214,9 +214,9 @@ This skill contains example code adapted from [3Blue1Brown's video repository](h
 
 See [LICENSE.txt](LICENSE.txt) for full details.
 
-## Regras da Romatec (adicionadas em 20/12/2026)
-- Responda e escreva a entrega em PT-BR. Vídeos da Romatec/AvalieImob seguem `.claude/skills/edicao-video-romatec/references/movimento.md` e `references/padrao-aprovado.md` (reel do Bom Jardims); diga na entrega quais efeitos usou.
-- Voz final: a voz aprovada (edge-tts pt-BR-FranciscaNeural, ver `padrao-aprovado.md`), nunca voz de rascunho. Terminar com o selo @avalieimob quando for peça da AvalieImob.
-- Nunca dados reais de cliente (CPF, telefone, endereço, valores de negócio) em tela, legenda ou narração; use dados fictícios ou mascarados.
-- Música e efeitos sonoros só com licença registrada no projeto (créditos junto do vídeo).
-- Licença MIT (adithya-s-k/manim_skill), arquivo LICENSE nesta pasta. Uso típico na Romatec: vídeo explicativo de medição, área e cálculo topográfico.
+
+## Regras da Romatec (20/12/2026)
+- Só ferramentas gratuitas e de código aberto (regra do José). Voz final: a aprovada (edge-tts pt-BR-FranciscaNeural); padrão de movimento em `.claude/skills/edicao-video-romatec/references/movimento.md` e `padrao-aprovado.md`.
+- Todo vídeo termina com o selo @avalieimob (`bash .claude/skills/romatec-video-tutorial/scripts/marca_dagua.sh entrada.mp4 saida.mp4`).
+- Preço, plano ou condição comercial só com os dados oficiais confirmados pelo José. Nunca dados reais de cliente.
+- Nada é publicado sem a aprovação do José.
