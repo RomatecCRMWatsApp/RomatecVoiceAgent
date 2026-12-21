@@ -1,2 +1,4 @@
 # v3.239.0: skills do Claude Code não vão para a imagem do Railway (o app não lê .claude em produção)
 .claude/skills
+# v3.239.4: agentes do Claude Code (ECC) também ficam fora da imagem
+.claude/agents

@@ -86,6 +86,8 @@ e `video-use` (editar conversando a partir do vídeo bruto; transcrição local 
   cookies de contas do José ou da Romatec).
 - Texto de anúncio com psicologia de marketing → skill `marketing-psychology` (sem escassez ou prazo
   inventado; preço e condição só com dados confirmados; aprovação do José antes de publicar).
+- Revisão de código (ECC, MIT, 21/12/2026): agentes `typescript-reviewer`, `code-reviewer`,
+  `security-reviewer`, `database-reviewer`, `performance-optimizer` e skill `mysql-patterns`. Sem os ganchos do ECC.
 
 ## Comandos úteis
 
