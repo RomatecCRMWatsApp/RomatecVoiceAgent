@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#091014">
+<meta name="robots" content="noindex">
+<title>Suporte da programação — ZAYRA</title>
+<!-- v3.240.0: página de suporte da programação (Romatec_Dev — System IA) -->
+<style>
+  :root { --fundo:#091014; --card:#0D151B; --verde:#16A35A; --ouro:#D4A243; --tinta:#FFFFFF; --suave:#C8D1D8; --borda:rgba(212,162,67,.35); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow-x: clip; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    background: radial-gradient(800px 480px at 10% -10%, rgba(22,163,90,.18), transparent 60%),
+                radial-gradient(700px 460px at 110% 110%, rgba(212,162,67,.12), transparent 60%), var(--fundo);
+    color: var(--tinta); min-height: 100vh; min-height: 100svh;
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: max(env(safe-area-inset-top), 24px) 16px max(env(safe-area-inset-bottom), 32px);
+  }
+  main { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 18px; }
+  .marca img { width: 100%; height: auto; display: block; filter: drop-shadow(0 10px 28px rgba(0,0,0,.4)); }
+  h1 { font-size: 24px; line-height: 1.2; }
+  h1 span { color: var(--ouro); }
+  p { color: var(--suave); font-size: 15px; line-height: 1.55; }
+  .card { background: var(--card); border: 1px solid var(--borda); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .card h2 { font-size: 15px; color: var(--ouro); letter-spacing: .02em; }
+  ol { padding-left: 20px; color: var(--suave); font-size: 15px; line-height: 1.6; }
+  .info { font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--suave); background: rgba(255,255,255,.03); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { flex: 1 1 200px; min-height: 46px; border-radius: 999px; border: 1px solid var(--verde); background: var(--verde); color: #fff; font: 600 15px/1 inherit; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; cursor: pointer; padding: 0 18px; }
+  .btn.sec { background: transparent; color: var(--ouro); border-color: var(--borda); }
+  .btn:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
+  .voltar { color: var(--suave); font-size: 14px; text-decoration: none; align-self: flex-start; }
+  .voltar:hover { color: var(--tinta); }
+  footer { text-align: center; color: rgba(200,209,216,.6); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="voltar" href="/" id="voltar">← Voltar ao sistema</a>
+  <div class="marca"><img src="/brand/romatec-dev/selo-horizontal.webp" alt="Romatec_Dev — System IA. Tecnologia que Orienta Decisões." width="520" height="188"></div>
+
+  <h1>Suporte da <span>programação</span></h1>
+  <p>Este sistema é desenvolvido e mantido pela <strong>Romatec_Dev — System IA</strong>. Encontrou um erro, algo travou ou quer sugerir uma melhoria? Fale com a equipe de programação.</p>
+
+  <section class="card">
+    <h2>Para resolver mais rápido, envie:</h2>
+    <ol>
+      <li>Em qual tela você estava e o que tentou fazer.</li>
+      <li>Um print da tela (com a mensagem de erro, se apareceu).</li>
+      <li>As informações do sistema abaixo (o botão já copia tudo).</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Informações do sistema</h2>
+    <div class="info" id="info">Carregando…</div>
+    <div class="acoes">
+      <a class="btn" id="btnWhats" href="#" target="_blank" rel="noopener">Falar no WhatsApp</a>
+      <button class="btn sec" id="btnCopiar" type="button">Copiar informações</button>
+    </div>
+  </section>
+
+  <footer>Romatec_Dev — System IA · Since 2026</footer>
+</main>
+<script>
+(function () {
+  var SISTEMA = 'ZAYRA';
+  var WHATS = '5599991811246'; // WhatsApp oficial da Romatec
+  var origem = document.referrer && document.referrer.indexOf(location.origin) === 0 ? document.referrer : '';
+  if (origem) document.getElementById('voltar').href = origem;
+
+  var linhas = {
+    sistema: SISTEMA,
+    versao: '—',
+    tela: origem ? origem.replace(location.origin, '') || '/' : '—',
+    aparelho: navigator.userAgent,
+    data: new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })
+  };
+
+  function texto() {
+    return 'Sistema: ' + linhas.sistema + ' ' + linhas.versao + '\n' +
+           'Tela: ' + linhas.tela + '\n' +
+           'Data/hora: ' + linhas.data + '\n' +
+           'Aparelho: ' + linhas.aparelho;
+  }
+  function render() {
+    document.getElementById('info').textContent = texto();
+    var msg = 'Olá, suporte da programação! Preciso de ajuda.\n\n' + texto() + '\n\nO que aconteceu: ';
+    document.getElementById('btnWhats').href = 'https://wa.me/' + WHATS + '?text=' + encodeURIComponent(msg);
+  }
+  render();
+
+  fetch('/api/version', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (j && j.version) { linhas.versao = 'v' + String(j.version).replace(/^v/, ''); render(); } })
+    .catch(function () {});
+
+  document.getElementById('btnCopiar').addEventListener('click', function () {
+    var b = this, t = texto();
+    function ok() { b.textContent = 'Copiado!'; setTimeout(function () { b.textContent = 'Copiar informações'; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt('Copie:', t); });
+    else window.prompt('Copie:', t);
+  });
+})();
+</script>
+</body>
+</html>

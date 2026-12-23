@@ -120,7 +120,9 @@
   }
   function rodape(compacto) {
     var b = function (cls, attr, ic, tx) { return '<' + (attr.indexOf('href') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="zm-item ' + cls + '"' + (compacto ? ' title="' + tx + '" aria-label="' + tx + '"' : '') + '><span class="zm-ic" aria-hidden="true">' + ic + '</span>' + (compacto ? '' : '<span class="zm-tx">' + tx + '</span>') + '</' + (attr.indexOf('href') === 0 ? 'a' : 'button') + '>'; };
-    return '<div class="zm-rodape">' + b('', 'href="/"', '💬', 'ZAYRA Chat') + b('zm-sair', 'data-acao="sair"', '🚪', 'Sair') + '</div>';
+    // v3.240.0: selo Romatec_Dev no rodapé do menu → página de suporte da programação
+    var dev = b('zm-dev', 'href="/suporte"', '<img src="/brand/romatec-dev/brasao-96.webp" alt="" width="20" height="20" style="width:20px;height:20px;display:block">', 'Suporte da programação');
+    return '<div class="zm-rodape">' + b('', 'href="/"', '💬', 'ZAYRA Chat') + dev + b('zm-sair', 'data-acao="sair"', '🚪', 'Sair') + '</div>';
   }
 
   function irPara(chave) {

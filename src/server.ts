@@ -190,6 +190,12 @@ app.get('/login', (_req: Request, res: Response) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
 });
 
+// v3.240.0: página de suporte da programação (selo Romatec_Dev no cantinho leva aqui).
+app.get('/suporte', (_req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store, must-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'suporte.html'));
+});
+
 // v3.24.1: tela /minha-quinzena (mobile-first dark theme) — view do colaborador.
 app.get('/minha-quinzena', (_req: Request, res: Response) => {
   res.set('Cache-Control', 'no-store, must-revalidate');
