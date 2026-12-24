@@ -1,0 +1,112 @@
+{
+ "video": "gravacao-jose.mp4",
+ "saida": "reel-final.mp4",
+ "cor_destaque": [
+  201,
+  163,
+  76
+ ],
+ "efeitos": [
+  {
+   "tipo": "word_pop",
+   "inicio": 0.3,
+   "fim": 2.0,
+   "y": 640,
+   "palavras": [
+    {
+     "t": 0.3,
+     "texto": "SUA"
+    },
+    {
+     "t": 0.8,
+     "texto": "CHÁCARA",
+     "destaque": true
+    }
+   ]
+  },
+  {
+   "tipo": "texto_atras",
+   "inicio": 2.2,
+   "fim": 4.0,
+   "y": 560,
+   "texto": "VERDE",
+   "tamanho": 340
+  },
+  {
+   "tipo": "carrossel_3d",
+   "inicio": 4.2,
+   "fim": 6.6,
+   "y": 1250,
+   "fotos": [
+    "fotos/1.jpg",
+    "fotos/2.jpg",
+    "fotos/3.jpg",
+    "fotos/4.jpg",
+    "fotos/5.jpg"
+   ]
+  },
+  {
+   "tipo": "palavras_empilhadas",
+   "inicio": 6.8,
+   "fim": 8.8,
+   "y": 560,
+   "palavras": [
+    "3.025 m²",
+    "deck pronto",
+    "ruas abertas"
+   ]
+  },
+  {
+   "tipo": "zoom_blur",
+   "inicio": 8.8,
+   "fim": 9.3
+  },
+  {
+   "tipo": "cartao_mapa",
+   "inicio": 9.4,
+   "fim": 11.6,
+   "y": 700,
+   "mapa": "fotos/aerea.jpg",
+   "titulo": "Bom Jardims",
+   "subtitulo": "Açailândia · MA"
+  },
+  {
+   "tipo": "cartoes_pb",
+   "inicio": 11.8,
+   "fim": 13.6,
+   "y": 700,
+   "fotos": [
+    "fotos/antes.jpg",
+    "fotos/obra.jpg"
+   ]
+  },
+  {
+   "tipo": "texto_foto",
+   "inicio": 13.8,
+   "fim": 15.4,
+   "y": 620,
+   "texto": "NATUREZA",
+   "tamanho": 200,
+   "foto": "fotos/mata.jpg"
+  },
+  {
+   "tipo": "grade_fotos",
+   "inicio": 15.6,
+   "fim": 17.6,
+   "y": 700,
+   "fotos": [
+    "fotos/1.jpg",
+    "fotos/2.jpg",
+    "fotos/3.jpg",
+    "fotos/4.jpg",
+    "fotos/5.jpg",
+    "fotos/6.jpg"
+   ]
+  },
+  {
+   "tipo": "flash_luz",
+   "inicio": 17.7,
+   "fim": 18.2
+  }
+ ]
+}
