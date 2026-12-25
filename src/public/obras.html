@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Gestão de Obras · ZAYRA Romatec</title>
+<link rel="stylesheet" href="/css/tema.css">
+<script src="/js/tema.js"></script><!-- v3.241.0: tema claro/escuro, aplicado antes da 1ª pintura -->
 
 <!-- v1.66.6: PWA — instalavel no desktop e mobile com icone Romatec -->
 <link rel="manifest" href="/manifest-obras.webmanifest">
@@ -1140,6 +1142,7 @@ window.forcarUpdateApp = forcarUpdate;
     <div class="sb-group">
       <span class="sb-pill ver" id="sbVersion" title="Versão e data do build em produção">v…</span>
       <button class="sb-update" id="sbUpdate" title="Há uma versão mais nova no servidor — toque para atualizar">⬆ Atualizar</button>
+      <span data-chave-tema style="display:inline-flex"></span><!-- v3.241.0: chave de vidro -->
       <button class="sb-bell" id="sbBell" title="Notificações" aria-label="Notificações">🔔<span class="dot" id="sbBellDot">0</span></button>
       <div class="sb-user" id="sbUser" title="Sessão atual">
         <span class="sb-avatar" id="sbAvatar">··</span>

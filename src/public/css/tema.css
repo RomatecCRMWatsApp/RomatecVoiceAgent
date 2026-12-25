@@ -1,0 +1,125 @@
+/* v3.241.0: chave de vidro (sol/lua) + tema claro da ZAYRA.
+   O escuro continua sendo o padrão; o claro só vale com html[data-tema="claro"] (js/tema.js). */
+
+/* ── Chave de vidro (mesmo padrão do CRM, ChaveTema.tsx) ── */
+.ct{--w:64px;--h:34px;--g:28px;position:relative;display:inline-flex;align-items:center;justify-content:space-between;width:var(--w);height:var(--h);padding:0 8px;border-radius:999px;cursor:pointer;flex-shrink:0;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 1px rgba(255,255,255,.35),inset 0 -2px 6px rgba(0,0,0,.25),0 4px 14px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);color:rgba(255,255,255,.55);font:inherit;line-height:1}
+.ct[data-claro]{background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(236,232,222,.6));border-color:rgba(0,0,0,.12);color:rgba(20,30,25,.45);box-shadow:inset 0 1px 1px #fff,inset 0 -2px 6px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.12)}
+.ct svg{width:14px;height:14px;position:relative;z-index:0}
+.ct .gota{position:absolute;top:2px;left:2px;width:calc(var(--g) + 6px);height:var(--g);border-radius:999px;z-index:1;display:grid;place-items:center;transform:translateX(calc(var(--w) - var(--g) - 10px));transition:transform .55s cubic-bezier(.34,1.56,.64,1),background .4s,width .2s;background:radial-gradient(120% 90% at 30% 20%,rgba(255,255,255,.55),rgba(255,255,255,.08) 55%,rgba(255,255,255,.18));border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 2px 3px rgba(255,255,255,.7),inset 0 -3px 6px rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(2px) saturate(180%);backdrop-filter:blur(2px) saturate(180%);color:#fff}
+.ct[data-claro] .gota{transform:translateX(0);color:#1b2a22;border-color:rgba(255,255,255,.95);background:radial-gradient(120% 90% at 30% 20%,#fff,rgba(255,255,255,.55) 55%,rgba(215,210,198,.7));box-shadow:inset 0 2px 3px #fff,inset 0 -3px 6px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.18)}
+.ct .gota svg{width:17px;height:17px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.ct:active .gota{width:calc(var(--g) + 12px)}
+.ct:focus-visible{outline:2px solid #C9A84C;outline-offset:3px}
+.ct:hover{border-color:rgba(255,255,255,.35)}
+@media (prefers-reduced-motion:reduce){.ct .gota{transition:none}}
+@media print{.ct{display:none!important}}
+
+/* ══════════════ TEMA CLARO ══════════════ */
+html[data-tema="claro"]{color-scheme:light}
+
+/* Gestão de Obras (obras.html) */
+html[data-tema="claro"]:root{
+  --bg:#F4F6F2; --bg-elev:#EEF2EC; --surface:#FFFFFF;
+  --border:rgba(12,122,68,.16); --border-strong:rgba(12,122,68,.34);
+  --text:#10261B; --text-muted:#55705F;
+  --neon:#0C7A44; --neon-dim:#0A6638;
+  --gold:#A8862F; --gold-dim:#8C6F25;
+  --danger:#C62828; --danger-bg:rgba(198,40,40,.08);
+  --warning:#B26A00; --warning-bg:rgba(178,106,0,.10);
+  /* menu lateral / gaveta / barra inferior */
+  --zm-vidro:rgba(255,255,255,.94); --zm-borda:rgba(168,134,47,.42);
+  --zm-ouro:#A8862F; --zm-ouro-claro:#8C6F25;
+  --zm-texto:#10261B; --zm-texto-2:#55705F; --zm-neon:#0C7A44;
+}
+html[data-tema="claro"] body{
+  background-color:var(--bg);
+  background-image:radial-gradient(circle at 0% 0%,rgba(12,122,68,.06),transparent 50%),radial-gradient(circle at 100% 100%,rgba(168,134,47,.07),transparent 50%);
+}
+html[data-tema="claro"] .header,
+html[data-tema="claro"] .statusbar{box-shadow:0 1px 3px rgba(16,38,27,.06)}
+html[data-tema="claro"] .sb-clock{text-shadow:none}
+/* botões e selos com fundo verde: o verde ficou escuro, então o texto vira branco */
+html[data-tema="claro"] .btn-primary,
+html[data-tema="claro"] .zayra-fab,
+html[data-tema="claro"] .zayra-cam-fab:hover{color:#fff}
+html[data-tema="claro"] [style*="background:var(--neon)"],
+html[data-tema="claro"] [style*="background: var(--neon)"]{color:#fff!important}
+html[data-tema="claro"] .zayra-fab{box-shadow:0 4px 16px rgba(12,122,68,.28)}
+/* menu */
+html[data-tema="claro"] .zm-item:hover,
+html[data-tema="claro"] .zm-gtit:hover:not(:disabled){background:rgba(12,122,68,.07)}
+html[data-tema="claro"] .zm-item.on{background:rgba(12,122,68,.10)}
+html[data-tema="claro"] .zm-busca input{background:rgba(16,38,27,.04);border-color:rgba(16,38,27,.16)}
+html[data-tema="claro"] .zm-rodape .zm-sair{color:#B3261E}
+html[data-tema="claro"] .zm-marca img{filter:none}
+html[data-tema="claro"] #zm-rail,
+html[data-tema="claro"] #zm-barra,
+html[data-tema="claro"] #zm-gaveta .zm-caixa{box-shadow:0 12px 32px -12px rgba(16,38,27,.22)}
+html[data-tema="claro"] #zm-barra .zm-fab{border-color:var(--bg);color:#fff;background:linear-gradient(135deg,#A8862F,#C9A84C)}
+html[data-tema="claro"] #zm-gaveta .zm-fundo{background:rgba(16,38,27,.35)}
+@media (max-width:899.98px){html[data-tema="claro"] body.zm-on::before{background:var(--bg)}}
+/* caixas escuras escritas direto no HTML que mais aparecem (modais/diagnóstico) */
+html[data-tema="claro"] [style*="background:#0f1a14"],
+html[data-tema="claro"] [style*="background: #0f1a14"],
+html[data-tema="claro"] [style*="background:#0a0f0c"],
+html[data-tema="claro"] [style*="background: #0a0f0c"],
+html[data-tema="claro"] [style*="background:#131a14"],
+html[data-tema="claro"] [style*="background: #131a14"],
+html[data-tema="claro"] [style*="background:#0a0e0a"],
+html[data-tema="claro"] [style*="background: #0a0e0a"],
+html[data-tema="claro"] [style*="background:#1a1a1a"],
+html[data-tema="claro"] [style*="background: #1a1a1a"],
+html[data-tema="claro"] [style*="background:#0a0a0a"],
+html[data-tema="claro"] [style*="background: #0a0a0a"],
+html[data-tema="claro"] [style*="background:#222"],
+html[data-tema="claro"] [style*="background: #222"]{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border-strong)!important}
+html[data-tema="claro"] [style*="color:#e8f0eb"],
+html[data-tema="claro"] [style*="color: #e8f0eb"],
+html[data-tema="claro"] [style*="color:#e0f2e6"],
+html[data-tema="claro"] [style*="color: #e0f2e6"]{color:var(--text)!important}
+html[data-tema="claro"] input,
+html[data-tema="claro"] select,
+html[data-tema="claro"] textarea{color-scheme:light}
+
+/* Chat da ZAYRA (index.html) */
+html[data-tema="claro"].zayra-chat{--bg-deep:#F4F6F2; --bg-mid:#EAF0E8; --neon:#0C7A44; --gold:#8C6F25; --text:#10261B; --text-dim:#55705F}
+html[data-tema="claro"] body.zayra-chat{
+  background:radial-gradient(1200px 800px at 50% -10%,rgba(12,122,68,.10),transparent 60%),radial-gradient(900px 600px at 20% 110%,rgba(168,134,47,.10),transparent 60%),linear-gradient(180deg,#F4F6F2,#EAF0E8 60%,#E4EBE2);
+}
+html[data-tema="claro"] body.zayra-chat #particles{opacity:.35}
+html[data-tema="claro"] body.zayra-chat .name,
+html[data-tema="claro"] body.zayra-chat .clock-time{text-shadow:none}
+html[data-tema="claro"] body.zayra-chat .state,
+html[data-tema="claro"] body.zayra-chat .nav-links a{background:rgba(255,255,255,.75)}
+html[data-tema="claro"] body.zayra-chat .transcript{background:rgba(255,255,255,.8);border-color:rgba(12,122,68,.18)}
+html[data-tema="claro"] body.zayra-chat .mic{background:radial-gradient(circle at 30% 30%,#ffffff,#e4efe7 70%);box-shadow:0 6px 18px rgba(12,122,68,.22)}
+html[data-tema="claro"] body.zayra-chat .chat-modal{background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(244,246,242,.98));border-color:rgba(12,122,68,.22);box-shadow:0 -8px 30px rgba(16,38,27,.12)}
+html[data-tema="claro"] body.zayra-chat .chat-header{background:rgba(255,255,255,.9);border-bottom-color:rgba(12,122,68,.14)}
+html[data-tema="claro"] body.zayra-chat .msg-user{background:linear-gradient(135deg,rgba(12,122,68,.12),rgba(12,122,68,.05));border-color:rgba(12,122,68,.25)}
+html[data-tema="claro"] body.zayra-chat .msg-zayra{background:#FFFFFF;border-color:rgba(168,134,47,.3)}
+html[data-tema="claro"] body.zayra-chat .chat-input-row,
+html[data-tema="claro"] body.zayra-chat .chat-attachments{background:rgba(244,246,242,.95);border-top-color:rgba(12,122,68,.14)}
+html[data-tema="claro"] body.zayra-chat .chat-input-row textarea{background:#FFFFFF;border-color:rgba(12,122,68,.22)}
+html[data-tema="claro"] body.zayra-chat .chat-input-row .icon-btn{background:#FFFFFF}
+html[data-tema="claro"] body.zayra-chat .chat-input-row .send-btn{background:linear-gradient(135deg,#0C7A44,#11995A);color:#fff}
+html[data-tema="claro"] body.zayra-chat .version-badge{background:rgba(12,122,68,.08)}
+
+/* Feed ao vivo do painel (css/live-feed.css) */
+html[data-tema="claro"] .zayra-live-feed{--zlf-bg:rgba(16,38,27,.02);--zlf-border:rgba(16,38,27,.10)}
+html[data-tema="claro"] .zayra-live-feed[data-theme="green"]{--zlf-accent:#0C7A44;--zlf-accent-soft:rgba(12,122,68,.12);--zlf-border:rgba(12,122,68,.25);--zlf-bg:rgba(12,122,68,.04)}
+html[data-tema="claro"] .zayra-live-feed[data-theme="gold"]{--zlf-accent:#8C6F25;--zlf-accent-soft:rgba(168,134,47,.14)}
+html[data-tema="claro"] .zayra-live-feed[data-theme="orange"]{--zlf-accent:#B26A00}
+html[data-tema="claro"] .zayra-live-feed[data-theme="red"]{--zlf-accent:#C62828}
+html[data-tema="claro"] .zayra-live-feed[data-theme="blue"]{--zlf-accent:#0369A1}
+html[data-tema="claro"] .zlf-cell-val.zlf-hl-green{color:#0C7A44}
+html[data-tema="claro"] .zlf-title,
+html[data-tema="claro"] .zlf-card,
+html[data-tema="claro"] .zlf-card-title,
+html[data-tema="claro"] .zlf-cell-val,
+html[data-tema="claro"] .zlf-cell-val.zlf-hl-white{color:#10261B}
+html[data-tema="claro"] .zlf-card{background:linear-gradient(135deg,var(--zlf-accent-soft),#FFFFFF)}
+html[data-tema="claro"] .zlf-card-sub{color:#55705F}
+html[data-tema="claro"] .zlf-cell-lbl{color:#6B8273}
+html[data-tema="claro"] .zlf-cell-val.zlf-hl-gold{color:#8C6F25}
+html[data-tema="claro"] .zlf-cell-val.zlf-hl-orange{color:#B26A00}
+html[data-tema="claro"] .zlf-cell-val.zlf-hl-red{color:#C62828}

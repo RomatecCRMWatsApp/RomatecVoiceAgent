@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="zayra-chat">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="ZAYRA" />
 <meta name="theme-color" content="#04140d" />
+<link rel="stylesheet" href="/css/tema.css">
+<script src="/js/tema.js"></script><!-- v3.241.0: tema claro/escuro, aplicado antes da 1ª pintura -->
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="apple-touch-icon" href="/icons/zayra-180.png" />
 <link rel="apple-touch-icon" sizes="120x120" href="/icons/zayra-120.png" />
@@ -136,7 +138,7 @@ body.has-chat-bar .stage{padding-bottom:calc(160px + env(safe-area-inset-bottom)
 .chat-empty strong{color:var(--gold);display:block;margin-bottom:8px}
 </style>
 </head>
-<body>
+<body class="zayra-chat">
 <canvas id="particles"></canvas>
 <div class="stage">
   <div class="topbar">
@@ -144,7 +146,7 @@ body.has-chat-bar .stage{padding-bottom:calc(160px + env(safe-area-inset-bottom)
     <div class="nav-links">
       <span class="version-badge" id="versionBadge" title="Versão do app">v...</span>
       <a href="/obras" title="Gestão de Obras">🏗 Obras</a>
-      <div class="status"><span class="pulse"></span><span>ZAYRA online</span></div>
+      <div class="status"><span class="pulse"></span><span>ZAYRA online</span><span data-chave-tema style="display:inline-flex;margin-left:6px"></span></div>
     </div>
   </div>
   <div class="core-wrap"><canvas id="neural"></canvas></div>
