@@ -301,6 +301,33 @@ app.use('/pa/via', paViaAssinadaPublicaRouter); // v3.203.1 — download do doss
   setInterval(limpar, 24 * 3_600_000).unref();
 }
 app.use('/pa/pesquisa', paPesquisaPublicaRouter); // v3.181.0 — pesquisa de satisfação (Instagram + nota 0–10)
+// v3.243.0: Termos com link aberto (porta do CRM v1.371.0). Escritório: /termos-abertos.html + /api/termos-abertos
+// (admin/owner). Público, fora do /api: /t/<slug> (formulário) e /termo/<token> (leitura + código no WhatsApp).
+{
+  const ta = require('./modules/termos-abertos') as typeof import('./modules/termos-abertos');
+  const { baseUrlPublica } = require('./services/pa/paBoletoPdf') as typeof import('./services/pa/paBoletoPdf');
+  const pool = require('./database/connection').default as import('mysql2/promise').Pool;
+  const auth = require('./middleware/auth') as typeof import('./middleware/auth');
+  const wa = require('./integrations/whatsapp') as typeof import('./integrations/whatsapp');
+  const service = new ta.TermosAbertosService({
+    store: new ta.MysqlTermosStore(pool),
+    baseUrl: baseUrlPublica,
+    enviarTexto: (tel, texto) => sendReply(tel, texto, { referencia: 'termo-aberto' }),
+    enviarPdf: async (tel, pdf, nome, legenda) => {
+      await wa.sendDocument(tel, pdf.toString('base64'), nome, 'pdf');
+      await sendReply(tel, legenda, { referencia: 'termo-aberto' }).catch(() => undefined);
+    },
+    avisarEscritorio: async (texto) => { const ceo = process.env.CEO_WHATSAPP_PHONE; if (ceo) await sendReply(ceo, texto); },
+  });
+  const rt = ta.createTermosAbertosRouter({ service, protegerApi: [auth.requireAuth, auth.requireRole('admin', 'owner')], pastaPublica: path.join(__dirname, 'public') });
+  app.use('/api/termos-abertos', rt.api);
+  app.use('/t', rt.formulario);
+  app.use('/termo', rt.assinatura);
+  void (async () => {
+    try { const m = await import('./database/migrations-termos-abertos'); await m.runTermosAbertosMigrations(); }
+    catch (err) { console.error('[termos-abertos-migrations] FALHA fatal:', err); }
+  })();
+}
 // v3.128.1 FIX: a rota GET /api/obras/:obraId/diarios-obra saiu DAQUI. Usá-la no
 // topo, com requireAuth, causava TDZ no boot ("Cannot access 'auth_3' before
 // initialization") — o import de requireAuth só vem na ~linha 1023, então o

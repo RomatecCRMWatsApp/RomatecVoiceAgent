@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C3320">
+<title>Termos com link aberto — ZAYRA</title>
+<!-- v3.243.0: termos com link aberto (um link, muitas assinaturas com código no WhatsApp) — porta do CRM v1.371.0 -->
+<link rel="stylesheet" href="/vendor/tabler-1.4.0/tabler.min.css">
+<link rel="stylesheet" href="/css/zayra-tabler.css">
+<style>
+  .zy-link{word-break:break-all;font-family:var(--tblr-font-monospace);font-size:.8rem;background:var(--tblr-bg-surface-secondary);border-radius:6px;padding:.35rem .5rem}
+  .zy-item+.zy-item{border-top:1px solid var(--tblr-border-color)}
+  .zy-ass{display:none}
+  #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1080;display:none;max-width:92vw}
+  textarea.zy-texto{min-height:220px;font-family:var(--tblr-font-monospace);font-size:.8rem}
+  body{overflow-x:hidden}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="navbar navbar-expand zy-topo d-print-none">
+    <div class="container-xl">
+      <div class="navbar-brand d-flex align-items-center p-0">
+        <span class="zy-marca"><svg class="icon icon-md"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-link"/></svg></span>
+        <span><span class="zy-sub">Romatec · ZAYRA</span><span class="zy-tit">Termos com link aberto</span></span>
+      </div>
+      <nav class="zy-nav">
+        <button class="btn btn-sm" id="nVoltar" title="Voltar"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-arrow-left"/></svg><span class="zy-rot">Voltar</span></button>
+        <a class="btn btn-sm" href="/obras.html" title="Início"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-home"/></svg><span class="zy-rot">Início</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-wrapper">
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="row row-cards">
+          <div class="col-12">
+            <div class="alert alert-info mb-0" role="alert"><div>
+              Escreva o termo uma vez (consentimento, ficha de cadastro, termo de participação…) e divulgue <b>um link só</b>.
+              Cada pessoa que abre informa nome, CPF e WhatsApp, lê o documento com os dados dela e assina com o
+              <b>código de 6 números</b> que chega no WhatsApp. A via assinada, com o manifesto, volta para o WhatsApp dela.
+            </div></div>
+          </div>
+
+          <div class="col-12">
+            <button class="btn btn-primary" id="bNovo" type="button"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-file-text"/></svg>Novo termo</button>
+          </div>
+
+          <div class="col-12" id="caixaForm" style="display:none">
+            <form class="card" id="f">
+              <div class="card-header"><h3 class="card-title" id="fTitulo">Novo termo</h3></div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-12 col-md-8"><label class="form-label required" for="fTit">Título</label><input class="form-control" id="fTit" maxlength="200" placeholder="Ex.: Termo de consentimento para atendimento" required></div>
+                  <div class="col-12 col-md-4"><label class="form-label" for="fPapel">Como a pessoa aparece no documento</label><input class="form-control" id="fPapel" maxlength="60" placeholder="Ex.: PARTICIPANTE, CLIENTE"></div>
+                  <div class="col-12"><label class="form-label required" for="fTexto">Texto do termo</label>
+                    <textarea class="form-control zy-texto" id="fTexto" required placeholder="# 1. OBJETO&#10;&#10;Texto da cláusula...&#10;&#10;# 2. DADOS PESSOAIS&#10;&#10;Texto da cláusula..."></textarea>
+                    <div class="form-hint">Separe os parágrafos com uma linha em branco. Linha que começa com "# " vira título de cláusula. Nome, CPF e WhatsApp de quem assina entram sozinhos no topo.</div></div>
+                  <div class="col-12"><label class="form-label" for="fPontos">Resumo para a pessoa ler antes (um tópico por linha, opcional)</label><textarea class="form-control" id="fPontos" rows="3"></textarea></div>
+                </div>
+              </div>
+              <div class="card-footer d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" id="fOk" type="submit"><svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-check"/></svg>Salvar</button>
+                <button class="btn" id="fCancelar" type="button">Cancelar</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header"><h3 class="card-title d-flex align-items-center gap-2"><svg class="icon text-primary"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-list-details"/></svg>Termos</h3></div>
+              <div id="lista"><div class="card-body text-secondary">Carregando…</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="alert alert-success shadow-lg mb-0" role="status"></div>
+<script>
+(function(){
+  const $ = (s) => document.querySelector(s);
+  const ic = (n) => `<svg class="icon"><use href="/vendor/tabler-1.4.0/icons.svg?v=2#ti-${n}"/></svg>`;
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dh = (t) => t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  let toastT; const toast = (t, err) => { const e = $('#toast'); e.textContent = t; e.className = 'alert shadow-lg mb-0 ' + (err ? 'alert-danger' : 'alert-success'); e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { e.style.display = 'none'; }, 5000); };
+  async function api(caminho, op = {}){
+    const r = await fetch('/api/termos-abertos' + caminho, { credentials: 'include', ...op });
+    if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname); throw new Error('Faça login'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.mensagem || j.error || ('HTTP ' + r.status));
+    return j;
+  }
+  const corpo = (o) => ({ method: o.metodo || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o.dados) });
+  const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast('Link copiado'); } catch (e) { prompt('Copie o link:', t); } };
+
+  let modelos = []; let editando = null;
+  function abrirForm(m){
+    editando = m ? m.id : null;
+    $('#fTitulo').textContent = m ? 'Editar termo' : 'Novo termo';
+    $('#fTit').value = m ? m.titulo : ''; $('#fPapel').value = m ? m.papel : 'SIGNATÁRIO(A)';
+    $('#fTexto').value = m ? m.texto : ''; $('#fPontos').value = m ? m.pontos.join('\n') : '';
+    $('#caixaForm').style.display = 'block'; $('#fTit').focus();
+    $('#caixaForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  const fecharForm = () => { $('#caixaForm').style.display = 'none'; editando = null; };
+  $('#bNovo').onclick = () => abrirForm(null);
+  $('#fCancelar').onclick = fecharForm;
+  $('#f').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const dados = { titulo: $('#fTit').value, texto: $('#fTexto').value, papel: $('#fPapel').value, pontos: $('#fPontos').value.split('\n').map((p) => p.trim()).filter(Boolean) };
+    const b = $('#fOk'); b.disabled = true;
+    try {
+      if (editando) { await api('/modelos/' + editando, corpo({ metodo: 'PUT', dados })); toast('Termo atualizado. Quem já assinou continua com o texto antigo.'); }
+      else { await api('/modelos', corpo({ dados })); toast('Termo criado. Copie o link e divulgue.'); }
+      fecharForm(); carregar();
+    } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+  };
+
+  async function carregar(){
+    try { modelos = await api('/modelos'); } catch (e) { $('#lista').innerHTML = `<div class="card-body text-danger">${esc(e.message)}</div>`; return; }
+    $('#lista').innerHTML = modelos.length ? modelos.map((m) => `<div class="card-body zy-item">
+      <div class="d-flex flex-wrap gap-2 align-items-start">
+        <div class="flex-fill" style="min-width:0">
+          <div class="fw-bold text-break">${esc(m.titulo)}</div>
+          <div class="text-secondary small">${m.assinados} assinado(s) · ${m.pendentes} começaram e não terminaram</div>
+        </div>
+        <span class="badge ${m.ativo ? 'bg-green-lt' : 'bg-secondary-lt'}">${m.ativo ? 'Recebendo assinaturas' : 'Desligado'}</span>
+      </div>
+      <div class="zy-link my-2">${esc(m.link)}</div>
+      <div class="btn-list">
+        <button class="btn btn-sm btn-gold" data-cop="${m.id}">${ic('copy')}Copiar link</button>
+        <button class="btn btn-sm" data-ed="${m.id}">${ic('file-text')}Editar</button>
+        <button class="btn btn-sm" data-ver="${m.id}">${ic('users')}Quem assinou</button>
+        <button class="btn btn-sm ${m.ativo ? 'btn-outline-danger' : ''}" data-at="${m.id}">${m.ativo ? ic('x') + 'Desligar' : ic('check') + 'Ligar'}</button>
+      </div>
+      <div class="zy-ass mt-2" id="ass${m.id}"></div></div>`).join('')
+      : '<div class="card-body text-secondary">Nenhum termo ainda. Crie o primeiro: termo de consentimento, ficha de cadastro, termo de participação…</div>';
+    const porId = (id) => modelos.find((m) => String(m.id) === String(id));
+    document.querySelectorAll('[data-cop]').forEach((b) => b.onclick = () => copiar(porId(b.dataset.cop).link));
+    document.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => abrirForm(porId(b.dataset.ed)));
+    document.querySelectorAll('[data-at]').forEach((b) => b.onclick = async () => {
+      const m = porId(b.dataset.at);
+      try { await api(`/modelos/${m.id}/ativo`, corpo({ dados: { ativo: !m.ativo } })); toast(m.ativo ? 'Termo desligado: o link não aceita novas assinaturas.' : 'Termo ligado.'); carregar(); } catch (e) { toast(e.message, true); }
+    });
+    document.querySelectorAll('[data-ver]').forEach((b) => b.onclick = async () => {
+      const box = $('#ass' + b.dataset.ver); if (box.style.display === 'block') { box.style.display = 'none'; return; }
+      box.style.display = 'block'; box.innerHTML = '<div class="text-secondary small">Carregando…</div>';
+      try {
+        const xs = await api(`/modelos/${b.dataset.ver}/assinaturas`);
+        box.innerHTML = xs.length ? xs.map((a) => `<div class="d-flex flex-wrap justify-content-between gap-2 border rounded px-2 py-1 mb-1 small">
+          <span class="text-break" style="min-width:0">${esc(a.nome)} · ${esc(a.cpf)}<br><span class="text-secondary">${a.status === 'assinado' ? 'Assinou em ' + esc(dh(a.assinadoEm)) : 'Começou em ' + esc(dh(a.criadoEm)) + ', não assinou'}</span></span>
+          ${a.temPdf ? `<a href="/api/termos-abertos/assinaturas/${a.id}/pdf" target="_blank" rel="noopener">${ic('file-text')}PDF</a>` : ''}</div>`).join('')
+          : '<div class="text-secondary small">Ninguém abriu o link ainda.</div>';
+      } catch (e) { box.innerHTML = `<div class="text-danger small">${esc(e.message)}</div>`; }
+    });
+  }
+  $('#nVoltar').onclick = () => { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) history.back(); else location.href = '/obras.html'; };
+  carregar();
+})();
+</script>
+</body>
+</html>

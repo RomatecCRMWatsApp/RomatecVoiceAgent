@@ -34,6 +34,7 @@
   // Ações que hoje ficam soltas no cabeçalho
   var ACOES = [
     { chave: 'materiais-autorizacoes', rotulo: 'Pedidos de material (autorizações)', icone: '📦', grupo: 'obras', href: '/materiais-obra.html' },
+    { chave: 'termos-abertos', rotulo: 'Termos com link aberto', icone: '🔗', grupo: 'comercial', href: '/termos-abertos.html' }, // v3.243.0
     { chave: 'whatsapp-oficial', rotulo: 'WhatsApp oficial', icone: '💬', grupo: 'sistema', href: '/whatsapp-oficial.html' },
     { chave: 'certs', rotulo: 'Certificados digitais', icone: '🔏', grupo: 'sistema', clicar: '#btnCertsDigitais' },
     { chave: 'admin', rotulo: 'Acesso admin (CEO)', icone: '🔒', grupo: 'sistema', clicar: '#btnCeoToken' }

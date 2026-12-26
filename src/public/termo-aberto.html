@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C3320">
+<title>Termo — Romatec</title>
+<!-- v3.243.0: /t/<slug> — link aberto de um termo: a pessoa informa os dados e segue para ler e assinar (/termo/<token>) -->
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F7F3E8;color:#1d2b22;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px}
+  header{background:#0C3320;color:#fff;border-bottom:4px solid #C9A84C;padding:12px 16px}
+  header .in,main{max-width:560px;margin:0 auto}
+  header b{font-family:'Playfair Display',Georgia,serif;font-size:17px;display:block}
+  header small{color:#C9A84C;font-size:12px}
+  main{padding:18px 16px 40px}
+  .card{background:#fff;border:1px solid #e5dcc5;border-radius:12px;padding:16px;margin-bottom:14px}
+  .card.ouro{border-color:#C9A84C}
+  h1{color:#0C3320;font-size:19px;margin:0 0 8px;overflow-wrap:anywhere}
+  ul{margin:0;padding-left:20px}li{margin:4px 0}
+  label{display:block;margin-bottom:12px;font-weight:600;color:#0C3320;font-size:14px}
+  input{display:block;width:100%;margin-top:5px;padding:11px 12px;border:1px solid #e5dcc5;border-radius:8px;font-size:16px;background:#fff;color:#1d2b22}
+  input:focus{outline:none;border-color:#C9A84C;box-shadow:0 0 0 3px rgba(201,168,76,.25)}
+  .isca{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+  button{width:100%;padding:14px;border:0;border-radius:8px;background:#C9A84C;color:#0C3320;font-weight:700;font-size:16px;cursor:pointer}
+  button:disabled{opacity:.55}
+  .erro{background:#fdecea;color:#8a1f17;border:1px solid #f2b8b2;border-radius:8px;padding:10px;margin-bottom:12px}
+  .aviso{background:#fff6dd;color:#6b4e00;border-radius:12px;padding:14px}
+  .nota{font-size:12px;color:#6A6656;margin:10px 0 0}
+  .titulo-form{font-weight:700;color:#0C3320;margin:0 0 12px}
+</style>
+</head>
+<body>
+<header><div class="in"><b id="esc">Romatec Consultoria Total</b><small>Assinatura eletrônica com código no WhatsApp</small></div></header>
+<main>
+  <div id="erro" class="erro" style="display:none"></div>
+  <p id="carregando">Carregando…</p>
+  <div id="conteudo" style="display:none">
+    <section class="card ouro"><h1 id="titulo"></h1><ul id="pontos"></ul></section>
+    <p id="desligado" class="aviso" style="display:none">Este termo não está mais recebendo assinaturas. Fale com o escritório.</p>
+    <form id="f" class="card" style="display:none" novalidate>
+      <p class="titulo-form">🔒 Seus dados para o documento</p>
+      <label>Nome completo<input id="nome" required autocomplete="name"></label>
+      <label>CPF<input id="cpf" required inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14"></label>
+      <label>WhatsApp com DDD (o código chega aqui)<input id="telefone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="(99) 9 9999-9999"></label>
+      <label>E-mail (opcional)<input id="email" type="email" autocomplete="email"></label>
+      <input id="site" class="isca" tabindex="-1" aria-hidden="true" autocomplete="off">
+      <div id="msg" class="erro" style="display:none"></div>
+      <button id="ok" type="submit">Continuar para ler e assinar</button>
+      <p class="nota">Seus dados entram no documento e servem só para esta assinatura (LGPD). No próximo passo você lê o termo inteiro antes de assinar.</p>
+    </form>
+  </div>
+</main>
+<script>
+(function(){
+  const $ = (s) => document.querySelector(s);
+  const slug = (location.pathname.match(/\/t\/([a-f0-9]{12})/) || [])[1];
+  const soDig = (v) => String(v || '').replace(/\D/g, '');
+  function cpfValido(v){
+    const d = soDig(v).split('').map(Number);
+    if (d.length !== 11 || new Set(d).size === 1) return false;
+    for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += d[i] * (n + 1 - i); if (((s * 10) % 11) % 10 !== d[n]) return false; }
+    return true;
+  }
+  $('#cpf').addEventListener('input', (e) => { const d = soDig(e.target.value).slice(0, 11); e.target.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); });
+  const erro = (t) => { $('#carregando').style.display = 'none'; $('#erro').textContent = t; $('#erro').style.display = 'block'; };
+  if (!slug) return erro('Link inválido.');
+  fetch(`/t/${slug}/dados`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.mensagem || 'Link inválido'); return j; }).then((m) => {
+    $('#carregando').style.display = 'none'; $('#conteudo').style.display = 'block';
+    document.title = m.titulo + ' — ' + m.escritorio; $('#esc').textContent = m.escritorio; $('#titulo').textContent = m.titulo;
+    $('#pontos').innerHTML = ''; (m.pontos || []).forEach((p) => { const li = document.createElement('li'); li.textContent = p; $('#pontos').appendChild(li); });
+    if (!m.pontos || !m.pontos.length) $('#pontos').style.display = 'none';
+    if (m.ativo) $('#f').style.display = 'block'; else $('#desligado').style.display = 'block';
+  }).catch((e) => erro(e.message));
+
+  $('#f').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const msg = (t) => { $('#msg').textContent = t; $('#msg').style.display = t ? 'block' : 'none'; };
+    const dados = { nome: $('#nome').value.trim(), cpf: $('#cpf').value, telefone: $('#telefone').value, email: $('#email').value.trim(), site: $('#site').value };
+    if (dados.nome.split(/\s+/).length < 2) { $('#nome').focus(); return msg('Informe o nome completo.'); }
+    if (!cpfValido(dados.cpf)) { $('#cpf').focus(); return msg('CPF inválido. Confira os números.'); }
+    if (soDig(dados.telefone).length < 10) { $('#telefone').focus(); return msg('Informe o WhatsApp com DDD.'); }
+    msg(''); const b = $('#ok'); b.disabled = true; b.textContent = 'Preparando o documento…';
+    try {
+      const r = await fetch(`/t/${slug}/iniciar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.mensagem || 'Não foi possível continuar');
+      location.href = '/termo/' + j.token;
+    } catch (e) { msg(e.message); b.disabled = false; b.textContent = 'Continuar para ler e assinar'; }
+  };
+})();
+</script>
+</body>
+</html>

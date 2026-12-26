@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C3320">
+<title>Assinatura eletrônica — Romatec</title>
+<!-- v3.243.0: /termo/<token> — lê o PDF, recebe o código de 6 números no WhatsApp e assina -->
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F7F3E8;color:#1d2b22;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px}
+  header{background:#0C3320;color:#fff;border-bottom:4px solid #C9A84C;padding:12px 16px}
+  header .in,main{max-width:640px;margin:0 auto}
+  header b{font-family:'Playfair Display',Georgia,serif;font-size:17px;display:block}
+  header small{color:#C9A84C;font-size:12px}
+  main{padding:18px 16px 40px}
+  .card{background:#fff;border:1px solid #e5dcc5;border-radius:12px;padding:16px;margin-bottom:14px}
+  .card.ouro{border-color:#C9A84C}
+  h1{color:#0C3320;font-size:19px;margin:0 0 6px}
+  .sub{margin:0;overflow-wrap:anywhere}
+  .rot{font-weight:700;color:#0C3320;margin:0 0 10px}
+  ul{margin:0;padding-left:20px}li{margin:4px 0}
+  #leitor{max-height:65vh;overflow:auto;background:#e9e4d6;border-radius:8px;padding:8px;-webkit-overflow-scrolling:touch}
+  #leitor canvas{display:block;width:100%;height:auto;background:#fff;margin:0 auto 8px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  #leitor .fim{height:1px}
+  a{color:#0C3320}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 16px;border:0;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none}
+  .ouro-b{background:#C9A84C;color:#0C3320}
+  .verde-b{background:#0C3320;color:#fff;width:100%;padding:14px;font-size:16px}
+  .btn:disabled{opacity:.5}
+  #codigo{display:block;width:100%;margin:12px 0;padding:12px;border:1px solid #e5dcc5;border-radius:8px;font-size:22px;text-align:center;letter-spacing:.4em}
+  #codigo:focus{outline:none;border-color:#C9A84C;box-shadow:0 0 0 3px rgba(201,168,76,.25)}
+  .aceite{display:flex;gap:10px;align-items:flex-start;margin:4px 0 12px;font-size:14px}
+  .aceite input{width:20px;height:20px;margin-top:1px;flex-shrink:0;accent-color:#0C3320}
+  .dica{display:block;font-size:12px;color:#6A6656}
+  .msg{border-radius:8px;padding:10px;margin-bottom:12px}
+  .msg.ok{background:#e8f4ec;color:#14472B}.msg.ruim{background:#fdecea;color:#8a1f17}
+  .feito{background:#e8f4ec;border:1px solid #9cc9ad;border-radius:12px;padding:16px;text-align:center}
+  .feito b{display:block;color:#0C3320;font-size:18px;margin-bottom:4px}
+  .lei{font-size:11px;color:#6A6656;margin:10px 0 0}
+</style>
+</head>
+<body>
+<header><div class="in"><b id="esc">Romatec Consultoria Total</b><small>Assinatura eletrônica</small></div></header>
+<main>
+  <div id="erro" class="msg ruim" style="display:none"></div>
+  <p id="carregando">Carregando…</p>
+  <div id="conteudo" style="display:none">
+    <section class="card ouro"><h1 id="ola"></h1><p class="sub" id="titulo"></p></section>
+    <section class="card"><p class="rot">O que você está assinando</p><ul id="pontos"></ul></section>
+    <section class="card ouro" id="docCard">
+      <p class="rot">📄 Documento completo</p>
+      <div id="leitor"><p class="dica" id="leitorMsg">Abrindo o documento…</p></div>
+      <p style="margin:10px 0 0"><a id="baixar" target="_blank" rel="noopener">Baixar o PDF</a></p>
+    </section>
+    <section class="feito" id="feito" style="display:none"><b>✅ Documento assinado</b><span id="feitoTxt">Pronto! A sua via assinada, com o manifesto, foi enviada no seu WhatsApp.</span></section>
+    <section class="card" id="assinar" style="display:none">
+      <p class="rot">🔒 Assinar eletronicamente</p>
+      <button class="btn ouro-b" id="bCodigo" type="button">💬 Receber código no WhatsApp</button>
+      <input id="codigo" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="Código de 6 números">
+      <label class="aceite"><input type="checkbox" id="aceite"><span><span id="aceiteTxt"></span><span class="dica" id="leuDica">Role o documento acima até o fim para liberar a assinatura.</span></span></label>
+      <div id="msg" class="msg" style="display:none"></div>
+      <button class="btn verde-b" id="bAssinar" type="button" disabled>Assinar o documento</button>
+      <p class="lei">Assinatura eletrônica com código no WhatsApp, IP, aparelho, data e hora registrados no próprio documento (MP 2.200-2/2001, art. 10, § 2º; Lei 14.063/2020).</p>
+    </section>
+  </div>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const token = (location.pathname.match(/\/termo\/([a-f0-9]{32})/) || [])[1];
+const base = `/termo/${token}`;
+let d = null, leu = false, enviado = false, ocupado = false;
+const erro = (t) => { $('#carregando').style.display = 'none'; $('#erro').textContent = t; $('#erro').style.display = 'block'; };
+const msg = (t, ok) => { const e = $('#msg'); e.textContent = t || ''; e.className = 'msg ' + (ok ? 'ok' : 'ruim'); e.style.display = t ? 'block' : 'none'; };
+const atualizarBotao = () => {
+  $('#bAssinar').disabled = ocupado || $('#codigo').value.length !== 6 || !$('#aceite').checked || !leu;
+  $('#leuDica').style.display = leu ? 'none' : 'block';
+};
+const marcarLido = () => { if (!leu) { leu = true; atualizarBotao(); } };
+
+async function carregar(){
+  const r = await fetch(base + '/dados', { cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.mensagem || 'Link inválido');
+  d = j;
+  $('#carregando').style.display = 'none'; $('#conteudo').style.display = 'block';
+  document.title = d.titulo + ' — assinatura'; $('#esc').textContent = d.escritorio;
+  $('#ola').textContent = `Olá, ${d.primeiroNome}!`; $('#titulo').textContent = d.titulo;
+  $('#pontos').innerHTML = ''; d.pontos.forEach((p) => { const li = document.createElement('li'); li.textContent = p; $('#pontos').appendChild(li); });
+  $('#aceiteTxt').textContent = `Li o documento "${d.titulo}" e concordo.`;
+  $('#baixar').href = base + '/documento.pdf';
+  const assinado = d.status === 'assinado';
+  $('#feito').style.display = assinado ? 'block' : 'none';
+  $('#assinar').style.display = assinado ? 'none' : 'block';
+  $('#baixar').textContent = assinado ? 'Baixar o PDF assinado (com o manifesto)' : 'Baixar o PDF';
+  if (assinado && d.assinadoEm) $('#feitoTxt').textContent = `Assinado em ${new Date(d.assinadoEm).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })}. A sua via assinada, com o manifesto, foi enviada no seu WhatsApp.`;
+  await mostrarPdf();
+}
+
+async function mostrarPdf(){
+  const box = $('#leitor');
+  try {
+    const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+    const doc = await pdfjs.getDocument({ url: base + '/documento.pdf?_=' + Date.now() }).promise;
+    box.innerHTML = '';
+    const largura = Math.min(box.clientWidth - 16, 900) || 340;
+    for (let n = 1; n <= doc.numPages; n++) {
+      const pg = await doc.getPage(n);
+      const v1 = pg.getViewport({ scale: 1 });
+      const escala = (largura / v1.width) * Math.min(window.devicePixelRatio || 1, 2);
+      const vp = pg.getViewport({ scale: escala });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      box.appendChild(c);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    }
+    const fim = document.createElement('div'); fim.className = 'fim'; box.appendChild(fim);
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { marcarLido(); io.disconnect(); } }, { root: box, threshold: 0 });
+    io.observe(fim);
+  } catch (e) {
+    box.innerHTML = '<p class="dica">Não consegui mostrar o documento aqui. Toque em "Baixar o PDF" para ler.</p>';
+  }
+}
+$('#baixar').addEventListener('click', marcarLido);
+
+async function post(caminho, corpo){
+  const r = await fetch(`${base}/${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.mensagem || 'Não foi possível concluir');
+  return j;
+}
+$('#bCodigo').onclick = async () => {
+  ocupado = true; atualizarBotao(); $('#bCodigo').disabled = true; msg('');
+  try { await post('codigo', {}); enviado = true; $('#bCodigo').textContent = '💬 Reenviar código'; msg(`Código enviado para o WhatsApp ${d.telefone}. Vale por 10 minutos.`, true); $('#codigo').focus(); }
+  catch (e) { msg(e.message); } finally { ocupado = false; $('#bCodigo').disabled = false; atualizarBotao(); }
+};
+$('#codigo').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); atualizarBotao(); });
+$('#aceite').addEventListener('change', atualizarBotao);
+$('#bAssinar').onclick = async () => {
+  ocupado = true; atualizarBotao(); msg('');
+  try { await post('assinar', { codigo: $('#codigo').value, aceite: $('#aceite').checked }); await carregar(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  catch (e) { msg(e.message); } finally { ocupado = false; atualizarBotao(); }
+};
+
+if (!token) erro('Link inválido.'); else carregar().catch((e) => erro(e.message));
+</script>
+</body>
+</html>
