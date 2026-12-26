@@ -82,6 +82,7 @@ e `video-use` (editar conversando a partir do vídeo bruto; transcrição local 
 
 ## Pesquisa e marketing
 - **Supervisório compartilhado (regra do José, 26/12/2026):** o que o José pedir numa plataforma e servir para as outras é aplicado nas quatro: Romatec CRM, AvalieImob, ZAYRA e **Romatec_Dev** (painel de clientes, licença e cobrança, repositório `RomatecCRMWatsApp/Romatec_Dev_System_IA`). Vale para skills, agentes, regras e componentes. Antes de criar, ver se já existe em outra e copiar em vez de refazer.
+- **Memória compartilhada (regra do José, 26/12/2026):** os 4 sistemas e a Muse usam uma memória única em markdown na pasta `memoria/` do repositório `RomatecCRMWatsApp/Romatec_CRM_WhatsApp` (ideia do ai-memory, MIT, sem servidor). Ao começar, ler `sistemas.md`, `passagens.md` e o assunto em `aprendizados.md`; ao terminar algo que outro sistema aproveite (lição, ferramenta nova, versão, recado), gravar 1 linha com data e sistema. Sem esse repositório na sessão: `gh api repos/RomatecCRMWatsApp/Romatec_CRM_WhatsApp/contents/memoria/<arquivo> -H "Accept: application/vnd.github.raw"`. Nunca dado de cliente, senha ou preço não confirmado. Regras em `memoria/README.md`.
 
 - O que falaram de um tema nos últimos 30 dias → skill `last30days` (só fontes grátis, nunca login nem
   cookies de contas do José ou da Romatec).
