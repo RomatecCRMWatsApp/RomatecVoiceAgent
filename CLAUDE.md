@@ -81,6 +81,7 @@ na hora), `manim-composer` + `manimce-best-practices` (animação de cálculo e 
 e `video-use` (editar conversando a partir do vídeo bruto; transcrição local grátis no lugar da ElevenLabs).
 
 ## Pesquisa e marketing
+- **Supervisório compartilhado (regra do José, 26/12/2026):** o que o José pedir numa plataforma e servir para as outras é aplicado nas quatro: Romatec CRM, AvalieImob, ZAYRA e **Romatec_Dev** (painel de clientes, licença e cobrança, repositório `RomatecCRMWatsApp/Romatec_Dev_System_IA`). Vale para skills, agentes, regras e componentes. Antes de criar, ver se já existe em outra e copiar em vez de refazer.
 
 - O que falaram de um tema nos últimos 30 dias → skill `last30days` (só fontes grátis, nunca login nem
   cookies de contas do José ou da Romatec).
