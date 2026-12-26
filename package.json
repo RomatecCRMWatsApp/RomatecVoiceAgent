@@ -1,6 +1,6 @@
 {
   "name": "romatec-voice-agent",
-  "version": "3.241.0",
+  "version": "3.242.0",
   "description": "Roma - Assistente executivo de voz da Romatec Consultoria Imobiliaria",
   "main": "dist/server.js",
   "scripts": {
@@ -24,6 +24,7 @@
     "@signpdf/signer-p12": "^3.3.0",
     "@signpdf/signpdf": "^3.4.0",
     "@signpdf/utils": "^3.4.0",
+    "@simplewebauthn/server": "^13.3.3",
     "@supabase/supabase-js": "^2.105.0",
     "@types/papaparse": "^5.5.2",
     "@types/pdfkit": "^0.17.6",

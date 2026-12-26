@@ -365,6 +365,13 @@ async function entrarComGoogle(req: Request, res: Response, credential: string):
     res.cookie(COOKIE_GOOGLE_PENDENTE, credential, opcoesGooglePendente());
     return { ok: false, status: 403, error: `O Google ${conta.email} ainda não está ligado a uma conta da ZAYRA. Entre uma vez com seu login e senha aqui embaixo: a ZAYRA liga este Google à sua conta e, nas próximas vezes, é só tocar no Google.` };
   }
+  return abrirSessao(req, res, user, login);
+}
+
+// v3.242.0: abre a sessão (mesmo cookie do login por senha) — usado pelo Google e pela passkey
+async function abrirSessao(req: Request, res: Response, user: UserRow, login: string): Promise<ResultadoGoogle> {
+  const ip = (req.ip || req.headers['x-forwarded-for'] || 'desconhecido').toString().slice(0, 45);
+  const ua = (req.headers['user-agent'] as string | undefined) || null;
   if (user.locked_until) {
     const ate = user.locked_until instanceof Date ? user.locked_until : new Date(user.locked_until);
     if (ate.getTime() > Date.now()) {
@@ -421,6 +428,78 @@ router.post('/google/redirect', googleRedirectLimiter, async (req: Request, res:
   res.redirect(303, r.destino || (role === 'colaborador' ? '/minha-quinzena' : '/obras'));
 });
 
+
+// ─── Passkey: entrar com rosto ou digital (v3.242.0) ─────────────────
+// Receita na skill login-passkey. Entrada pública com limite; gestão sempre filtrando pelo dono.
+const passkeyOpcoesLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Muitas tentativas. Aguarde um minuto e tente de novo.' },
+});
+const passkeyEntrarLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Muitas tentativas. Aguarde um minuto e tente de novo.' },
+});
+
+router.post('/passkey/entrar/opcoes', passkeyOpcoesLimiter, async (req: Request, res: Response) => {
+  try {
+    const P = await import('../services/auth/passkey');
+    res.json(await P.opcoesEntrada(P.rpDaRequisicao(req.headers)));
+  } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
+
+router.post('/passkey/entrar', passkeyEntrarLimiter, async (req: Request, res: Response) => {
+  const ip = (req.ip || req.headers['x-forwarded-for'] || 'desconhecido').toString().slice(0, 45);
+  const ua = (req.headers['user-agent'] as string | undefined) || null;
+  const body = (req.body || {}) as { desafio_id?: string; credencial?: unknown };
+  try {
+    const P = await import('../services/auth/passkey');
+    const userId = await P.entrar(P.rpDaRequisicao(req.headers), String(body.desafio_id || ''), body.credencial);
+    const [rows] = await pool.execute<UserRow[]>(`SELECT * FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`, [userId]);
+    const user = rows[0];
+    if (!user) { res.status(401).json({ error: 'Este acesso não está ativo. Fale com a Romatec.' }); return; }
+    const r = await abrirSessao(req, res, user, `passkey:${user.id}`);
+    if (!r.ok) { res.status(r.status).json({ error: r.error }); return; }
+    res.json(r);
+  } catch (err) {
+    await registrarTentativa({ user_id: null, login_attempt: 'passkey', ip, user_agent: ua, sucesso: false, motivo_falha: 'passkey_invalida' });
+    res.status(401).json({ error: (err as Error).message });
+  }
+});
+
+router.post('/passkey/cadastro/opcoes', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const id = Number((req as AuthedRequest).user!.sub);
+    const [rows] = await pool.execute<UserRow[]>(`SELECT * FROM users WHERE id = ? LIMIT 1`, [id]);
+    const u = rows[0];
+    if (!u) { res.status(404).json({ error: 'Usuário não encontrado.' }); return; }
+    const P = await import('../services/auth/passkey');
+    res.json(await P.opcoesCadastro(P.rpDaRequisicao(req.headers), { id, email: u.email, name: u.name }));
+  } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
+
+router.post('/passkey/cadastro', requireAuth, async (req: Request, res: Response) => {
+  const body = (req.body || {}) as { desafio_id?: string; credencial?: unknown };
+  try {
+    const P = await import('../services/auth/passkey');
+    const r = await P.cadastrar(P.rpDaRequisicao(req.headers), Number((req as AuthedRequest).user!.sub),
+      String(body.desafio_id || ''), body.credencial, String(req.headers['user-agent'] || ''));
+    res.json({ ok: true, ...r });
+  } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
+
+router.get('/passkey', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const P = await import('../services/auth/passkey');
+    res.json({ aparelhos: await P.listar(Number((req as AuthedRequest).user!.sub)) });
+  } catch (err) { res.status(500).json({ error: (err as Error).message }); }
+});
+
+router.delete('/passkey/:id', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const P = await import('../services/auth/passkey');
+    res.json(await P.remover(Number((req as AuthedRequest).user!.sub), String(req.params.id)));
+  } catch (err) { res.status(404).json({ error: (err as Error).message }); }
+});
 
 // ─── POST /api/auth/logout ────────────────────────────────────────────
 // Invalida JWT atual via blacklist (jti). Limpa cookie.

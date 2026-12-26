@@ -962,6 +962,7 @@
   }
 </style>
 <!-- v1.84.0: catálogo de serviços técnico-legais (auto-preenchimento descrição recibo) -->
+<script src="/js/passkey.js"></script><!-- v3.242.0: entrar com rosto ou digital -->
 <script src="/js/catalogo-servicos.js"></script>
 <!-- v3.138.0: utilitários de foto (salvar no dispositivo + purga de temp) -->
 <script src="/js/foto-utils.js"></script>
@@ -27909,6 +27910,50 @@ async function renderCfgSeguranca() {
       renderCfgSeguranca();
     } catch (e) { showToast('Erro: ' + e.message, 'error'); }
   };
+  renderCfgPasskeys();
+}
+
+// v3.242.0: Segurança › Entrar com rosto ou digital (passkey) — ativar neste aparelho, listar e remover
+async function renderCfgPasskeys() {
+  const body = document.getElementById('cfg-body');
+  if (!body) return;
+  let box = document.getElementById('pkBox');
+  if (!box) { box = document.createElement('div'); box.id = 'pkBox'; box.style.cssText = 'max-width:480px; margin-top:22px; padding-top:18px; border-top:1px solid rgba(128,128,128,.25);'; body.appendChild(box); }
+  const suportado = !!(window.Passkey && Passkey.suportado());
+  let lista = [];
+  try { lista = (await api('/api/auth/passkey')).aparelhos || []; } catch (e) { /* sem lista: mostra só o botão */ }
+  const data = (ms) => ms ? new Date(ms).toLocaleDateString('pt-BR') : '—';
+  box.innerHTML = `
+    <h3 style="margin:0 0 6px; font-size:15px;">Entrar com rosto ou digital</h3>
+    <p style="margin:0 0 12px; font-size:13px; opacity:.8;">Ative neste celular ou computador e, na próxima vez, entre sem digitar a senha. O rosto e a digital ficam só no aparelho; a ZAYRA não recebe nenhum dos dois.</p>
+    ${suportado
+      ? '<button id="pkAtivar" style="min-height:44px; background:#1F5C3A; color:#fff; border-color:#1F5C3A; font-weight:600;">Ativar neste aparelho</button>'
+      : '<p style="font-size:13px; color:#b8860b;">Este navegador não aceita entrar com rosto ou digital. Use um celular ou computador atualizado.</p>'}
+    ${lista.length ? `<ul style="list-style:none; padding:0; margin:14px 0 0; border:1px solid rgba(128,128,128,.25); border-radius:8px;">
+      ${lista.map(a => `<li style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid rgba(128,128,128,.15);">
+        <span style="flex:1; min-width:0;"><b>${escape(a.nome)}</b><br><span style="font-size:11px; opacity:.7;">Ativado em ${data(a.criado_em)} · último uso ${data(a.usado_em)}</span></span>
+        <button data-pk-rm="${escape(a.id)}" style="background:transparent; border:1px solid #842; color:#a55; min-height:40px;">Remover</button>
+      </li>`).join('')}
+    </ul>` : ''}`;
+  const btn = document.getElementById('pkAtivar');
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Confirmando…';
+    try {
+      const { desafio_id, opcoes } = await api('/api/auth/passkey/cadastro/opcoes', { method: 'POST' });
+      const credencial = await Passkey.registrar(opcoes);
+      const r = await api('/api/auth/passkey/cadastro', { method: 'POST', body: JSON.stringify({ desafio_id, credencial }) });
+      showToast(`Pronto: no ${r.nome} você já entra com o rosto ou a digital.`, 'success');
+      renderCfgPasskeys();
+    } catch (e) {
+      showToast(window.Passkey ? Passkey.mensagem(e) : e.message, 'error');
+      btn.disabled = false; btn.textContent = 'Ativar neste aparelho';
+    }
+  };
+  box.querySelectorAll('[data-pk-rm]').forEach(b => b.onclick = async () => {
+    if (!confirm('Remover este aparelho? Nele você volta a entrar com a senha.')) return;
+    try { await api('/api/auth/passkey/' + encodeURIComponent(b.dataset.pkRm), { method: 'DELETE' }); showToast('Aparelho removido', 'info'); renderCfgPasskeys(); }
+    catch (e) { showToast('Erro: ' + e.message, 'error'); }
+  });
 }
 
 // v3.50.0: modal reutilizavel pra confirmar acao sensivel com PIN.

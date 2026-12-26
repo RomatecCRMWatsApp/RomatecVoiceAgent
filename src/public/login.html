@@ -166,6 +166,14 @@
     border: 1px solid rgba(232,207,138,.28);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.35);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); overflow: hidden; }
+  /* v3.242.0: entrar com rosto ou digital (passkey) */
+  .passkey-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; margin-top: 10px;
+    border-radius: 999px; border: 1px solid rgba(232,207,138,.38); background: rgba(0,0,0,.28); color: #edf6ef;
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .passkey-btn:hover { border-color: var(--ouro-claro); }
+  .passkey-btn:focus-visible { outline: 2px solid var(--ouro-claro); outline-offset: 2px; }
+  .passkey-btn[disabled] { opacity: .6; cursor: default; }
+  .passkey-btn svg { width: 20px; height: 20px; color: var(--ouro-claro); }
   .separador-ou { display: flex; align-items: center; gap: 10px; margin: 14px 0 18px; font-size: 12px; color: rgba(255, 255, 255, .55); }
   .separador-ou span { height: 1px; flex: 1; background: rgba(255, 255, 255, .18); }
   .rodape { margin-top: 18px; font-size: 12px; color: rgba(255, 255, 255, .5); text-align: center; }
@@ -218,6 +226,10 @@
 
       <!-- v3.235.0: Entrar com Google -->
       <div id="googleBtn" class="google-btn" aria-label="Entrar com o Google"></div>
+      <button type="button" class="passkey-btn" id="btnPasskey" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 10v4M8.5 7.5A5 5 0 0 1 17 11v1.5M7 11a5 5 0 0 0 1 3M9.5 18a8 8 0 0 0 2.5-5.5M15.5 17a12 12 0 0 0 1.4-3M5 8.5A8 8 0 0 1 19 8"/></svg>
+        <span id="btnPasskeyTxt">Entrar com rosto ou digital</span>
+      </button>
       <div class="separador-ou" id="separadorOu" hidden><span></span>ou entre com seu login<span></span></div>
 
       <div class="field">
@@ -242,6 +254,7 @@
   <p class="rodape">Romatec Consultoria Total · acesso seguro</p>
 
 <script src="/js/senha-efeito.js"></script>
+<script src="/js/passkey.js"></script>
 <script>
 // v3.234.0: superfície líquida — mola amortecida a 120 Hz (cada nó puxa os vizinhos pelo laplaciano)
 const Liquido = (function () {
@@ -486,6 +499,43 @@ form.addEventListener('submit', async (e) => {
     document.getElementById('separadorOu').hidden = false;
   };
   document.head.appendChild(s);
+})();
+
+// v3.242.0: entrar com rosto ou digital (passkey)
+(function () {
+  const btn = document.getElementById('btnPasskey');
+  if (!window.Passkey || !Passkey.suportado()) return;
+  btn.hidden = false;
+  document.getElementById('separadorOu').hidden = false;
+  btn.addEventListener('click', async function () {
+    limparErro();
+    btn.disabled = true;
+    document.getElementById('btnPasskeyTxt').textContent = 'Confirmando…';
+    try {
+      const o = await fetch('/api/auth/passkey/entrar/opcoes', { method: 'POST', credentials: 'same-origin' });
+      const od = await o.json().catch(() => ({}));
+      if (!o.ok) throw new Error(od.error || 'Não consegui começar.');
+      const credencial = await Passkey.autenticar(od.opcoes);
+      const r = await fetch('/api/auth/passkey/entrar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+        body: JSON.stringify({ desafio_id: od.desafio_id, credencial: credencial }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Não consegui entrar com o rosto ou a digital.');
+      let next = new URLSearchParams(location.search).get('next') || '';
+      if (next && !(next.charAt(0) === '/' && next.charAt(1) !== '/')) next = '';
+      const nome = data.user && data.user.name;
+      const role = data.user && data.user.role;
+      if (data.destino) entrarCom(nome, data.destino);
+      else if (role === 'colaborador') entrarCom(nome, '/minha-quinzena');
+      else entrarCom(nome, next || '/obras');
+    } catch (e) {
+      mostrarErro(Passkey.mensagem(e));
+    } finally {
+      btn.disabled = false;
+      document.getElementById('btnPasskeyTxt').textContent = 'Entrar com rosto ou digital';
+    }
+  });
 })();
 
 // Foco num campo dá uma onda leve
