@@ -65,3 +65,5 @@ Todo vídeo, reel ou animação usa o vocabulário de `.claude/skills/edicao-vid
 
 ## Padrão aprovado (20/12/2026)
 Siga `.claude/skills/edicao-video-romatec/references/padrao-aprovado.md` (reel do Bom Jardims aprovado pelo José, para não ter cara de feito por IA): easing, pullback, parallax, mask reveal, legenda palavra por palavra, wipe com desfoque, track matte, grifagem nas telas, som em cada movimento, granulado e brilho. Modelos em `.claude/skills/edicao-video-romatec/templates/padrao-reel-2026-12/`.
+
+Prompts prontos de animação (Prompt Motion, com crédito e as regras da Romatec): `.claude/skills/edicao-video-romatec/references/prompts-motion.md`. Tabela "Qual prompt usar" no topo.
