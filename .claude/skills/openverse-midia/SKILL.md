@@ -24,7 +24,7 @@ Creative Commons e domínio público. A busca é pela API pública `api.openvers
 - Busca anônima esbarra no limite (erro 429). O script usa o cadastro grátis de aplicativo do Openverse se achar
   `OPENVERSE_CLIENT_ID`/`OPENVERSE_CLIENT_SECRET` ou o arquivo `~/.config/openverse/registro.json` (fora do repositório,
   modo 600); o token de 12 h fica em `~/.config/openverse/token.json`.
-- O cadastro foi feito com o e-mail contato@romatecavalieimob.com.br e só vale depois que alguém clica no link de
+- O cadastro foi feito com o e-mail contato@consultoriaromatec.com.br e só vale depois que alguém clica no link de
   confirmação que chega lá. Conferir: `/v1/rate_limit/` mostra `"verified": true`.
 - Nunca grave client_id/client_secret no repositório nem em variável de ambiente em texto aberto.
 
