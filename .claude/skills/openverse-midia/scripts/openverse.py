@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import urllib.parse
+import urllib.error
 import urllib.request
 
 API = "https://api.openverse.org/v1"
@@ -17,8 +18,58 @@ TIPO = {"imagem": "images", "audio": "audio", "som": "audio"}
 UA = {"User-Agent": "romatec-openverse-skill/1.0"}
 
 
+CFG = os.path.expanduser("~/.config/openverse")
+
+
+def _credenciais():
+    """client_id/secret do cadastro grátis (variáveis OPENVERSE_CLIENT_ID/SECRET ou
+    ~/.config/openverse/registro.json — nunca no repositório). Sem elas: busca anônima."""
+    cid, sec = os.environ.get("OPENVERSE_CLIENT_ID"), os.environ.get("OPENVERSE_CLIENT_SECRET")
+    if cid and sec:
+        return cid, sec
+    try:
+        with open(os.path.join(CFG, "registro.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d.get("client_id"), d.get("client_secret")
+    except (OSError, ValueError):
+        return None, None
+
+
+def _token():
+    """Token de acesso (vale ~12 h), guardado em ~/.config/openverse/token.json."""
+    import time
+    cid, sec = _credenciais()
+    if not (cid and sec):
+        return None
+    cache = os.path.join(CFG, "token.json")
+    try:
+        with open(cache, encoding="utf-8") as fh:
+            t = json.load(fh)
+        if t.get("expira", 0) > time.time() + 60:
+            return t["access_token"]
+    except (OSError, ValueError, KeyError):
+        pass
+    corpo = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": cid,
+                                    "client_secret": sec}).encode()
+    req = urllib.request.Request(f"{API}/auth_tokens/token/", data=corpo, headers={
+        **UA, "Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            t = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        print(f"aviso: token do Openverse recusado ({e.code}) — confirme o e-mail do cadastro; "
+              f"seguindo como anônimo", file=sys.stderr)
+        return None
+    os.makedirs(CFG, mode=0o700, exist_ok=True)
+    with open(cache, "w", encoding="utf-8") as fh:
+        json.dump({"access_token": t["access_token"], "expira": time.time() + int(t.get("expires_in", 3600))}, fh)
+    os.chmod(cache, 0o600)
+    return t["access_token"]
+
+
 def _get(url):
-    req = urllib.request.Request(url, headers=UA)
+    tk = _token() if url.startswith(API) else None
+    req = urllib.request.Request(url, headers={**UA, **({"Authorization": f"Bearer {tk}"} if tk else {})})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
 

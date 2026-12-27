@@ -20,6 +20,14 @@ Creative Commons e domínio público. A busca é pela API pública `api.openvers
 4. Na entrega, mande o `CREDITOS.md` junto. Licença com **BY** exige o crédito na legenda, na descrição do
    post ou na tela final do vídeo; **CC0/PDM** dispensa, mas o crédito continua no arquivo.
 
+## Cadastro grátis (feito em 27/12/2026)
+- Busca anônima esbarra no limite (erro 429). O script usa o cadastro grátis de aplicativo do Openverse se achar
+  `OPENVERSE_CLIENT_ID`/`OPENVERSE_CLIENT_SECRET` ou o arquivo `~/.config/openverse/registro.json` (fora do repositório,
+  modo 600); o token de 12 h fica em `~/.config/openverse/token.json`.
+- O cadastro foi feito com o e-mail contato@romatecavalieimob.com.br e só vale depois que alguém clica no link de
+  confirmação que chega lá. Conferir: `/v1/rate_limit/` mostra `"verified": true`.
+- Nunca grave client_id/client_secret no repositório nem em variável de ambiente em texto aberto.
+
 ## Regras da Romatec
 - Licenças aceitas por padrão: CC0, PDM (domínio público), CC BY e CC BY-SA. **Nunca NC (não comercial) nem ND
   (sem modificação)** em peça de anúncio ou de venda; o script já filtra (`license_type=commercial,modification`).
