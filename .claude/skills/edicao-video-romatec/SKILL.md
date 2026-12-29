@@ -69,3 +69,4 @@ Siga `.claude/skills/edicao-video-romatec/references/padrao-aprovado.md` (reel d
 Prompts prontos de animação (Prompt Motion, com crédito e as regras da Romatec): `.claude/skills/edicao-video-romatec/references/prompts-motion.md`. Tabela "Qual prompt usar" no topo.
 - Esquemas nomeados para cada tipo de vídeo (mascote, explainer, talking head, Reel de alcance), montados pela Muse com crédito e licença: `references/pacote-producao-video.md`; catálogo dos repositórios dos Reels (só referência, nada instalado): `references/repositorios-dos-reels.md`.
 - Ganchos dos 3 primeiros segundos (8 categorias, já com as regras da casa): `references/banco-de-ganchos.md`.
+- **Roteiro que segura até o fim (regra do José, 29/12/2026):** todo roteiro de reel, tutorial ou anúncio passa pelos 4 passos do loop de dopamina (apostas, grande pergunta, finta, re-hook): `references/loop-dopamina.md`. Sem escassez ou prazo inventado.
