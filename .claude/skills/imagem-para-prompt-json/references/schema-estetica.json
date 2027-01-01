@@ -1,0 +1,58 @@
+{
+  "_comentario": "Schema completo do prompt-JSON de estetica. Preencher cada campo com o que REALMENTE aparece na imagem. Campo invisivel = \"indefinido\". Valores em ingles (geradores entendem melhor); PT-BR so se o Jose pedir. Nunca identificar pessoa real nem inventar endereco/marca.",
+
+  "image_type": "photorealistic lifestyle photograph | studio portrait | product shot | real estate interior | drone aerial | cinematic still | editorial fashion",
+  "aspect_ratio": "4:5 | 1:1 | 9:16 | 16:9 | 3:2",
+
+  "scene": {
+    "location": "onde a cena acontece (ex.: elegant home office, modern kitchen, outdoor terrace)",
+    "setting_details": "objetos e moveis visiveis (ex.: wooden desk, laptop, plants, books)",
+    "style": "estetica geral (ex.: clean girl aesthetic, cozy luxury, minimalist, rustic, corporate)",
+    "background": "o que ha ao fundo e como aparece (ex.: blurred bookshelf, white wall, city skyline)",
+    "lighting": "fonte, direcao e temperatura da luz (ex.: warm golden-hour from left window, soft diffused daylight, studio softbox)",
+    "color_palette": ["cor 1", "cor 2", "cor 3", "cor 4", "cor 5"],
+    "atmosphere": "clima do ambiente (ex.: calm, productive, luxurious, energetic, intimate)"
+  },
+
+  "subject": {
+    "_nota": "Usar APENAS quando houver pessoa. Descrever generico, nunca identidade real.",
+    "description": "idade aproximada + genero + traco geral (ex.: young adult brunette woman, middle-aged man)",
+    "appearance": "impressao geral (ex.: natural, elegant, approachable, athletic)",
+    "hair": "cor, comprimento e penteado (ex.: dark brown, loose natural waves)",
+    "wardrobe": "roupas e acessorios (ex.: striped knit sweater, delicate gold jewelry)",
+    "makeup": "maquiagem se visivel (ex.: soft natural makeup, pink lips) ou \"none\"",
+    "pose": "posicao do corpo e maos (ex.: seated at desk, hand near laptop)",
+    "expression": "expressao facial (ex.: confident smile, focused, serene)"
+  },
+
+  "product": {
+    "_nota": "Trocar 'subject' por este bloco quando o protagonista for OBJETO (produto, kit, documento).",
+    "description": "o que e o objeto",
+    "material": "material e acabamento",
+    "placement": "como esta posicionado na cena",
+    "highlight": "o que deve chamar atencao"
+  },
+
+  "property": {
+    "_nota": "Trocar 'subject' por este bloco quando for IMOVEL/empreendimento. So a estetica, nunca copiar obra real.",
+    "type": "tipo (ex.: modern house facade, apartment living room, rural land)",
+    "features": "caracteristicas visiveis (ex.: large windows, pool, landscaped garden)",
+    "finish": "acabamento e padrao (ex.: high-end, contemporary)",
+    "surroundings": "entorno (ex.: tree-lined street, open field)"
+  },
+
+  "camera": {
+    "angle": "angulo (ex.: eye-level, low angle, top-down, slight three-quarter)",
+    "lens": "lente/look (ex.: 50mm, 35mm wide, 85mm portrait, shallow depth of field)",
+    "focus": "onde esta o foco (ex.: sharp on subject, soft bokeh background)",
+    "framing": "enquadramento (ex.: waist-up portrait, full-body, wide establishing shot)"
+  },
+
+  "render": {
+    "texture": "detalhes de textura (ex.: realistic skin, natural hair strands, fabric detail, wood grain)",
+    "quality": "qualidade alvo (ex.: high detail, photorealistic, 8k, no artifacts)",
+    "mood": "humor final da imagem (ex.: productive, feminine, elegant, cinematic, warm)"
+  },
+
+  "negative": "o que NAO deve aparecer (ex.: no text overlays, no watermark, no distortion, no extra fingers, no logos)"
+}
